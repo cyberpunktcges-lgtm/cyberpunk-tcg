@@ -320,7 +320,37 @@ export function canUnitBeBlocked(attackerUnit, attackerPlayerKey, gameState) {
 export function getUnitAttackRestriction(unit, playerState = null, gameState = null, targetType = null) {
   if (!unit) return 'Unidad no válida.';
   if (unit.isSpent) return 'La unidad ya está girada (Spent).';
-  if (unit.isLagging) return 'La unidad tiene Lag (no puede atacar el turno en que entra en juego).';
+
+  const cardId = String(unit.id || '').toUpperCase();
+  const oppStateForChecks =
+    gameState && playerState
+      ? playerState === gameState.player
+        ? gameState.bot
+        : gameState.player
+      : null;
+  const hasConditionalAdrenalineConverter =
+    Array.isArray(unit.gear) &&
+    unit.gear.some((g) => String(g.id || '').toUpperCase() === 'CP-004' || String(g.slug || '').includes('adrenaline-converter')) &&
+    oppStateForChecks &&
+    ((oppStateForChecks.gigs?.length || 0) - (playerState?.gigs?.length || 0) >= 2);
+  const hasNadiaGigRush =
+    cardId === 'CP-083' &&
+    oppStateForChecks &&
+    ((oppStateForChecks.gigs?.length || 0) > (playerState?.gigs?.length || 0));
+
+  if (unit.isLagging && !hasConditionalAdrenalineConverter) {
+    const canUnitRush = Boolean(unit.canAttackSpentUnitsTurnPlayed) && (targetType === 'UNIT' || targetType === null);
+    const canGigRush = hasNadiaGigRush && (targetType === 'GIGS' || targetType === null);
+    if (!canUnitRush && !canGigRush) {
+      if (unit.canAttackSpentUnitsTurnPlayed && targetType === 'GIGS') {
+        return 'Esta unidad tiene Lag: este turno solo puede atacar a Unidades rivales giradas (no a Gigs).';
+      }
+      if (hasNadiaGigRush && targetType === 'UNIT') {
+        return 'Nadia tiene Lag: este turno solo puede atacar a los Gigs del rival.';
+      }
+      return 'La unidad tiene Lag (no puede atacar el turno en que entra en juego).';
+    }
+  }
   if (typeof unit.cannotAttackUntilTurn === 'number' && gameState) {
     if (gameState.turnNumber < unit.cannotAttackUntilTurn) {
       return 'Esta unidad tiene el ataque bloqueado hasta el próximo turno del oponente.';
@@ -329,7 +359,6 @@ export function getUnitAttackRestriction(unit, playerState = null, gameState = n
     return 'Esta unidad tiene el ataque bloqueado hasta tu próximo turno.';
   }
 
-  const cardId = String(unit.id || '').toUpperCase();
   const cardName = String(unit.name || '').toLowerCase();
   const rules = String(unit.rulesText || unit.ability || '').toLowerCase();
 

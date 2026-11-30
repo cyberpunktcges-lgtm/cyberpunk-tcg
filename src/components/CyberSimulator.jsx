@@ -2032,7 +2032,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       }
       return;
     }
-    if (selectedFieldUnit.isSpent || selectedFieldUnit.isLagging) return;
+    if (selectedFieldUnit.isSpent) return;
 
     pushHistory();
 
@@ -3541,7 +3541,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
 
   // Robar un dado de Gig específico del rival (al hacer clic sobre él en su barra de Gigs)
   const handleStealSpecificDie = (dieName) => {
-    if (!selectedFieldUnit || selectedFieldUnit.isSpent || selectedFieldUnit.isLagging) return;
+    if (!selectedFieldUnit || !canUnitAttack(selectedFieldUnit, gameState.player, gameState, 'GIGS')) return;
     if (!gameState.bot.gigs || gameState.bot.gigs.length === 0) return;
     // Declarar siempre Fase 1 primero (WHEN SPENT / ATTACK) -> Fase 2 (Reacción Rival) -> Fase 4 (Elegir Gigs a robar)
     handlePlayerAttack('GIGS', null, [dieName]);
@@ -6535,7 +6535,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                             if (canAttackThisUnit) {
                               clearInvalidTargetAlert();
                               handlePlayerAttack('UNIT', unit.instanceId);
-                            } else if (selectedFieldUnit && !selectedFieldUnit.isSpent && !selectedFieldUnit.isLagging && isMyTurn) {
+                            } else if (selectedFieldUnit && canUnitAttack(selectedFieldUnit, gameState.player, gameState) && isMyTurn) {
                               const restriction = getUnitAttackRestriction(selectedFieldUnit, gameState.player, gameState, 'UNIT');
                               if (restriction) {
                                 notifyInvalidTarget(restriction);
@@ -6800,7 +6800,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   ));
                 })()}
 
-                {selectedFieldUnit && !selectedFieldUnit.isSpent && !selectedFieldUnit.isLagging && (() => {
+                {selectedFieldUnit && canUnitAttack(selectedFieldUnit, p, gameState, 'GIGS') && (() => {
                   const gigsToSteal = calculateGigsToSteal(selectedFieldUnit.currentPower);
                   const hasGigs = bot.gigs.length > 0;
 
@@ -9737,8 +9737,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const liveAttackAnchor =
           isMyTurn &&
           selectedBelongsToPlayer &&
-          !selectedFieldUnit.isSpent &&
-          !selectedFieldUnit.isLagging &&
+          canUnitAttack(selectedFieldUnit, p, gameState) &&
           !isInlineBoardTargeting &&
           !pendingGearEquip &&
           !gameState?.pendingTargetSelection &&
