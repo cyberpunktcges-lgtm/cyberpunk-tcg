@@ -12,7 +12,9 @@ import {
   getEffectiveCardCost,
   spendEddies,
   hasKeyword,
-  getNumericUnitPower
+  getNumericUnitPower,
+  parseCardPower,
+  syncRoyceTurnPassiveBonus
 } from './cyberpunkEngine.js';
 
 import {
@@ -909,10 +911,90 @@ export const ACTIVATED_ABILITIES_CONFIG = {
         spendEddies(p, 2);
         card.isSpent = true;
 
-        const transferredGear = card.gear.shift();
-        const targetUnit = (p.field || []).find((u) => !u.gear || u.gear.length === 0);
+        const panamGears = Array.isArray(card.gear) ? card.gear : [];
+        if (panamGears.length === 0) {
+          return { success: false, reason: 'Panam no tiene ningún Gear equipado para transferir.' };
+        }
+
+        if (playerKey === 'player') {
+          if (panamGears.length > 1) {
+            queueCardChoice(state, {
+              type: 'PANAM_CHOOSE_GEAR_TO_MOVE',
+              playerKey,
+              sourceCardId: 'CP-092',
+              sourceCardName: 'Panam Palmer // Nomad Cavalry',
+              sourceCardImage: card.image,
+              sourceUnitId: card.instanceId,
+              panamLegendInstanceId: card.instanceId,
+              title: '🌵 PANAM PALMER // ELEGIR GEAR A TRANSFERIR',
+              prompt:
+                'Panam Palmer tiene varios Gears equipados. Elige cuál deseas mover a una Unidad aliada sin Gear (luego elegirás la Unidad y se enderezará):',
+              cards: [...panamGears],
+              eligibleIds: panamGears.map((g) => g.instanceId),
+              maxChoices: 1,
+              minChoices: 1,
+              selectedIds: [],
+              filterDescription: 'Elige 1 Gear equipado en Panam Palmer'
+            });
+            state.actionLog.unshift(
+              `🌵 [Panam Palmer] Paga 2 €$ y gira a Panam — elige qué Gear transferir y a qué Unidad aliada no equipada.`
+            );
+            return { success: true, requiresModal: true, message: 'Elige el Gear de Panam que deseas transferir.' };
+          }
+
+          const singleGear = panamGears[0];
+          queueTargetSelection(state, {
+            actionType: 'TARGET_UNIT',
+            sourceCardId: 'CP-092',
+            sourceCardName: 'Panam Palmer // Nomad Cavalry',
+            sourceCardImage: card.image,
+            sourceUnitId: card.instanceId,
+            panamLegendInstanceId: card.instanceId,
+            gearInstanceId: singleGear.instanceId,
+            gearToEquip: singleGear,
+            effectType: 'PANAM_MOVE_GEAR',
+            targetScope: 'FRIENDLY_UNITS',
+            onlyUnequipped: true,
+            title: '🌵 PANAM PALMER // ELEGIR UNIDAD OBJETIVO',
+            prompt: `Selecciona la Unidad aliada SIN Gear a la que quieres transferir "${singleGear.name}" (se enderezará):`
+          });
+          state.actionLog.unshift(
+            `🌵 [Panam Palmer] Paga 2 €$ y gira a Panam — elige la Unidad aliada sin Gear para transferir "${singleGear.name}".`
+          );
+          return { success: true, requiresModal: true, message: 'Elige la Unidad aliada sin Gear.' };
+        }
+
+        // Bot AI: disparar triggers al girar (ej. NetWatch Netdriver) ANTES de retirar el Gear de Panam
+        executeCardSpentTriggers(state, playerKey, card);
+
+        // Bot AI: transfiere su Gear de mayor fuerza a la Unidad no equipada más fuerte (priorizando giradas)
+        const getGearPow = (g) =>
+          typeof g?.powerBonus === 'number'
+            ? g.powerBonus
+            : typeof g?.parsedPower === 'number'
+            ? g.parsedPower
+            : parseCardPower(g?.powerVal || g?.power) || 0;
+        const bestGear = [...panamGears].sort((a, b) => getGearPow(b) - getGearPow(a))[0];
+        const gIdx = card.gear.findIndex((g) => g.instanceId === bestGear.instanceId);
+        const [transferredGear] = card.gear.splice(gIdx !== -1 ? gIdx : 0, 1);
+
+        const unequippedUnits = (p.field || []).filter((u) => !u.gear || u.gear.length === 0);
+        const targetUnit = [...unequippedUnits].sort(
+          (a, b) => (b.isSpent ? 100 : 0) + (b.currentPower || 0) - ((a.isSpent ? 100 : 0) + (a.currentPower || 0))
+        )[0];
+        if (!targetUnit) {
+          card.gear.push(transferredGear);
+          return { success: false, reason: 'No hay unidades aliadas sin Gear.', spentTriggersHandled: true };
+        }
+
         if (!targetUnit.gear) targetUnit.gear = [];
         targetUnit.gear.push(transferredGear);
+        const gearBonus = getGearPow(transferredGear);
+        if (gearBonus !== 0) {
+          targetUnit.currentPower = Math.max(0, (targetUnit.currentPower || 0) + gearBonus);
+        }
+        syncRoyceTurnPassiveBonus(targetUnit, state.activePlayer === playerKey);
+
         const readyBlocked =
           typeof targetUnit.cannotReadyUntilTurn === 'number'
             ? state.turnNumber < targetUnit.cannotReadyUntilTurn
@@ -923,10 +1005,10 @@ export const ACTIVATED_ABILITIES_CONFIG = {
 
         state.actionLog.unshift(
           readyBlocked
-            ? `🌵 [Panam Palmer] Transfiere el Gear "${transferredGear.name}" a "${targetUnit.name}", pero no puede enderezarse (bloqueada).`
-            : `🌵 [Panam Palmer] Paga 2 €$, gira a Panam, transfiere el Gear "${transferredGear.name}" a "${targetUnit.name}" y la endereza.`
+            ? `🌵 [Panam Palmer Rival] Transfiere el Gear "${transferredGear.name}"${gearBonus ? ` (+${gearBonus} Fuerza)` : ''} a "${targetUnit.name}", pero no puede enderezarse (bloqueada).`
+            : `🌵 [Panam Palmer Rival] Paga 2 €$, gira a Panam, transfiere el Gear "${transferredGear.name}"${gearBonus ? ` (+${gearBonus} Fuerza)` : ''} a "${targetUnit.name}" y la endereza.`
         );
-        return { success: true, message: `Gear transferido a "${targetUnit.name}" y unidad enderezada.` };
+        return { success: true, message: `Gear transferido a "${targetUnit.name}" y unidad enderezada.`, spentTriggersHandled: true };
       }
     }
   ],
@@ -1163,10 +1245,12 @@ export function executeCardActivatedAbility(state, playerKey, cardInstanceId, ab
 
   const res = chosenAbility.execute(state, playerKey, card);
   if (res && res.success) {
-    if (gearHost && !wasHostSpentBefore && gearHost.isSpent) {
-      executeCardSpentTriggers(state, playerKey, gearHost);
-    } else if (!gearHost && !wasSpentBefore && card.isSpent) {
-      executeCardSpentTriggers(state, playerKey, card);
+    if (!res.spentTriggersHandled) {
+      if (gearHost && !wasHostSpentBefore && gearHost.isSpent) {
+        executeCardSpentTriggers(state, playerKey, gearHost);
+      } else if (!gearHost && !wasSpentBefore && card.isSpent) {
+        executeCardSpentTriggers(state, playerKey, card);
+      }
     }
 
     // Estampar siempre el instanceId exacto de la carta (o su portador si es Gear) para que las flechas

@@ -2643,6 +2643,41 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       return;
     }
 
+    if (choice.type === 'PANAM_CHOOSE_GEAR_TO_MOVE') {
+      const p = gameState[choice.playerKey || 'player'];
+      const selected = (choice.cards || []).find((c) => selectedCardIds.includes(c.instanceId));
+      clearOrAdvanceCardChoice();
+      if (selected) {
+        const unequippedUnits = (p.field || []).filter((u) => !u.gear || u.gear.length === 0);
+        if (unequippedUnits.length > 0) {
+          if (gameState.pendingTargetSelection) {
+            if (!Array.isArray(gameState.pendingTargetSelectionQueue)) {
+              gameState.pendingTargetSelectionQueue = [];
+            }
+            gameState.pendingTargetSelectionQueue.unshift(gameState.pendingTargetSelection);
+          }
+          gameState.pendingTargetSelection = {
+            actionType: 'TARGET_UNIT',
+            sourceCardId: 'CP-092',
+            sourceCardName: 'Panam Palmer // Nomad Cavalry',
+            sourceCardImage: choice.sourceCardImage,
+            sourceUnitId: choice.panamLegendInstanceId || choice.sourceUnitId || null,
+            panamLegendInstanceId: choice.panamLegendInstanceId || choice.sourceUnitId || null,
+            gearInstanceId: selected.instanceId,
+            gearToEquip: selected,
+            effectType: 'PANAM_MOVE_GEAR',
+            targetScope: 'FRIENDLY_UNITS',
+            onlyUnequipped: true,
+            title: '🌵 PANAM PALMER // ELEGIR UNIDAD OBJETIVO',
+            prompt: `Selecciona la Unidad aliada SIN Gear a la que quieres transferir "${selected.name}" (se enderezará):`,
+            _chosenToResolveNow: true
+          };
+        }
+      }
+      setGameState({ ...gameState });
+      return;
+    }
+
     if (choice.type === 'YORINOBU_PLAY_FREE_UNIT') {
       const p = gameState[choice.playerKey || 'player'];
       const selected = (choice.cards || []).find((c) => selectedCardIds.includes(c.instanceId));
@@ -3560,10 +3595,53 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         } else if (sel.effectType === 'EQUIP_GEAR' && sel.gearToEquip) {
           unit.gear = unit.gear || [];
           unit.gear.push(sel.gearToEquip);
-          const bonus = sel.gearToEquip.powerBonus || sel.gearToEquip.parsedPower || parseCardPower(sel.gearToEquip.power) || 1;
-          unit.currentPower = (unit.currentPower || 0) + bonus;
+          const bonus =
+            typeof sel.gearToEquip.powerBonus === 'number'
+              ? sel.gearToEquip.powerBonus
+              : typeof sel.gearToEquip.parsedPower === 'number'
+              ? sel.gearToEquip.parsedPower
+              : parseCardPower(sel.gearToEquip.powerVal || sel.gearToEquip.power) || 0;
+          unit.currentPower = Math.max(0, (unit.currentPower || 0) + bonus);
           syncRoyceTurnPassiveBonus(unit, gameState.activePlayer === ownerKey);
-          gameState.actionLog.unshift(`💉 [${sel.sourceCardName}] Equipó "${sel.gearToEquip.name}" a "${unit.name}" (+${bonus} Fuerza).`);
+          gameState.actionLog.unshift(`💉 [${sel.sourceCardName}] Equipó "${sel.gearToEquip.name}" a "${unit.name}"${bonus ? ` (+${bonus} Fuerza)` : ''}.`);
+        } else if (sel.effectType === 'PANAM_MOVE_GEAR') {
+          const panamLeg = (p.legends || []).find((l) => l.instanceId === sel.panamLegendInstanceId);
+          let movedGear = null;
+          if (panamLeg && Array.isArray(panamLeg.gear)) {
+            const gIdx = panamLeg.gear.findIndex((g) => g.instanceId === sel.gearInstanceId);
+            if (gIdx !== -1) {
+              [movedGear] = panamLeg.gear.splice(gIdx, 1);
+            }
+          }
+          if (!movedGear && sel.gearToEquip) {
+            movedGear = sel.gearToEquip;
+          }
+          if (movedGear) {
+            unit.gear = unit.gear || [];
+            unit.gear.push(movedGear);
+            const bonus =
+              typeof movedGear.powerBonus === 'number'
+                ? movedGear.powerBonus
+                : typeof movedGear.parsedPower === 'number'
+                ? movedGear.parsedPower
+                : parseCardPower(movedGear.powerVal || movedGear.power) || 0;
+            if (bonus !== 0) {
+              unit.currentPower = Math.max(0, (unit.currentPower || 0) + bonus);
+            }
+            syncRoyceTurnPassiveBonus(unit, gameState.activePlayer === ownerKey);
+            const readyBlocked =
+              typeof unit.cannotReadyUntilTurn === 'number'
+                ? gameState.turnNumber < unit.cannotReadyUntilTurn
+                : Boolean(unit.cannotReadyUntilNextTurn);
+            if (!readyBlocked) {
+              unit.isSpent = false;
+            }
+            gameState.actionLog.unshift(
+              readyBlocked
+                ? `🌵 [Panam Palmer] Transfiere "${movedGear.name}"${bonus ? ` (+${bonus} Fuerza)` : ''} a "${unit.name}", pero no puede enderezarse (bloqueada).`
+                : `🌵 [Panam Palmer] Transfiere "${movedGear.name}"${bonus ? ` (+${bonus} Fuerza)` : ''} a "${unit.name}" y la endereza.`
+            );
+          }
         } else if (sel.effectType === 'SPEND') {
           unit.isSpent = true;
           if (sel.cannotReady) {
@@ -11090,6 +11168,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                           ? `🎯 DESCARTAR Y APUNTAR`
                           : choice.type === 'TAKEMURA_BLOCKER_LOOT'
                           ? `🗑️ DESCARTAR Y ROBAR 1`
+                          : choice.type === 'PANAM_CHOOSE_GEAR_TO_MOVE'
+                          ? `🌵 MOVER ESTE GEAR`
                           : `${choice.destination === 'FIELD' ? 'DESPLEGAR AL CAMPO' : 'AÑADIR A LA MANO'} (${selectedIds.length})`
                         : mustPickMore
                         ? `SELECCIONA ${minReq} CARTA(S)`
