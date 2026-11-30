@@ -3183,6 +3183,19 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       gameState.actionLog.unshift(
         `📡 [Arasaka Emergency Radioport] Miraste tu Leyenda boca abajo y decidiste mantenerla oculta.`
       );
+    } else if (optionId === 'RIPPLER_TRASH_TOP') {
+      if (p.deck && p.deck.length > 0) {
+        const [trashed] = p.deck.splice(0, 1);
+        if (!p.trash) p.trash = [];
+        p.trash.push(trashed);
+        gameState.actionLog.unshift(
+          `💻 [Tetratronic Rippler] Enviaste "${trashed.name}" de la cima de tu mazo a la Basura (Trash).`
+        );
+      }
+    } else if (optionId === 'RIPPLER_KEEP_TOP') {
+      gameState.actionLog.unshift(
+        `💻 [Tetratronic Rippler] Conservaste la carta superior en la cima de tu mazo.`
+      );
     }
 
     const pendingAttack = gameState.pendingAttackContinuation;
