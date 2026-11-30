@@ -372,6 +372,9 @@ export function isArasakaOrGoSoloLegend(leg) {
 
 /**
  * Disparadores cuando una Unidad o Leyenda aliada es girada (spent):
+ * - CP-084 NetWatch Netdriver: "When this Unit or Legend is spent, draw 1."
+ * - CP-126 Tetratronic Rippler: "When this Unit or Legend is spent, search the top card of your deck. You may trash it. (Otherwise, keep it on the top of your deck.)"
+ * - CP-103 Rita Wheeler // No Stupid Questions: "The first time this Unit is spent each turn, draw 1, then discard 1."
  * - CP-011 Arasaka Emergency Radioport: "When this Unit or Legend is spent, you may look at a friendly face-down Legend. If that Legend is ARASAKA or has GO SOLO, you may Call it for free."
  * - CP-151 Zetatech Faceplate: "When this Unit or Legend is spent, adjust a Gig by up to 1. Then, if you control 3 or more Gigs with different values, draw 1."
  * - CP-007 Alt Cunningham // Mother of Daemons: "When a friendly equipped Unit or Legend is spent, draw 1."
@@ -394,6 +397,76 @@ function _executeCardSpentTriggers(state, playerKey, spentCard) {
       drawCards(p, 1, state, 'Alt Cunningham // Mother of Daemons');
     });
   }
+
+  // CP-084 NetWatch Netdriver (en los gears equipados a la Unidad o Leyenda girada)
+  const netdrivers = equippedGears.filter(
+    (g) => resolveCardId(g) === 'CP-084' || String(g.slug || '').toLowerCase().includes('netwatch-netdriver')
+  );
+  netdrivers.forEach(() => {
+    drawCards(p, 1, state, 'NetWatch Netdriver');
+  });
+
+  // CP-103 Rita Wheeler // No Stupid Questions: primera vez que esta Unidad es girada cada turno, roba 1 y luego descarta 1
+  if (resolveCardId(spentCard) === 'CP-103' && !spentCard.usedRitaSpentTriggerThisTurn) {
+    spentCard.usedRitaSpentTriggerThisTurn = true;
+    drawCards(p, 1, state, 'Rita Wheeler // No Stupid Questions');
+    discardCards(p, 1, state, 'Rita Wheeler // No Stupid Questions', spentCard.image);
+  }
+
+  // CP-126 Tetratronic Rippler (en los gears equipados a la Unidad o Leyenda girada)
+  const ripplers = equippedGears.filter(
+    (g) => resolveCardId(g) === 'CP-126' || String(g.slug || '').toLowerCase().includes('tetratronic-rippler')
+  );
+  ripplers.forEach((gearCard) => {
+    if (!p.deck || p.deck.length === 0) {
+      state.actionLog.unshift(
+        `💻 [Tetratronic Rippler] "${spentCard.name}" fue girada, pero tu mazo está vacío.`
+      );
+      return;
+    }
+    const topCard = p.deck[0];
+    if (playerKey === 'player') {
+      if (!state.pendingModalChoice) {
+        state.pendingModalChoice = {
+          sourceCardId: 'CP-126',
+          sourceCardName: 'Tetratronic Rippler',
+          sourceCardImage: gearCard.image || spentCard.image,
+          revealedCards: [topCard],
+          title: '💻 TETRATRONIC RIPPLER // CIMA DEL MAZO',
+          prompt: `"${spentCard.name}" fue girada. La carta superior de tu mazo es "${topCard.name}". ¿Quieres enviarla a la Basura (Trash) o dejarla en la cima de tu mazo?`,
+          options: [
+            {
+              id: 'RIPPLER_TRASH_TOP',
+              title: `🗑️ ENVIAR "${String(topCard.name || 'CARTA').split('//')[0].trim()}" AL TRASH`,
+              description: 'Mueve la carta superior de tu mazo a tu Basura (Trash).',
+              isEligible: true
+            },
+            {
+              id: 'RIPPLER_KEEP_TOP',
+              title: '📚 DEJAR EN LA CIMA DEL MAZO',
+              description: 'Mantén esta carta en la parte superior de tu mazo para robarla después.',
+              isEligible: true
+            }
+          ]
+        };
+      }
+    } else {
+      const topCost = getNumericCost(topCard);
+      const shouldTrash = (state.turnNumber || 1) >= 6 && topCost <= 2;
+      if (shouldTrash) {
+        const [trashed] = p.deck.splice(0, 1);
+        if (!p.trash) p.trash = [];
+        p.trash.push(trashed);
+        state.actionLog.unshift(
+          `💻 [Tetratronic Rippler Rival] Al girar "${spentCard.name}", revisa la cima de su mazo y envía "${trashed.name}" a la Basura.`
+        );
+      } else {
+        state.actionLog.unshift(
+          `💻 [Tetratronic Rippler Rival] Al girar "${spentCard.name}", revisa la cima de su mazo y la conserva arriba.`
+        );
+      }
+    }
+  });
 
   // CP-011 Arasaka Emergency Radioport (en los gears equipados a la carta girada)
   const radioports = equippedGears.filter((g) => resolveCardId(g) === 'CP-011');

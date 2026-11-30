@@ -66,7 +66,7 @@ function isJohnnyUnit(u) {
  * Ayudante para que la IA gire automáticamente sus cartas de Eddies o Leyendas
  * para reunir la cantidad necesaria de Eddies en bot.floatingEddies antes de pagar una acción.
  */
-function botPrepareEddies(bot, neededAmount, preserveLegendId = null) {
+function botPrepareEddies(bot, neededAmount, preserveLegendId = null, gameState = null) {
   let current = bot.floatingEddies || 0;
   if (current >= neededAmount) return true;
 
@@ -86,6 +86,7 @@ function botPrepareEddies(bot, neededAmount, preserveLegendId = null) {
     if (!leg.isSpent && !leg.isOnField && !leg.isRemovedFromGame && leg.instanceId !== preserveLegendId) {
       leg.isSpent = true;
       current++;
+      if (gameState) executeCardSpentTriggers(gameState, 'bot', leg);
     }
   }
 
@@ -95,6 +96,7 @@ function botPrepareEddies(bot, neededAmount, preserveLegendId = null) {
     if (preserved && !preserved.isSpent && !preserved.isOnField && !preserved.isRemovedFromGame) {
       preserved.isSpent = true;
       current++;
+      if (gameState) executeCardSpentTriggers(gameState, 'bot', preserved);
     }
   }
 
@@ -956,7 +958,7 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
     const qCard = quickCards[0];
     const cost = getEffectiveCardCost(qCard, bot, gameState);
     const snapBeforeQuick = captureBotActionSnapshot(gameState);
-    botPrepareEddies(bot, cost);
+    botPrepareEddies(bot, cost, null, gameState);
     playCard(gameState, 'bot', qCard.instanceId);
     recordBotActionArrows(snapBeforeQuick, gameState, {
       actionType: 'PROGRAM',
@@ -973,7 +975,7 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
     const uncalledLeg = chooseBestLegendToCall(bot, gameState.player);
     if (uncalledLeg) {
       const snapBeforeCall = captureBotActionSnapshot(gameState);
-      botPrepareEddies(bot, 1, uncalledLeg.instanceId);
+      botPrepareEddies(bot, 1, uncalledLeg.instanceId, gameState);
       callLegendFaceUp(gameState, 'bot', uncalledLeg.instanceId);
       recordBotActionArrows(snapBeforeCall, gameState, {
         actionType: 'CALL_LEGEND',
@@ -1136,7 +1138,7 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       await wait(stepPreDelay);
       const logBefore = (gameState.actionLog || []).length;
       const snapBefore = captureBotActionSnapshot(gameState);
-      botPrepareEddies(bot, uCost);
+      botPrepareEddies(bot, uCost, null, gameState);
       const res = playUnitCard(gameState, 'bot', unitToPlay.instanceId);
       if (res.success) {
         recordBotActionArrows(snapBefore, gameState, { actionType: 'UNIT', card: unitToPlay });
@@ -1151,7 +1153,7 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
           await wait(stepPreDelay);
           const logBefore = (gameState.actionLog || []).length;
           const snapBefore = captureBotActionSnapshot(gameState);
-          botPrepareEddies(bot, 1, leg.instanceId);
+          botPrepareEddies(bot, 1, leg.instanceId, gameState);
           callLegendFaceUp(gameState, 'bot', leg.instanceId);
           recordBotActionArrows(snapBefore, gameState, {
             actionType: 'CALL_LEGEND',
@@ -1313,7 +1315,7 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       const logBefore = (gameState.actionLog || []).length;
       const snapBefore = captureBotActionSnapshot(gameState);
       if (best.kind === 'GO_SOLO') {
-        botPrepareEddies(bot, best.cost);
+        botPrepareEddies(bot, best.cost, null, gameState);
         const res = playLegendToField(gameState, 'bot', best.card.instanceId, true);
         if (res.success) {
           recordBotActionArrows(snapBefore, gameState, { actionType: 'GO_SOLO', card: best.card });
@@ -1323,7 +1325,7 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
           keepPlaying = false;
         }
       } else {
-        botPrepareEddies(bot, best.cost);
+        botPrepareEddies(bot, best.cost, null, gameState);
         const cardType = getCardType(best.card);
         const res =
           cardType === 'GEAR'
@@ -1352,7 +1354,7 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         await wait(stepPreDelay);
         const logBefore = (gameState.actionLog || []).length;
         const snapBeforeCall = captureBotActionSnapshot(gameState);
-        botPrepareEddies(bot, 1, faceDownLegend.instanceId);
+        botPrepareEddies(bot, 1, faceDownLegend.instanceId, gameState);
         callLegendFaceUp(gameState, 'bot', faceDownLegend.instanceId);
         recordBotActionArrows(snapBeforeCall, gameState, {
           actionType: 'CALL_LEGEND',

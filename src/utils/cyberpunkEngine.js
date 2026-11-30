@@ -2390,6 +2390,7 @@ export function executeStartPhase(state, playerKey) {
     delete u.canAttackSpentUnitsTurnPlayed;
     delete u.usedGorillaArmsThisTurn;
     delete u.usedYorinobuArasakaDrawThisTurn;
+    delete u.usedRitaSpentTriggerThisTurn;
     // CP-109 Royce // Psycho on the Edge: activa +2 fuerza por cada Gear equipado al iniciar tu turno
     syncRoyceTurnPassiveBonus(u, true);
   });
@@ -2535,6 +2536,7 @@ export function passTurn(state, options = {}) {
       delete u.cannotBeDefeatedThisTurn;
       delete u.hasReadiedThisTurn;
       delete u.usedYorinobuArasakaDrawThisTurn;
+      delete u.usedRitaSpentTriggerThisTurn;
       delete u.stolenReduction;
       delete u.canAttackReadyUnits;
       if (u.hasTemporaryAdrenalineThisTurn) {
