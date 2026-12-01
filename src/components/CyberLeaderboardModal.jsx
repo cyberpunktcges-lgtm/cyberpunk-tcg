@@ -19,6 +19,7 @@ import { getLeaderboardTop, updateUserPublicNickname } from '../utils/firebase.j
 import {
   CURRENT_RANKING_SEASON,
   BOT_DIFFICULTY_LEVELS,
+  ARASAKA_TOWER_CONQUEST_POINTS,
   getRankForPoints,
   getUnlockedBotDifficulty,
   getBotDifficultyMeta,
@@ -104,6 +105,7 @@ export default function CyberLeaderboardModal({
   const myWins = myRow?.wins ?? userRankingStats?.wins ?? 0;
   const myLosses = myRow?.losses ?? userRankingStats?.losses ?? 0;
   const myStreak = myRow?.currentStreak ?? userRankingStats?.currentStreak ?? 0;
+  const myTowerConquests = myRow?.towerConquests ?? userRankingStats?.towerConquests ?? 0;
   const myRankInfo = getRankForPoints(myPoints);
   const myBotProg = getUnlockedBotDifficulty(myWins);
 
@@ -140,7 +142,7 @@ export default function CyberLeaderboardModal({
                 </span>
               </div>
               <span className="text-[10px] text-gray-400 block truncate">
-                FORMATO SUIZO AL MEJOR DE 3 (BO3) CON MAZO RIVAL ALEATORIO • 2-0 (+10 BONUS) • 1-2 (-5) • 0-2 (-15)
+                RANKED BO3 SUIZO (2-0: +10 • 1-2: -5 • 0-2: -15) • 🗼 CONQUISTA TORRE ARASAKA (11/11): +{ARASAKA_TOWER_CONQUEST_POINTS} ⭐
               </span>
             </div>
           </div>
@@ -352,6 +354,14 @@ export default function CyberLeaderboardModal({
                               TÚ
                             </span>
                           )}
+                          {(row.towerConquests || 0) > 0 && (
+                            <span
+                              className="px-1.5 py-0.2 bg-[#FF003C]/20 border border-[#FCEE0A] text-[#FCEE0A] text-[9px] font-black uppercase flex items-center gap-0.5 shadow-[0_0_8px_rgba(252,238,10,0.3)]"
+                              title={`Conquistó los 11 pisos de la Torre Arasaka (${row.towerConquests} ${row.towerConquests === 1 ? 'vez' : 'veces'})`}
+                            >
+                              🗼 TORRE{row.towerConquests > 1 ? ` ×${row.towerConquests}` : ''}
+                            </span>
+                          )}
                           {(row.currentStreak || 0) >= 3 && (
                             <span
                               className="px-1.5 py-0.2 bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] text-[9px] font-black flex items-center gap-0.5"
@@ -384,16 +394,29 @@ export default function CyberLeaderboardModal({
                     {/* Derecha: Stats W-L, WR% y Puntos Street Cred */}
                     <div className="flex items-center gap-3 sm:gap-4 shrink-0 ml-auto">
                       <div className="text-right text-[10px]">
-                        <div className="font-black text-white">
-                          <span className="text-[#00FF9C]">{row.wins}V</span>
-                          {' - '}
-                          <span className="text-[#FF003C]">{row.losses}D</span>
-                        </div>
-                        <div className="text-[9px] text-gray-400">
-                          {row.winRate}% WR
-                          {row.cleanSweeps > 0 ? ` • ⚡${row.cleanSweeps} (2-0)` : ''}
-                          {row.bestStreak >= 2 ? ` • 🔥${row.bestStreak}` : ''}
-                        </div>
+                        {row.wins === 0 && row.losses === 0 && (row.towerConquests || 0) > 0 ? (
+                          <>
+                            <div className="font-black text-[#FCEE0A]">
+                              🗼 TORRE 11/11
+                            </div>
+                            <div className="text-[9px] text-gray-400">
+                              {row.towerConquests === 1 ? '1 conquista' : `${row.towerConquests} conquistas`}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="font-black text-white">
+                              <span className="text-[#00FF9C]">{row.wins}V</span>
+                              {' - '}
+                              <span className="text-[#FF003C]">{row.losses}D</span>
+                            </div>
+                            <div className="text-[9px] text-gray-400">
+                              {row.winRate}% WR
+                              {row.cleanSweeps > 0 ? ` • ⚡${row.cleanSweeps} (2-0)` : ''}
+                              {row.bestStreak >= 2 ? ` • 🔥${row.bestStreak}` : ''}
+                            </div>
+                          </>
+                        )}
                       </div>
 
                       <div className="px-2.5 py-1.5 bg-[#070a10] border border-[#FCEE0A]/60 rounded text-right min-w-[78px]">
@@ -421,6 +444,7 @@ export default function CyberLeaderboardModal({
               <span className="text-gray-300">
                 {myWins}V - {myLosses}D ({computeWinRate(myWins, myLosses)}%)
                 {myStreak >= 2 ? ` • Racha 🔥${myStreak}` : ''}
+                {myTowerConquests > 0 ? ` • 🗼 Torre ×${myTowerConquests}` : ''}
               </span>
               {myRow && aboveRow ? (
                 <span className="text-[#0dfceb] font-bold">

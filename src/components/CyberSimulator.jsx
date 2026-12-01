@@ -69,9 +69,15 @@ import {
   getUserDecks,
   getUserProfile,
   getUserRankingStats,
-  recordLeaderboardMatch
+  recordLeaderboardMatch,
+  recordLeaderboardTowerConquest
 } from '../utils/firebase.js';
-import { getBotDifficultyMeta, getUnlockedBotDifficulty, resolvePublicNickname } from '../utils/rankingSystem.js';
+import {
+  ARASAKA_TOWER_CONQUEST_POINTS,
+  getBotDifficultyMeta,
+  getUnlockedBotDifficulty,
+  resolvePublicNickname
+} from '../utils/rankingSystem.js';
 import {
   createInitialGameState,
   applyStartingPlayer,
@@ -4287,9 +4293,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     if (recordedMatchIdRef.current === mId) return;
     recordedMatchIdRef.current = mId;
 
-    // A) MODO AVENTURA: CONQUISTA LA TORRE ARASAKA (progreso independiente, no toca el Ranking)
+    // A) MODO AVENTURA: CONQUISTA LA TORRE ARASAKA (al conquistar el Piso 11/11 otorga +150 ⭐ en el Ranking Night City)
     if (seriesState.mode === 'arasaka_tower') {
       const playerWonFloor = gameState.winner === 'player';
+      const conqueredFullTower =
+        playerWonFloor &&
+        !seriesState.wasChampionRun &&
+        Number(seriesState.towerStage || 1) === TOTAL_TOWER_STAGES;
+
       if (playerWonFloor) {
         recordTowerFloorWin(currentUser?.uid || null, seriesState.towerStage || 1);
         setTowerProgressVersion((v) => v + 1);
@@ -4299,6 +4310,37 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         isFinished: true,
         lastGameWinner: gameState.winner
       });
+
+      if (conqueredFullTower && currentUser?.uid) {
+        const publicNick = resolvePublicNickname(userProfile, currentUser);
+        const deckName =
+          activePlayerDeck?.name ||
+          availableDecks[selectedPlayerDeckIdx]?.name ||
+          'Mazo Edgerunner';
+
+        recordLeaderboardTowerConquest(
+          currentUser.uid,
+          {
+            nickname: publicNick,
+            displayName: publicNick,
+            avatarId: userProfile?.avatarId || playerAvatar?.id || 'v-chico',
+            avatarImage: userProfile?.avatarImage || ''
+          },
+          {
+            matchId: mId,
+            deckName
+          }
+        )
+          .then((res) => {
+            if (res && !res.alreadyRecorded) {
+              setUserRankingStats(res.savedProfile || res.updatedStats);
+              setLastMatchRankingResult(res);
+            }
+          })
+          .catch((err) => {
+            console.warn('No se pudo guardar la conquista de la Torre Arasaka en el Ranking:', err);
+          });
+      }
       return;
     }
 
@@ -9294,13 +9336,41 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
 
                   {/* Desbloqueo del Siguiente Piso o Conquista Total de la Torre Arasaka */}
                   {justConqueredTower && (
-                    <div className="p-3 bg-[#FCEE0A]/15 border-2 border-[#FCEE0A] rounded space-y-1 shadow-[0_0_25px_rgba(252,238,10,0.3)]">
+                    <div className="p-3 bg-[#FCEE0A]/15 border-2 border-[#FCEE0A] rounded space-y-2 shadow-[0_0_25px_rgba(252,238,10,0.3)]">
                       <span className="text-xs font-black uppercase text-[#FCEE0A] block">
                         👑 ¡HAS CONQUISTADO LA TORRE ARASAKA (11/11)!
                       </span>
                       <p className="text-[11px] text-gray-200 font-sans">
                         Has derrotado a los 11 iconos de Night City, incluida V en la azotea. ¡Eres una Leyenda de la Torre Arasaka!
                       </p>
+                      {currentUser?.uid ? (
+                        <div className="pt-1.5 border-t border-[#FCEE0A]/30 space-y-1">
+                          <div className="flex items-center justify-center gap-2 flex-wrap">
+                            <span className="px-2 py-0.5 bg-[#FCEE0A] text-black font-black text-[11px] uppercase">
+                              +{ARASAKA_TOWER_CONQUEST_POINTS} ⭐ STREET CRED
+                            </span>
+                            <span className="px-2 py-0.5 bg-[#FF003C]/25 border border-[#FF003C] text-[#FCEE0A] font-black text-[10px] uppercase">
+                              🗼 INSIGNIA TORRE DESBLOQUEADA
+                            </span>
+                          </div>
+                          {lastMatchRankingResult?.isTowerConquest && lastMatchRankingResult?.rankUp && (
+                            <span className="text-[10px] font-black uppercase text-[#0dfceb] block">
+                              ⚡ ¡ASCENSO DE RANGO: {lastMatchRankingResult.rankUp.emoji} {lastMatchRankingResult.rankUp.name}!
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowLeaderboardModal(true)}
+                            className="mt-1 px-3 py-1 bg-black/80 hover:bg-[#0dfceb] border border-[#0dfceb] text-[#0dfceb] hover:text-black font-black text-[10px] uppercase tracking-wider cursor-pointer transition-colors"
+                          >
+                            🏆 VER RANKING NIGHT CITY
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[10px] text-[#0dfceb] pt-1 border-t border-[#FCEE0A]/30">
+                          Inicia sesión para registrar tus +{ARASAKA_TOWER_CONQUEST_POINTS} ⭐ y tu insignia 🗼 en el Ranking Night City.
+                        </p>
+                      )}
                     </div>
                   )}
 

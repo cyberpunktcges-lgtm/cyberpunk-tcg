@@ -331,7 +331,7 @@ export default function CyberSimulatorLobby({
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/45" />
                   <div className="absolute top-2 left-2 right-2 flex items-center justify-between gap-1">
                     <span className="px-2 py-0.5 bg-[#FF003C] text-white text-[9px] font-black uppercase tracking-widest shadow">
-                      MODO AVENTURA
+                      AVENTURA • +150 ⭐
                     </span>
                     {towerProgress.completions > 0 && (
                       <span className="px-1.5 py-0.5 bg-[#FCEE0A] text-black text-[9px] font-black uppercase">
@@ -760,12 +760,21 @@ export default function CyberSimulatorLobby({
                             {isMe && (
                               <span className="px-1 bg-[#0dfceb] text-black text-[8px] font-black">TÚ</span>
                             )}
+                            {(row.towerConquests || 0) > 0 && (
+                              <span
+                                className="px-1 bg-[#FF003C]/25 border border-[#FCEE0A]/80 text-[#FCEE0A] text-[8px] font-black"
+                                title={`Conquistó la Torre Arasaka (${row.towerConquests}×)`}
+                              >
+                                🗼{row.towerConquests > 1 ? `×${row.towerConquests}` : ''}
+                              </span>
+                            )}
                           </div>
                           <span className="text-[9px] text-gray-400 block">
                             <span style={{ color: rankInfo.color }}>{rankInfo.emoji} {rankInfo.name}</span>
                             {' • '}
-                            {row.wins}V-{row.losses}D
-                            {row.cleanSweeps > 0 ? ` • ⚡${row.cleanSweeps}` : ''}
+                            {row.wins === 0 && row.losses === 0 && (row.towerConquests || 0) > 0
+                              ? '🗼 Torre 11/11'
+                              : `${row.wins}V-${row.losses}D${row.cleanSweeps > 0 ? ` • ⚡${row.cleanSweeps}` : ''}`}
                           </span>
                         </div>
                       </div>
@@ -774,7 +783,11 @@ export default function CyberSimulatorLobby({
                         <span className="text-xs font-black text-[#FCEE0A] block">
                           {row.points} ⭐
                         </span>
-                        <span className="text-[8px] text-gray-500">{row.winRate}% WR</span>
+                        <span className="text-[8px] text-gray-500">
+                          {row.wins === 0 && row.losses === 0 && (row.towerConquests || 0) > 0
+                            ? 'TORRE'
+                            : `${row.winRate}% WR`}
+                        </span>
                       </div>
                     </div>
                   );

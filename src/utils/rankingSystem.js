@@ -71,6 +71,7 @@ export const CLOSE_LOSS_PENALTY = 5; // Derrota 1-2
 export const SWEEP_LOSS_PENALTY = 15; // Derrota 0-2
 export const STREAK_BONUS_THRESHOLD = 3;
 export const STREAK_BONUS_POINTS = 10;
+export const ARASAKA_TOWER_CONQUEST_POINTS = 150; // Recompensa por conquistar los 11 pisos de la Torre Arasaka
 
 export function getRankForPoints(points = 0) {
   const safePts = Math.max(0, Number(points) || 0);
@@ -274,6 +275,7 @@ export function computeMatchRankingUpdate(existingStats = null, matchResult = {}
       cleanSweeps: nextCleanSweeps,
       currentStreak: nextStreak,
       bestStreak: nextBestStreak,
+      towerConquests: Number(prev.towerConquests) || 0,
       unlockedBotLevel: nextUnlocked,
       highestBotDefeated: isWin
         ? Math.max(Number(prev.highestBotDefeated) || 0, diffMeta.level)
@@ -281,6 +283,70 @@ export function computeMatchRankingUpdate(existingStats = null, matchResult = {}
       favoriteDeck,
       deckCounts,
       lastMatchId: matchId || `bo3_${Date.now()}`
+    }
+  };
+}
+
+/**
+ * Calcula de forma pura la actualización del Ranking al conquistar los 11 pisos de la Torre Arasaka.
+ * Otorga +150 ⭐ Street Cred e incrementa `towerConquests` (idempotente mediante `matchId`).
+ */
+export function computeTowerConquestRankingUpdate(existingStats = null, conquestInfo = {}) {
+  const prev = existingStats || {};
+  const matchId = String(conquestInfo.matchId || '');
+  if (matchId && prev.lastTowerConquestMatchId && prev.lastTowerConquestMatchId === matchId) {
+    return {
+      alreadyRecorded: true,
+      isTowerConquest: true,
+      pointsDelta: 0,
+      towerConquests: Number(prev.towerConquests) || 0,
+      updatedStats: prev
+    };
+  }
+
+  const prevPoints = Math.max(0, Number(prev.points) || 0);
+  const nextPoints = prevPoints + ARASAKA_TOWER_CONQUEST_POINTS;
+  const nextTowerConquests = Math.max(0, Number(prev.towerConquests) || 0) + 1;
+
+  const deckCounts = { ...(prev.deckCounts && typeof prev.deckCounts === 'object' ? prev.deckCounts : {}) };
+  const deckName = String(conquestInfo.deckName || '').trim().slice(0, 60);
+  if (deckName) {
+    deckCounts[deckName] = (Number(deckCounts[deckName]) || 0) + 1;
+  }
+
+  let favoriteDeck = prev.favoriteDeck || deckName || 'Mazo Edgerunner';
+  let maxDeckCount = -1;
+  for (const [dName, count] of Object.entries(deckCounts)) {
+    if (Number(count) > maxDeckCount) {
+      maxDeckCount = Number(count);
+      favoriteDeck = dName;
+    }
+  }
+
+  const rankBefore = getRankForPoints(prevPoints);
+  const rankAfter = getRankForPoints(nextPoints);
+
+  return {
+    alreadyRecorded: false,
+    isTowerConquest: true,
+    pointsDelta: ARASAKA_TOWER_CONQUEST_POINTS,
+    towerConquests: nextTowerConquests,
+    rankUp: rankAfter.minPoints > rankBefore.minPoints ? rankAfter : null,
+    rankBefore,
+    rankAfter,
+    updatedStats: {
+      points: nextPoints,
+      wins: Number(prev.wins) || 0,
+      losses: Number(prev.losses) || 0,
+      cleanSweeps: Number(prev.cleanSweeps) || 0,
+      currentStreak: Number(prev.currentStreak) || 0,
+      bestStreak: Number(prev.bestStreak) || 0,
+      towerConquests: nextTowerConquests,
+      unlockedBotLevel: Number(prev.unlockedBotLevel) || getUnlockedBotDifficulty(Number(prev.wins) || 0).level,
+      highestBotDefeated: Math.max(Number(prev.highestBotDefeated) || 0, 3),
+      favoriteDeck,
+      deckCounts,
+      lastTowerConquestMatchId: matchId || `tower_${Date.now()}`
     }
   };
 }
