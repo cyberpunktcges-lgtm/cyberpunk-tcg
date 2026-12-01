@@ -18,7 +18,9 @@ import {
   Bug,
   RefreshCw,
   Volume2,
-  VolumeX
+  VolumeX,
+  PanelRightClose,
+  PanelRightOpen
 } from 'lucide-react';
 import CyberPvpChat from './CyberPvpChat.jsx';
 
@@ -83,15 +85,31 @@ export default function CyberRightSidebar({
   const [activeTab, setActiveTab] = useState('log'); // 'log' | 'cards' | 'chat'
   const [menuOpen, setMenuOpen] = useState(false);
   const [lastSeenChatCount, setLastSeenChatCount] = useState(0);
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && localStorage.getItem('cp_sim_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const setCollapsedPersist = (next) => {
+    setIsCollapsed(next);
+    if (next) setMenuOpen(false);
+    try {
+      localStorage.setItem('cp_sim_sidebar_collapsed', String(next));
+    } catch {}
+  };
 
   const chatTotalCount = Array.isArray(pvpChatProps?.messages) ? pvpChatProps.messages.length : 0;
-  const unreadChatCount = activeTab === 'chat' ? 0 : Math.max(0, chatTotalCount - lastSeenChatCount);
+  const isViewingChat = activeTab === 'chat' && (!isCollapsed || isOpenMobile);
+  const unreadChatCount = isViewingChat ? 0 : Math.max(0, chatTotalCount - lastSeenChatCount);
 
   useEffect(() => {
-    if (activeTab === 'chat') {
+    if (isViewingChat) {
       setLastSeenChatCount(chatTotalCount);
     }
-  }, [activeTab, chatTotalCount]);
+  }, [isViewingChat, chatTotalCount]);
 
   useEffect(() => {
     if (!pvpChatProps && activeTab === 'chat') {
@@ -107,7 +125,7 @@ export default function CyberRightSidebar({
       {(() => {
         const isBotLive = !hoveredCard && Boolean(botSpotlight?.card?.image);
         const scannerCard = hoveredCard && hoveredCard.image ? hoveredCard : isBotLive ? botSpotlight.card : null;
-        if (!scannerCard || activeTab !== 'log') return null;
+        if (!scannerCard || (!isCollapsed && activeTab !== 'log')) return null;
 
         const botActionLabels = {
           UNIT: 'DESPLIEGA UNIDAD',
@@ -197,7 +215,147 @@ export default function CyberRightSidebar({
         );
       })()}
 
-      {/* Panel Lateral Derecho Fijo */}
+      {/* Panel Lateral Derecho Fijo (Plegable en escritorio para pantallas pequeñas) */}
+      {isCollapsed && !isOpenMobile ? (
+        <aside className="hidden lg:flex w-11 h-full bg-[#060910]/95 border-l border-[#0dfceb]/25 flex-col items-center justify-between py-2.5 px-1 font-mono shrink-0 select-none relative transition-all">
+          {/* Parte superior: Desplegar + accesos directos a pestañas */}
+          <div className="flex flex-col items-center gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => setCollapsedPersist(false)}
+              className="w-8 h-8 rounded border border-[#0dfceb]/60 bg-[#0dfceb]/15 hover:bg-[#0dfceb] text-[#0dfceb] hover:text-[#070a10] flex items-center justify-center cursor-pointer transition-colors shadow-[0_0_12px_rgba(13,252,235,0.3)]"
+              title="Desplegar panel lateral (Game Log / Cartas)"
+            >
+              <PanelRightOpen className="w-4 h-4" />
+            </button>
+
+            <div className="w-6 h-[1px] bg-white/10" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('log');
+                setCollapsedPersist(false);
+              }}
+              className="relative w-8 h-8 rounded border border-white/15 hover:border-[#0dfceb] bg-black/60 text-gray-300 hover:text-[#0dfceb] flex items-center justify-center cursor-pointer transition-colors"
+              title={`Abrir Game Log (${actionLog.length} eventos)`}
+            >
+              <ScrollText className="w-4 h-4" />
+              {actionLog.length > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 px-1 min-w-[16px] h-4 rounded-full bg-[#0dfceb] text-[#070a10] text-[8px] font-black flex items-center justify-center">
+                  {actionLog.length > 99 ? '99+' : actionLog.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('cards');
+                setCollapsedPersist(false);
+              }}
+              className="w-8 h-8 rounded border border-white/15 hover:border-[#FCEE0A] bg-black/60 text-gray-300 hover:text-[#FCEE0A] flex items-center justify-center cursor-pointer transition-colors"
+              title="Abrir Inspector de Cartas"
+            >
+              <Layers className="w-4 h-4" />
+            </button>
+
+            {pvpChatProps && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('chat');
+                  setCollapsedPersist(false);
+                }}
+                className={`relative w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors ${
+                  unreadChatCount > 0
+                    ? 'border-[#FF003C] bg-[#FF003C]/20 text-[#FF003C] animate-pulse'
+                    : 'border-white/15 hover:border-[#FF003C] bg-black/60 text-gray-300 hover:text-[#FF003C]'
+                }`}
+                title="Abrir Chat PvP en directo"
+              >
+                <MessageSquare className="w-4 h-4" />
+                {unreadChatCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 px-1 min-w-[16px] h-4 rounded-full bg-[#FF003C] text-white text-[8px] font-black flex items-center justify-center">
+                    {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {onOpenBugReport && (
+              <button
+                type="button"
+                onClick={onOpenBugReport}
+                className="w-8 h-8 rounded border border-[#FF003C]/60 bg-[#FF003C]/10 hover:bg-[#FF003C] text-[#FF003C] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                title="Reportar Bug Beta"
+              >
+                <Bug className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Etiqueta vertical sutil */}
+          <span
+            className="text-[8px] font-black uppercase tracking-[0.28em] text-gray-600 pointer-events-none"
+            style={{ writingMode: 'vertical-rl', transform: 'rotate(180deg)' }}
+          >
+            GAME LOG
+          </span>
+
+          {/* Parte inferior: utilidades rápidas siempre a mano */}
+          <div className="flex flex-col items-center gap-1.5 w-full">
+            {onToggleSfx && (
+              <button
+                type="button"
+                onClick={onToggleSfx}
+                className={`w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors ${
+                  sfxEnabled
+                    ? 'border-[#0dfceb]/45 text-[#0dfceb] bg-[#0dfceb]/10 hover:border-[#0dfceb]'
+                    : 'border-white/10 text-gray-500 bg-black/40 hover:text-white'
+                }`}
+                title={sfxEnabled ? 'Sonidos ACTIVADOS' : 'Sonidos SILENCIADOS'}
+              >
+                {sfxEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            {onToggleFullscreen && (
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                className={`w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors ${
+                  isFullscreen
+                    ? 'border-[#FCEE0A] text-[#FCEE0A] bg-[#FCEE0A]/15'
+                    : 'border-white/15 text-gray-300 bg-black/50 hover:border-[#0dfceb] hover:text-[#0dfceb]'
+                }`}
+                title={isFullscreen ? 'Salir de Pantalla Completa' : 'Pantalla Completa'}
+              >
+                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onToggleAutoPay}
+              className={`w-8 h-8 rounded border flex items-center justify-center cursor-pointer transition-colors ${
+                autoPayEddies
+                  ? 'border-[#FCEE0A] text-[#FCEE0A] bg-[#FCEE0A]/15'
+                  : 'border-white/15 text-gray-400 bg-black/50 hover:text-white'
+              }`}
+              title={autoPayEddies ? 'Pago €$ AUTO (clic para Manual)' : 'Pago €$ MANUAL (clic para Auto)'}
+            >
+              {autoPayEddies ? <Zap className="w-3.5 h-3.5" /> : <Hand className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="w-8 h-8 rounded border border-white/15 hover:border-[#FF003C] bg-black/50 text-gray-400 hover:text-[#FF003C] flex items-center justify-center cursor-pointer transition-colors"
+              title="Volver al Lobby del Simulador"
+            >
+              <Home className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </aside>
+      ) : (
       <aside
         className={`
           ${isOpenMobile ? 'fixed inset-y-0 right-0 z-45 w-80 flex shadow-2xl' : 'hidden'}
@@ -266,6 +424,14 @@ export default function CyberRightSidebar({
               title="Opciones de partida (Reglas, Ranking, Mazos, Bug)"
             >
               <Settings className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCollapsedPersist(true)}
+              className="hidden lg:inline-flex p-1.5 rounded border border-white/15 hover:border-[#0dfceb] text-gray-400 hover:text-[#0dfceb] bg-black/40 cursor-pointer transition-colors"
+              title="Plegar panel lateral a la derecha (más espacio para el tablero)"
+            >
+              <PanelRightClose className="w-4 h-4" />
             </button>
             {isOpenMobile && onCloseMobile && (
               <button
@@ -629,6 +795,7 @@ export default function CyberRightSidebar({
           </button>
         </div>
       </aside>
+      )}
     </>
   );
 }
