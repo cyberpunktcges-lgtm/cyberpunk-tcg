@@ -1408,6 +1408,43 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Estado para previsualización fija en la zona central izquierda del HUD (Kiroshi Scanner)
   const [hoveredCard, setHoveredCard] = useState(null);
 
+  // Medición dinámica del contenedor de la mano para compactar cartas según el espacio disponible (portátil / desktop / móvil)
+  const handContainerRef = useRef(null);
+  const [handContainerWidth, setHandContainerWidth] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1280));
+  const [hoveredHandIdx, setHoveredHandIdx] = useState(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const updateDims = () => {
+      setViewportWidth(window.innerWidth);
+      if (handContainerRef.current) {
+        setHandContainerWidth(handContainerRef.current.clientWidth);
+      }
+    };
+    updateDims();
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined' && handContainerRef.current) {
+      ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentRect?.width) {
+            setHandContainerWidth(entry.contentRect.width);
+          }
+        }
+      });
+      ro.observe(handContainerRef.current);
+    }
+    window.addEventListener('resize', updateDims);
+    return () => {
+      window.removeEventListener('resize', updateDims);
+      if (ro) ro.disconnect();
+    };
+  }, [Boolean(gameState)]);
+
+  useEffect(() => {
+    setHoveredHandIdx(null);
+  }, [gameState?.player?.hand?.length]);
+
   const makeLegendBackPreview = (label, isSpent = false) => ({
     isCardBackPreview: true,
     isLegendBack: true,
@@ -6336,23 +6373,28 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     {bot.hand.length}
                   </span>
                 </div>
-                <div className="flex items-start justify-center py-0.5 lg:py-0 overflow-visible">
+                <div className="flex items-start justify-center py-0.5 lg:py-0 overflow-visible max-w-full">
                   {bot.hand.map((_, hIdx) => {
                     const totalBot = bot.hand.length;
                     const midBot = (totalBot - 1) / 2;
                     const offsetBot = hIdx - midBot;
-                    const botAngle = -offsetBot * (totalBot > 7 ? 3.5 : 5);
-                    const botArcY = -Math.abs(offsetBot) * Math.abs(offsetBot) * 1.4;
+                    const normBot = midBot > 0 ? offsetBot / midBot : 0;
+                    const maxBotAngle = totalBot <= 1 ? 0 : Math.min(12, (totalBot - 1) * 2.1);
+                    const botAngle = -normBot * maxBotAngle;
+                    const botArcY = -(normBot * normBot) * Math.min(7, totalBot * 0.9);
+                    const isDeskBot = viewportWidth >= 1024;
+                    const botBaseOverlap = isDeskBot ? -10 : -6;
+                    const botExtraOverlap = totalBot > 6 ? (totalBot - 6) * (isDeskBot ? 2.6 : 1.1) : 0;
+                    const botOverlapPx = hIdx === 0 ? 0 : Math.max(isDeskBot ? -32 : -14, Math.round(botBaseOverlap - botExtraOverlap));
                     return (
                       <div
                         key={hIdx}
                         style={{
+                          marginLeft: hIdx === 0 ? 0 : `${botOverlapPx}px`,
                           transform: `translateY(${botArcY.toFixed(1)}px) rotate(${botAngle.toFixed(1)}deg)`,
                           transformOrigin: 'top center'
                         }}
-                        className={`w-5 sm:w-6 lg:w-11 h-7 sm:h-9 lg:h-12 bg-black border border-[#FCEE0A]/80 rounded-sm shadow-lg shrink-0 relative select-none overflow-hidden transition-transform duration-200 ${
-                          hIdx > 0 ? '-ml-1.5 lg:-ml-2.5' : ''
-                        }`}
+                        className="w-5 sm:w-6 lg:w-11 h-7 sm:h-9 lg:h-12 bg-black border border-[#FCEE0A]/80 rounded-sm shadow-lg shrink-0 relative select-none overflow-hidden transition-all duration-200"
                         title={`Carta #${hIdx + 1} de la mano del rival`}
                       >
                         <img src="/images/back_normal.png" alt="Carta rival" className="w-full h-full object-cover" />
@@ -8778,18 +8820,59 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
 
           {/* Fila Principal del Dock Inferior:
               [CARRUSEL DE MANO IZQUIERDA/CENTRO] [PILAS DE MAZO Y TRASH A LA DERECHA] [BOTÓN TERMINAR TURNO DERECHA] */}
-          <div className="flex items-center justify-between gap-3">
-            {/* MANO EN ABANICO CURVO (ESTILO TCG PROFESIONAL) */}
+          <div className="flex items-center justify-between gap-3 min-w-0">
+            {/* MANO EN ABANICO CURVO DINÁMICO (SE COMPACTA AUTOMÁTICAMENTE AL ROBAR MÁS CARTAS) */}
             <div
+              ref={handContainerRef}
               data-arrow-anchor="player-hand"
-              className="flex-1 flex items-end justify-start sm:justify-center overflow-x-auto lg:overflow-visible pt-4 pb-1 px-2 sm:px-4"
+              onMouseLeave={() => setHoveredHandIdx(null)}
+              className="flex-1 min-w-0 flex items-end justify-start sm:justify-center overflow-x-auto lg:overflow-visible pt-4 pb-1 px-2 sm:px-4"
             >
-              {p.hand.map((card, cardIdx) => {
+              {(() => {
+                const totalHand = p.hand.length;
+                const isDesk = viewportWidth >= 1024;
+                const cardWidthPx =
+                  viewportWidth >= 1280 ? 112 : viewportWidth >= 1024 ? 96 : viewportWidth >= 768 ? 80 : viewportWidth >= 640 ? 72 : 60;
+                const effectiveContainerW =
+                  handContainerWidth > 0 ? handContainerWidth : Math.max(320, viewportWidth - (isDesk ? 360 : 120));
+                const usableW = Math.max(cardWidthPx + 40, effectiveContainerW - (isDesk ? 56 : 20));
+                const baseOverlapPx = isDesk
+                  ? totalHand <= 5
+                    ? -10
+                    : totalHand <= 7
+                    ? -16
+                    : -22
+                  : totalHand <= 5
+                  ? -8
+                  : -12;
+                const preferredStep = cardWidthPx + baseOverlapPx;
+                const fitStep = totalHand > 1 ? (usableW - cardWidthPx) / (totalHand - 1) : cardWidthPx;
+                const minStep = isDesk ? Math.max(16, Math.round(cardWidthPx * 0.2)) : 24;
+                const effectiveStep = totalHand > 1 ? Math.max(minStep, Math.min(preferredStep, fitStep)) : cardWidthPx;
+                const dynamicOverlapPx = totalHand > 1 ? Math.round(effectiveStep - cardWidthPx) : 0;
+                const midHand = (totalHand - 1) / 2;
+                const maxHalfAngle =
+                  totalHand <= 1
+                    ? 0
+                    : totalHand <= 6
+                    ? (totalHand - 1) * 1.9
+                    : Math.max(4.5, 10.5 - (totalHand - 6) * 0.45);
+                const maxArcDrop =
+                  totalHand <= 1
+                    ? 0
+                    : totalHand <= 6
+                    ? Math.min(12, (totalHand - 1) * 2.2)
+                    : Math.max(4, 12 - (totalHand - 6) * 0.65);
+                const hoverSpreadAmount =
+                  isDesk && dynamicOverlapPx < -20 ? Math.min(34, Math.max(0, Math.abs(dynamicOverlapPx) - 14)) : 0;
+
+                return p.hand.map((card, cardIdx) => {
                 if (gameState.isSpectator) {
                   return (
                     <div
                       key={card.instanceId || cardIdx}
-                      className={`relative w-15 sm:w-18 md:w-20 lg:w-24 xl:w-26 h-21 sm:h-25 md:h-28 lg:h-34 xl:h-37 rounded-md overflow-hidden border border-[#0dfceb]/40 shadow-lg shrink-0 ${cardIdx > 0 ? '-ml-3 sm:-ml-4' : ''}`}
+                      style={{ marginLeft: cardIdx === 0 ? 0 : `${dynamicOverlapPx}px` }}
+                      className="relative w-15 sm:w-18 md:w-20 lg:w-24 xl:w-26 h-21 sm:h-25 md:h-28 lg:h-34 xl:h-37 rounded-md overflow-hidden border border-[#0dfceb]/40 shadow-lg shrink-0 transition-all duration-200"
                       title={`Carta oculta en mano de ${p.name} (Modo Espectador)`}
                     >
                       <CyberCardBack isLegend={false} className="w-full h-full" />
@@ -8807,17 +8890,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   hasKeyword(card, 'Quick') &&
                   canAfford
                 );
-                const totalHand = p.hand.length;
-                const midHand = (totalHand - 1) / 2;
                 const offset = cardIdx - midHand;
-                const fanAngle = offset * (totalHand > 7 ? 3.2 : 4.6);
-                const fanArcY = Math.abs(offset) * Math.abs(offset) * (totalHand > 7 ? 1.8 : 2.8);
-                const overlapClass =
-                  cardIdx === 0
-                    ? ''
-                    : totalHand > 7
-                    ? '-ml-3 sm:-ml-4 lg:-ml-6'
-                    : '-ml-2 sm:-ml-2.5 lg:-ml-4';
+                const normOffset = midHand > 0 ? offset / midHand : 0;
+                const fanAngle = normOffset * maxHalfAngle;
+                const fanArcY = normOffset * normOffset * maxArcDrop;
+                const hoverSpreadX =
+                  hoveredHandIdx !== null && cardIdx > hoveredHandIdx ? hoverSpreadAmount : 0;
 
                 return (
                   <motion.div
@@ -8830,13 +8908,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     }}
                     animate={{
                       rotate: isSelected ? 0 : fanAngle,
+                      x: hoverSpreadX,
                       y: isSelected ? -24 : fanArcY,
-                      scale: isSelected ? 1.12 : 1
+                      scale: isSelected ? 1.12 : 1,
+                      marginLeft: cardIdx === 0 ? 0 : dynamicOverlapPx
                     }}
-                    whileHover={{ rotate: 0, y: -28, scale: 1.16, zIndex: 50 }}
+                    whileHover={{ rotate: 0, x: 0, y: -30, scale: 1.18, zIndex: 60 }}
                     whileTap={{ scale: 0.96 }}
-                    transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 26 }}
                     onMouseEnter={() => {
+                      setHoveredHandIdx(cardIdx);
                       setHoveredCard(card);
                       setPreviewCard(card);
                       if (card.isJustDrawn) {
@@ -8845,7 +8926,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         setGameState((prev) => ({ ...prev }));
                       }
                     }}
-                    onMouseLeave={() => setHoveredCard(null)}
+                    onMouseLeave={() => {
+                      setHoveredCard(null);
+                      setHoveredHandIdx((prev) => (prev === cardIdx ? null : prev));
+                    }}
                     onClick={() => {
                       setSelectedHandCard(isSelected ? null : card);
                       setPreviewCard(card);
@@ -8861,7 +8945,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       transformOrigin: 'bottom center',
                       zIndex: isSelected ? 45 : cardIdx + 1
                     }}
-                    className={`w-15 sm:w-18 md:w-20 lg:w-24 xl:w-28 h-21 sm:h-25 md:h-28 lg:h-34 xl:h-39 bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${overlapClass} ${
+                    className={`w-15 sm:w-18 md:w-20 lg:w-24 xl:w-28 h-21 sm:h-25 md:h-28 lg:h-34 xl:h-39 bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
                       isSelected
                         ? 'border-2 border-[#FCEE0A] shadow-[0_0_28px_rgba(252,238,10,0.9)]'
                         : isJustDrawn
@@ -8902,7 +8986,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
 
                   </motion.div>
                 );
-              })}
+                });
+              })()}
             </div>
 
             {/* LADO DERECHO DEL DOCK: Botón de Terminar Turno (solo móvil/tablet; en escritorio está en el centro derecho) */}
