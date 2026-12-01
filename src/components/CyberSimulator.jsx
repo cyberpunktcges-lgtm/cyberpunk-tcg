@@ -6810,157 +6810,125 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               </div>
 
               {/* ===============================================================
-              2. SELECTOR E INDICADOR DE FASES EN TIEMPO REAL (HOW A TURN WORKS)
+              2. SEPARADOR CENTRAL LIMPIO (EN DESKTOP LAS FASES ESTÁN ENCIMA DE FINALIZAR TURNO)
              =============================================================== */}
-          <div className="my-1 relative flex items-center justify-center shrink-0 w-full px-2">
-            {/* Línea láser de neón con resplandor */}
-            <div className="absolute inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#FCEE0A] to-transparent shadow-[0_0_20px_#FCEE0A]" />
-
-            {/* Contenedor flotante central con indicadores de fase */}
-            <div
-              style={{ clipPath: CYBER_CLIP }}
-              className="relative z-10 flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 bg-[#070a10]/95 border-2 border-[#FCEE0A] px-3 sm:px-4 py-1.5 font-mono text-xs shadow-[0_0_25px_rgba(252,238,10,0.5)] max-w-5xl w-fit"
-            >
-              {/* Turno e Indicador Oficial */}
-              <div className="flex items-center gap-2">
-                <span className="text-[#0dfceb] font-black tracking-wider text-xs sm:text-sm">
-                  TURNO {gameState.turnNumber}
-                </span>
-
-
-              </div>
-
-              {/* Stepper Oficial de Fases: 1. START PHASE -> 2. MAIN PHASE -> 3. END */}
-              <div className="flex items-center gap-1 sm:gap-2 text-[10px] font-bold">
-                {/* 1. START PHASE */}
-                <div
-                  className={`px-2 py-0.5 rounded flex items-center gap-1 transition-all ${
-                    gameState.pendingGigRoll || gameState.phase === 'START_GIG_SELECT'
-                      ? 'bg-[#FCEE0A] text-black font-black animate-pulse shadow-[0_0_10px_#FCEE0A]'
-                      : 'bg-black border border-[#0dfceb]/30 text-gray-400'
-                  }`}
-                  title="Paso 1 a 5 de Fase de Inicio: 1. Win check (7+ Gigs) -> 2. Triggers -> 3. Ready cartas -> 4. Robar -> 5. Rodar dado del Fixer"
-                >
-                  <span>{gameState.pendingGigRoll ? '⏳ 1. INICIO (RODAR DADO)' : '✓ 1. INICIO'}</span>
-                </div>
-
-                <span className="text-gray-600">➔</span>
-
-                {/* 2. MAIN PHASE */}
-                <div
-                  className={`px-2 py-0.5 rounded flex items-center gap-1 transition-all ${
-                    isMyTurn && !gameState.pendingGigRoll
-                      ? 'bg-[#0dfceb] text-black font-black shadow-[0_0_15px_#0dfceb]'
-                      : 'bg-black border border-gray-800 text-gray-500'
-                  }`}
-                >
-                  <Zap className="w-3 h-3" />
-                  <span>2. FASE PRINCIPAL</span>
-                </div>
-
-                {/* Chips tácticos de acciones en tiempo real (según la infografía oficial) */}
-                {isMyTurn && !gameState.pendingGigRoll && (
-                  <div className="hidden xl:flex items-center gap-1 text-[9px]">
-                    {/* Sell for Turn */}
-                    <span
-                      className={`px-1.5 py-0.5 rounded border ${
-                        p.hasSoldThisTurn
-                          ? 'border-gray-800 bg-black/60 text-gray-500'
-                          : 'border-[#FCEE0A]/60 bg-[#FCEE0A]/10 text-[#FCEE0A]'
-                      }`}
-                      title={p.hasSoldThisTurn ? 'Ya has vendido una carta este turno' : 'Venta de carta a Eddies disponible (1 vez por turno)'}
-                    >
-                      💰 VENTA: {p.hasSoldThisTurn ? '✓ USADO' : '1/1'}
-                    </span>
-
-                    {/* Call a Legend */}
-                    <span
-                      className={`px-1.5 py-0.5 rounded border ${
-                        p.hasCalledLegendThisTurn
-                          ? 'border-gray-800 bg-black/60 text-gray-500'
-                          : 'border-[#0dfceb]/60 bg-[#0dfceb]/10 text-[#0dfceb]'
-                      }`}
-                      title={p.hasCalledLegendThisTurn ? 'Ya has llamado a una leyenda este turno' : 'Llamar a una leyenda disponible (1 €$, 1 vez por turno)'}
-                    >
-                      👑 CALL: {p.hasCalledLegendThisTurn ? '✓ USADO' : '1 €$'}
-                    </span>
-
-                    {/* Attack tracker */}
-                    <span
-                      className={`px-1.5 py-0.5 rounded border ${
-                        selectedFieldUnit
-                          ? 'border-[#FF003C] bg-[#FF003C]/20 text-[#FF003C] animate-pulse font-black'
-                          : 'border-gray-800 bg-black/60 text-gray-400'
-                      }`}
-                    >
-                      ⚔️ {selectedFieldUnit ? `ATACANDO CON: ${selectedFieldUnit.name} (Clic en Gigs o Unidad rival gastada)` : 'ATAQUE (1 A LA VEZ)'}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Botón de Asaltar Gigs o Acciones Rápidas (solo visible con unidad seleccionada) */}
-              {selectedFieldUnit && (
-              <div className="flex items-center gap-2">
-                {/* Habilidades activadas (↷) de la Unidad seleccionada */}
-                {selectedFieldUnit && (() => {
-                  const unitAbilities = [
-                    ...getCardActivatedAbilities(selectedFieldUnit, 'player', gameState).map((ab) => ({
-                      ...ab,
-                      _sourceId: selectedFieldUnit.instanceId
-                    })),
-                    ...(selectedFieldUnit.gear || []).flatMap((g) =>
-                      getCardActivatedAbilities(g, 'player', gameState).map((ab) => ({
-                        ...ab,
-                        _sourceId: g.instanceId
-                      }))
-                    )
-                  ];
-                  if (unitAbilities.length === 0) return null;
-                  return unitAbilities.map((ab) => (
+          {/* Desktop: línea divisoria minimalista (+ habilidades activadas ↷ si la unidad seleccionada tiene) */}
+          <div className="hidden lg:flex my-0.5 relative items-center justify-center shrink-0 w-full px-4 min-h-[6px]">
+            <div className="w-full h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent" />
+            {selectedFieldUnit && (() => {
+              const unitAbilities = [
+                ...getCardActivatedAbilities(selectedFieldUnit, 'player', gameState).map((ab) => ({
+                  ...ab,
+                  _sourceId: selectedFieldUnit.instanceId
+                })),
+                ...(selectedFieldUnit.gear || []).flatMap((g) =>
+                  getCardActivatedAbilities(g, 'player', gameState).map((ab) => ({
+                    ...ab,
+                    _sourceId: g.instanceId
+                  }))
+                )
+              ];
+              if (unitAbilities.length === 0) return null;
+              return (
+                <div className="absolute z-10 flex items-center gap-1.5 bg-[#070a10]/95 border border-[#0dfceb]/60 px-2.5 py-1 rounded-sm shadow-[0_0_18px_rgba(13,252,235,0.35)]">
+                  {unitAbilities.map((ab) => (
                     <button
                       key={`${ab._sourceId}-${ab.id}`}
                       type="button"
                       disabled={!ab.canActivateNow}
                       onClick={() => handleExecuteActivatedAbility(ab._sourceId, ab.id)}
                       style={{ clipPath: CYBER_BUTTON }}
-                      className="px-2.5 py-1 bg-[#0dfceb] hover:bg-white text-black font-black text-xs uppercase cursor-pointer shadow-[0_0_15px_rgba(13,252,235,0.7)] transition-all disabled:opacity-40 flex items-center gap-1"
+                      className="px-2.5 py-0.5 bg-[#0dfceb] hover:bg-white text-black font-mono font-black text-[11px] uppercase cursor-pointer shadow-[0_0_12px_rgba(13,252,235,0.6)] transition-all disabled:opacity-40 flex items-center gap-1"
                       title={ab.description}
                     >
                       <span>⚡</span>
                       <span>{ab.shortTitle || ab.title}</span>
                     </button>
-                  ));
-                })()}
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
 
-                {selectedFieldUnit && canUnitAttack(selectedFieldUnit, p, gameState, 'GIGS') && (() => {
-                  const gigsToSteal = calculateGigsToSteal(selectedFieldUnit.currentPower);
-                  const hasGigs = bot.gigs.length > 0;
+          {/* Móvil / Tablet: indicador compacto de fases y acciones rápidas (en desktop viven en la columna de Gigs) */}
+          <div className="flex lg:hidden my-1 relative items-center justify-center shrink-0 w-full px-2">
+            <div className="absolute inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-[#FCEE0A]/60 to-transparent" />
+            <div
+              style={{ clipPath: CYBER_CLIP }}
+              className="relative z-10 flex flex-wrap items-center justify-center gap-2 bg-[#070a10]/95 border border-[#FCEE0A]/80 px-2.5 py-1 font-mono text-[10px] shadow-[0_0_18px_rgba(252,238,10,0.35)] max-w-full w-fit"
+            >
+              <span className="text-[#0dfceb] font-black tracking-wider">TURNO {gameState.turnNumber}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded font-bold ${
+                  gameState.pendingGigRoll || gameState.phase === 'START_GIG_SELECT'
+                    ? 'bg-[#FCEE0A] text-black font-black animate-pulse'
+                    : 'bg-black border border-[#0dfceb]/30 text-gray-400'
+                }`}
+              >
+                {gameState.pendingGigRoll ? '⏳ 1. INICIO' : '✓ 1. INICIO'}
+              </span>
+              <span className="text-gray-600">➔</span>
+              <span
+                className={`px-1.5 py-0.5 rounded font-bold flex items-center gap-1 ${
+                  isMyTurn && !gameState.pendingGigRoll
+                    ? 'bg-[#0dfceb] text-black font-black'
+                    : 'bg-black border border-gray-800 text-gray-500'
+                }`}
+              >
+                <Zap className="w-2.5 h-2.5" />
+                <span>2. PRINCIPAL</span>
+              </span>
 
-                  return (
-                    <button
-                      type="button"
-                      disabled={!hasGigs}
-                      onClick={() => {
-                        handlePlayerAttack('GIGS', null, []);
-                      }}
-                      style={{ clipPath: CYBER_BUTTON }}
-                      className="px-3 py-1 bg-[#FF003C] hover:bg-[#FCEE0A] hover:text-[#070a10] text-white font-black text-xs uppercase animate-pulse cursor-pointer shadow-[0_0_20px_rgba(255,0,60,0.85)] transition-colors disabled:opacity-40"
-                      title={
-                        !hasGigs
-                          ? 'El rival no tiene Gigs para robar'
-                          : gigsToSteal === 0
-                          ? 'Robará 0 Gigs (Poder 0 según reglas oficiales), pero ejecutará su habilidad ATTACK antes de la reacción'
-                          : `Robarás ${gigsToSteal} Gig(s) según tu poder de ${selectedFieldUnit.currentPower}`
-                      }
-                    >
-                      {gigsToSteal > 0
-                        ? `⚡ ¡ASALTAR GIGS (${gigsToSteal} ${gigsToSteal === 1 ? 'GIG' : 'GIGS'})!`
-                        : `⚡ ¡ASALTAR GIGS (0 GIGS)!`}
-                    </button>
-                  );
-                })()}
-              </div>
+              {selectedFieldUnit && (
+                <div className="flex items-center gap-1.5">
+                  {(() => {
+                    const unitAbilities = [
+                      ...getCardActivatedAbilities(selectedFieldUnit, 'player', gameState).map((ab) => ({
+                        ...ab,
+                        _sourceId: selectedFieldUnit.instanceId
+                      })),
+                      ...(selectedFieldUnit.gear || []).flatMap((g) =>
+                        getCardActivatedAbilities(g, 'player', gameState).map((ab) => ({
+                          ...ab,
+                          _sourceId: g.instanceId
+                        }))
+                      )
+                    ];
+                    if (unitAbilities.length === 0) return null;
+                    return unitAbilities.map((ab) => (
+                      <button
+                        key={`mob-${ab._sourceId}-${ab.id}`}
+                        type="button"
+                        disabled={!ab.canActivateNow}
+                        onClick={() => handleExecuteActivatedAbility(ab._sourceId, ab.id)}
+                        style={{ clipPath: CYBER_BUTTON }}
+                        className="px-2 py-0.5 bg-[#0dfceb] hover:bg-white text-black font-black text-[10px] uppercase cursor-pointer disabled:opacity-40 flex items-center gap-1"
+                        title={ab.description}
+                      >
+                        <span>⚡</span>
+                        <span>{ab.shortTitle || ab.title}</span>
+                      </button>
+                    ));
+                  })()}
+
+                  {canUnitAttack(selectedFieldUnit, p, gameState, 'GIGS') && (() => {
+                    const gigsToStealNow = calculateGigsToSteal(selectedFieldUnit.currentPower);
+                    const hasGigs = bot.gigs.length > 0;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!hasGigs}
+                        onClick={() => handlePlayerAttack('GIGS', null, [])}
+                        style={{ clipPath: CYBER_BUTTON }}
+                        className="px-2.5 py-0.5 bg-[#FF003C] hover:bg-[#FCEE0A] hover:text-[#070a10] text-white font-black text-[10px] uppercase animate-pulse cursor-pointer disabled:opacity-40"
+                      >
+                        {gigsToStealNow > 0
+                          ? `⚡ ASALTAR GIGS (${gigsToStealNow})`
+                          : '⚡ ASALTAR GIGS (0)'}
+                      </button>
+                    );
+                  })()}
+                </div>
               )}
             </div>
           </div>
@@ -8693,6 +8661,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           }}
           onStealSpecificDie={(d) => handleStealSpecificDie(d)}
           isMyTurn={isMyTurn}
+          isPendingGigRoll={Boolean(gameState.pendingGigRoll || gameState.phase === 'START_GIG_SELECT')}
+          hasSoldThisTurn={Boolean(p.hasSoldThisTurn)}
+          hasCalledLegendThisTurn={Boolean(p.hasCalledLegendThisTurn)}
           isBotThinking={isBotThinking}
           isResolving={Boolean(
             isInlineBoardTargeting ||

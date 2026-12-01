@@ -222,6 +222,9 @@ export function CyberRightGigsRail({
   onAttackGigs,
   onStealSpecificDie,
   isMyTurn = true,
+  isPendingGigRoll = false,
+  hasSoldThisTurn = false,
+  hasCalledLegendThisTurn = false,
   isBotThinking = false,
   isResolving = false,
   hasPendingReaction = false,
@@ -391,8 +394,74 @@ export function CyberRightGigsRail({
         );
       })()}
 
-      {/* 3. BOTÓN PROTAGONISTA CENTRAL: FINALIZAR TURNO / PASS / RESOLVING... + BOTÓN DESHACER (UNDO) */}
+      {/* 3. INDICADOR DE FASES + BOTÓN PROTAGONISTA: FINALIZAR TURNO / PASS + DESHACER (UNDO) */}
       <div className="flex flex-col gap-1.5">
+        {/* Stepper compacto de Fases encima de Finalizar Turno */}
+        <div className="bg-[#070b14]/90 border border-white/12 rounded-md px-2 py-1.5 space-y-1">
+          <div className="flex items-center justify-between gap-1 text-[9px] font-black uppercase tracking-wider">
+            <span
+              className={`px-1.5 py-0.5 rounded flex-1 text-center truncate transition-all ${
+                isPendingGigRoll
+                  ? 'bg-[#FCEE0A] text-[#070a10] animate-pulse shadow-[0_0_10px_rgba(252,238,10,0.65)]'
+                  : 'bg-black/70 border border-[#0dfceb]/25 text-gray-400'
+              }`}
+              title="Fase de Inicio: Victoria (7+ Gigs) → Triggers → Ready → Robar → Rodar Gig"
+            >
+              {isPendingGigRoll ? '⏳ 1. INICIO' : '✓ 1. INICIO'}
+            </span>
+            <span className="text-gray-600 shrink-0">➔</span>
+            <span
+              className={`px-1.5 py-0.5 rounded flex-1 text-center truncate transition-all ${
+                hasPendingReaction
+                  ? 'bg-[#FF003C] text-white animate-pulse shadow-[0_0_12px_rgba(255,0,60,0.7)]'
+                  : isMyTurn && !isPendingGigRoll
+                  ? 'bg-[#0dfceb] text-[#070a10] shadow-[0_0_12px_rgba(13,252,235,0.65)]'
+                  : !isMyTurn
+                  ? 'bg-[#FF003C]/15 border border-[#FF003C]/40 text-[#FF003C]'
+                  : 'bg-black/70 border border-gray-800 text-gray-500'
+              }`}
+              title={
+                hasPendingReaction
+                  ? 'Ventana de Reacción activa (Blocker / Quick)'
+                  : isMyTurn
+                  ? 'Fase Principal: Juega cartas, vende 1, llama 1 Leyenda o ataca'
+                  : 'Turno del rival en curso'
+              }
+            >
+              {hasPendingReaction
+                ? '⚡ REACCIÓN'
+                : isMyTurn
+                ? '⚡ 2. PRINCIPAL'
+                : '⏳ RIVAL'}
+            </span>
+          </div>
+
+          {isMyTurn && !isPendingGigRoll && !hasPendingReaction && (
+            <div className="grid grid-cols-2 gap-1 text-[8px] font-black uppercase tracking-wider">
+              <span
+                className={`px-1.5 py-0.5 rounded border text-center truncate ${
+                  hasSoldThisTurn
+                    ? 'border-gray-800 bg-black/50 text-gray-500'
+                    : 'border-[#FCEE0A]/55 bg-[#FCEE0A]/10 text-[#FCEE0A]'
+                }`}
+                title={hasSoldThisTurn ? 'Ya has vendido una carta este turno' : 'Puedes vender 1 carta a Eddies este turno'}
+              >
+                💰 VENTA: {hasSoldThisTurn ? '✓' : '1/1'}
+              </span>
+              <span
+                className={`px-1.5 py-0.5 rounded border text-center truncate ${
+                  hasCalledLegendThisTurn
+                    ? 'border-gray-800 bg-black/50 text-gray-500'
+                    : 'border-[#0dfceb]/55 bg-[#0dfceb]/10 text-[#0dfceb]'
+                }`}
+                title={hasCalledLegendThisTurn ? 'Ya has llamado a una Leyenda este turno' : 'Puedes llamar 1 Leyenda boca abajo (1 €$)'}
+              >
+                👑 CALL: {hasCalledLegendThisTurn ? '✓' : '1 €$'}
+              </span>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           disabled={isResolving || (!hasPendingReaction && (!isMyTurn || isBotThinking))}
