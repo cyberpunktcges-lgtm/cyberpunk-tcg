@@ -24,6 +24,7 @@ import {
 } from 'firebase/firestore';
 import {
   computeMatchRankingUpdate,
+  computeTowerConquestRankingUpdate,
   computeWinRate,
   CURRENT_RANKING_SEASON
 } from './rankingSystem.js';
@@ -425,6 +426,65 @@ export async function recordLeaderboardMatch(userId, profileMeta = {}, matchResu
 }
 
 /**
+ * Registra una conquista completa (11/11 pisos) de la Torre Arasaka en `simulator_leaderboard`.
+ */
+export async function recordLeaderboardTowerConquest(userId, profileMeta = {}, conquestInfo = {}) {
+  if (!userId) throw new Error('Inicia sesión para puntuar tu Conquista de la Torre Arasaka en el Ranking');
+
+  const currentSeasonId = CURRENT_RANKING_SEASON.id;
+  const matchesSeason = (d) =>
+    d && (d.seasonId === currentSeasonId || (!d.seasonId && currentSeasonId === 'beta-0'));
+
+  const ref = doc(db, 'simulator_leaderboard', userId);
+  let existing = null;
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      const data = snap.data();
+      if (matchesSeason(data)) existing = data;
+    }
+  } catch {
+    try {
+      const cached = localStorage.getItem(`cp_ranking_${userId}_${currentSeasonId}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (matchesSeason(parsed)) existing = parsed;
+      }
+    } catch {}
+  }
+
+  const calc = computeTowerConquestRankingUpdate(existing, conquestInfo);
+  if (calc.alreadyRecorded) {
+    return calc;
+  }
+
+  const safeNick = String(
+    profileMeta.nickname || profileMeta.displayName || existing?.nickname || existing?.displayName || `Netrunner_${String(userId).slice(-4).toUpperCase()}`
+  )
+    .trim()
+    .slice(0, 28);
+
+  const payload = {
+    userId,
+    seasonId: currentSeasonId,
+    nickname: safeNick,
+    displayName: safeNick,
+    avatarId: profileMeta.avatarId || existing?.avatarId || 'v-chico',
+    avatarImage: profileMeta.avatarImage || existing?.avatarImage || '',
+    ...calc.updatedStats,
+    updatedAtMs: Date.now(),
+    updatedAt: serverTimestamp()
+  };
+
+  try {
+    localStorage.setItem(`cp_ranking_${userId}_${currentSeasonId}`, JSON.stringify(payload));
+  } catch {}
+
+  await setDoc(ref, payload, { merge: true });
+  return { ...calc, savedProfile: payload };
+}
+
+/**
  * Actualiza únicamente el Nick público del usuario en su Perfil y en el Ranking (nunca expone nombre/apellidos).
  */
 export async function updateUserPublicNickname(userId, rawNickname) {
@@ -472,12 +532,14 @@ export async function getLeaderboardTop(limitCount = 25) {
       points: Number(data.points) || 0,
       wins: Number(data.wins) || 0,
       losses: Number(data.losses) || 0,
+      towerConquests: Number(data.towerConquests) || 0,
       winRate: computeWinRate(data.wins, data.losses)
     });
   });
 
   rows.sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
+    if (b.towerConquests !== a.towerConquests) return b.towerConquests - a.towerConquests;
     if (b.wins !== a.wins) return b.wins - a.wins;
     return b.winRate - a.winRate;
   });
