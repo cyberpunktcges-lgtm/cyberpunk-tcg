@@ -1038,6 +1038,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const pvpLastAppliedVersionRef = useRef(0);
   const pvpRoomRef = useRef(null);
   const pvpCommitInFlightRef = useRef(false);
+  const pvpPendingCommitRef = useRef(null);
+  const pvpPrevAuthorityRef = useRef(false);
+  const [pvpNowMs, setPvpNowMs] = useState(() => Date.now());
+  const [pvpLinkCopied, setPvpLinkCopied] = useState(false);
 
   const isPvpMode = Boolean(pvpRoomCode && pvpSeat);
   const isPvpSpectator = isPvpMode && pvpSeat === 'spectator';
@@ -1048,18 +1052,65 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     pvpRoom?.turnAuthority === pvpSeat
   );
 
-  // Detectar ?room=XXXXXX en la URL al abrir el simulador para abrir el Lobby Online directo
+  // Persistir sesión PvP activa en sessionStorage para reconexión instantánea tras F5
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      if (pvpRoomCode && pvpSeat) {
+        sessionStorage.setItem('cp_sim_pvp_session', JSON.stringify({ roomCode: pvpRoomCode, seat: pvpSeat }));
+      } else {
+        sessionStorage.removeItem('cp_sim_pvp_session');
+      }
+    } catch {}
+  }, [pvpRoomCode, pvpSeat]);
+
+  // Auto-reconectar a una partida PvP activa tras F5 o detectar ?room=XXXXXX en la URL
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const params = new URLSearchParams(window.location.search);
       const urlRoom = normalizeRoomCode(params.get('room') || '');
-      if (urlRoom) {
+      const savedRaw = sessionStorage.getItem('cp_sim_pvp_session');
+      if (savedRaw && currentUser?.uid && !pvpRoomCode) {
+        const saved = JSON.parse(savedRaw);
+        if (saved?.roomCode && saved?.seat && (!urlRoom || urlRoom === saved.roomCode)) {
+          setPvpRoomCode(saved.roomCode);
+          setPvpSeat(saved.seat);
+          return;
+        }
+      }
+      if (urlRoom && !pvpRoomCode) {
         setPvpInitialUrlCode(urlRoom);
         setShowPvpLobby(true);
       }
     } catch {}
-  }, []);
+  }, [currentUser?.uid]);
+
+  // Reloj ligero para detectar desconexión del rival (>45s sin heartbeat) durante partidas PvP
+  useEffect(() => {
+    if (!isPvpMode) return;
+    const t = window.setInterval(() => setPvpNowMs(Date.now()), 10_000);
+    return () => window.clearInterval(t);
+  }, [isPvpMode]);
+
+  // Aviso sonoro en PvP cuando te llega el turno, un ataque (Reacción) o una decisión interactiva
+  useEffect(() => {
+    if (!isPvpMode || isPvpSpectator || !gameState?.isPvp || gameState.isGameOver) {
+      pvpPrevAuthorityRef.current = false;
+      return;
+    }
+    const prevAuth = pvpPrevAuthorityRef.current;
+    pvpPrevAuthorityRef.current = hasPvpAuthority;
+    if (hasPvpAuthority && !prevAuth) {
+      if (gameState.pendingReaction) {
+        playAttackDeclare();
+      } else if (gameState.pendingCardChoice || gameState.pendingModalChoice || gameState.pendingTargetSelection) {
+        playUiConfirm();
+      } else {
+        playTurnBanner(true);
+      }
+    }
+  }, [hasPvpAuthority, isPvpMode, isPvpSpectator, gameState?.isPvp, gameState?.isGameOver, gameState?.pendingReaction, gameState?.pendingCardChoice, gameState?.pendingModalChoice, gameState?.pendingTargetSelection]);
 
   // Suscripción en tiempo real a la sala PvP, chat y espectadores + heartbeat de presencia
   useEffect(() => {
@@ -1144,27 +1195,32 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     };
   }, [pvpRoomCode, pvpSeat, currentUser?.uid]);
 
-  // Publicación automática de cada jugada local del jugador con autoridad hacia Firestore
-  useEffect(() => {
-    if (!isPvpMode || isPvpSpectator || !gameState?.isPvp) return;
-    if (pvpIncomingSyncRef.current) {
-      pvpIncomingSyncRef.current = false;
-      return;
-    }
-    if (pvpLocalUiOnlyRef.current) {
-      pvpLocalUiOnlyRef.current = false;
-      return;
-    }
+  // Publicación automática con cola sin pérdida (zero-drop) de cada jugada local hacia Firestore
+  const flushPvpCommit = (stateToCommit) => {
+    if (!stateToCommit || !pvpRoomCode || !pvpSeat || pvpSeat === 'spectator') return;
     const latestRoom = pvpRoomRef.current;
     if (!latestRoom || latestRoom.status !== 'PLAYING') return;
     if (latestRoom.turnAuthority !== pvpSeat) return;
-    if (pvpCommitInFlightRef.current) return;
+
+    if (pvpCommitInFlightRef.current) {
+      // Guardar la versión más reciente para enviarla inmediatamente al terminar la transacción en curso
+      pvpPendingCommitRef.current = stateToCommit;
+      return;
+    }
 
     pvpCommitInFlightRef.current = true;
-    commitPvpGameState(pvpRoomCode, pvpSeat, gameState, latestRoom.version)
+    const expectedVer = Math.max(latestRoom.version || 0, pvpLastAppliedVersionRef.current || 0);
+    commitPvpGameState(pvpRoomCode, pvpSeat, stateToCommit, expectedVer)
       .then((res) => {
         if (res?.committed && typeof res.version === 'number') {
           pvpLastAppliedVersionRef.current = res.version;
+          if (pvpRoomRef.current) {
+            pvpRoomRef.current = {
+              ...pvpRoomRef.current,
+              version: res.version,
+              turnAuthority: res.turnAuthority ?? pvpRoomRef.current.turnAuthority
+            };
+          }
           setPvpSyncError('');
         }
       })
@@ -1176,7 +1232,25 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       })
       .finally(() => {
         pvpCommitInFlightRef.current = false;
+        const queued = pvpPendingCommitRef.current;
+        pvpPendingCommitRef.current = null;
+        if (queued && pvpRoomRef.current?.turnAuthority === pvpSeat && pvpRoomRef.current?.status === 'PLAYING') {
+          flushPvpCommit(queued);
+        }
       });
+  };
+
+  useEffect(() => {
+    if (!isPvpMode || isPvpSpectator || !gameState?.isPvp) return;
+    if (pvpIncomingSyncRef.current) {
+      pvpIncomingSyncRef.current = false;
+      return;
+    }
+    if (pvpLocalUiOnlyRef.current) {
+      pvpLocalUiOnlyRef.current = false;
+      return;
+    }
+    flushPvpCommit(gameState);
   }, [gameState, isPvpMode, isPvpSpectator, pvpRoomCode, pvpSeat]);
 
   const handleExitPvpSession = async () => {
@@ -1552,6 +1626,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Lanzar animación de dado con resultados aleatorios rodando y parada en el valor final
   const triggerDiceRoll = (dieType) => {
     if (rollingAnimation || !gameState) return;
+    if (gameState.isSpectator || (gameState.isPvp && !hasPvpAuthority)) return;
     const normDie = dieType.toLowerCase();
     const config = DICE_CONFIG[normDie] || DICE_CONFIG.d6;
     const finalVal = rollDie(normDie);
@@ -2092,7 +2167,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Continuar el combate tras el disparo del trigger ATTACK (y tras la elección de carta si la hubo)
   const continueAttackAfterTrigger = (attackParams) => {
     const { targetType, targetUnitId, preferredDice, attackerUnitId } = attackParams;
-    const attackerUnit = (gameState.player.field || []).find((u) => u.instanceId === attackerUnitId);
+    const attackerSideKey = attackParams.attackerPlayerKey || 'player';
+    const defenderSideKey = attackerSideKey === 'player' ? 'bot' : 'player';
+    const attackerUnit = (gameState[attackerSideKey]?.field || []).find((u) => u.instanceId === attackerUnitId);
     if (!attackerUnit) {
       setSelectedFieldUnit(null);
       setGameState({ ...gameState });
@@ -2103,10 +2180,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     if (gameState.isPvp) {
       const targetUnitObj =
         targetType === 'UNIT' && targetUnitId
-          ? (gameState.bot?.field || []).find((u) => u.instanceId === targetUnitId)
+          ? (gameState[defenderSideKey]?.field || []).find((u) => u.instanceId === targetUnitId)
           : null;
       gameState.pendingReaction = {
-        attackerPlayerKey: 'player',
+        attackerPlayerKey: attackerSideKey,
         attackerUnitId: attackerUnit.instanceId,
         attackerName: attackerUnit.name,
         attackerPower: attackerUnit.currentPower,
@@ -3911,6 +3988,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // y mantiene abierta la ventana de Reacción para encadenar Call, Quick o Habilidades antes de pulsar PASS.
   const handleSelectBlocker = (blockerUnitId) => {
     if (!gameState?.pendingReaction) return;
+    if (gameState.isSpectator || (gameState.isPvp && !hasPvpAuthority)) return;
     const reaction = gameState.pendingReaction;
     if (reaction.blockerUnitId) return; // Ya hay un Blocker asignado para este ataque
 
@@ -3952,6 +4030,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Resolver el combate pendiente tras la Fase de Respuesta del Jugador
   const handleResolveReactionCombat = async () => {
     if (!gameState?.pendingReaction) return;
+    if (gameState.isSpectator || (gameState.isPvp && !hasPvpAuthority)) return;
     if (
       gameState.pendingModalChoice ||
       gameState.pendingCardChoice ||
@@ -4043,7 +4122,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   };
 
   useEffect(() => {
-    const inReaction = Boolean(gameState?.pendingReaction && gameState.pendingReaction.attackerPlayerKey === 'bot');
+    const inReaction = Boolean(
+      !gameState?.isSpectator &&
+      (!gameState?.isPvp || hasPvpAuthority) &&
+      gameState?.pendingReaction &&
+      gameState.pendingReaction.attackerPlayerKey === 'bot'
+    );
     if (!inReaction || showBugReportModal) return;
     const onKey = (e) => {
       if (e.code !== 'Space') return;
@@ -9024,7 +9108,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   setSelectedHandCard(null);
                   setSelectedFieldUnit(null);
                   setHistory([]);
-                  passTurn(gameState, { deferStartPhase: true });
+                  passTurn(gameState, { deferStartPhase: !gameState.isPvp });
                   setGameState({ ...gameState });
                 }}
                 style={{ clipPath: CYBER_BUTTON }}
@@ -9273,6 +9357,35 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 <span className="text-[#0dfceb] font-black uppercase">
                   ONLINE · SALA {pvpRoomCode} {pvpSpectators.length > 0 ? `· 👁️ ${pvpSpectators.length}` : ''}
                 </span>
+                {(() => {
+                  const oppSeatKey = pvpSeat === 'p1' ? 'p2' : 'p1';
+                  const oppLastSeen = Number(pvpRoom?.players?.[oppSeatKey]?.lastSeenAt || 0);
+                  if (oppLastSeen > 0 && pvpNowMs - oppLastSeen > 45_000) {
+                    return (
+                      <span className="px-1.5 py-0.5 bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] font-black rounded-sm animate-pulse">
+                        ⚠️ RIVAL DESCONECTADO
+                      </span>
+                    );
+                  }
+                  return null;
+                })()}
+                {pvpRoom?.allowSpectators && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        const url = `${window.location.origin}${window.location.pathname}?room=${pvpRoomCode}`;
+                        navigator.clipboard?.writeText(url);
+                        setPvpLinkCopied(true);
+                        window.setTimeout(() => setPvpLinkCopied(false), 2000);
+                      } catch {}
+                    }}
+                    className="px-1.5 py-0.5 bg-[#0dfceb]/10 hover:bg-[#0dfceb] border border-[#0dfceb]/50 text-[#0dfceb] hover:text-black font-black uppercase rounded cursor-pointer transition-colors"
+                    title="Copiar enlace directo para invitar espectadores"
+                  >
+                    {pvpLinkCopied ? '✓ COPIADO' : '📋 INVITAR'}
+                  </button>
+                )}
                 {pvpSyncError && <span className="text-[#FF003C] font-bold">({pvpSyncError})</span>}
                 <button
                   type="button"

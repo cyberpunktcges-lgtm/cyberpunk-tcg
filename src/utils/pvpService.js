@@ -579,7 +579,7 @@ export async function commitPvpGameState(
     });
   });
 
-  return { committed: true, version: committedVersion };
+  return { committed: true, version: committedVersion, turnAuthority: nextAuthority };
 }
 
 export async function concedePvpMatch(roomCode, mySeat) {
