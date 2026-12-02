@@ -183,7 +183,21 @@ export default function CyberpunkPortal({
   // Datos dinámicos cargados desde el Backend CMS (src/data/cms.json)
   const heroArticle = cmsState.heroArticle || {};
   const recentArticles = cmsState.news || [];
-  const topDecks = cmsState.decks || [];
+  // Respetar el orden exacto definido en el backend (con prioridad explícita para topRank 1, 2, 3)
+  const topDecks = useMemo(() => {
+    const raw = Array.isArray(cmsState.decks) ? cmsState.decks : [];
+    const hasExplicitRanks = raw.some((d) => [1, 2, 3].includes(Number(d?.topRank)));
+    if (!hasExplicitRanks) return raw;
+    return raw
+      .map((deck, originalIdx) => ({ deck, originalIdx }))
+      .sort((a, b) => {
+        const ra = [1, 2, 3].includes(Number(a.deck?.topRank)) ? Number(a.deck.topRank) : 999;
+        const rb = [1, 2, 3].includes(Number(b.deck?.topRank)) ? Number(b.deck.topRank) : 999;
+        if (ra !== rb) return ra - rb;
+        return a.originalIdx - b.originalIdx;
+      })
+      .map((entry) => entry.deck);
+  }, [cmsState.decks]);
 
   // Clasificación y ordenación automática de torneos:
   // - Próximos: los más cercanos a hoy primero (ascendente)
@@ -1553,6 +1567,14 @@ export default function CyberpunkPortal({
           <div className="flex flex-wrap items-center gap-3">
             {decksToDisplay.map((deck, idx) => {
               const isSelected = idx === activeDeckIndex;
+              const isTop3 = idx < 3;
+              const rankBadgeClass = isSelected
+                ? 'bg-[#070a10] text-[#FCEE0A]'
+                : idx === 0
+                ? 'bg-[#FCEE0A] text-[#070a10]'
+                : idx === 1
+                ? 'bg-[#00F0FF] text-[#070a10]'
+                : 'bg-[#FF003C] text-white';
               return (
                 <button
                   key={deck.id || idx}
@@ -1565,7 +1587,14 @@ export default function CyberpunkPortal({
                       : 'bg-[#000000] text-gray-200 border-gray-800 hover:border-[#00F0FF] hover:text-[#00F0FF] hover:shadow-[0_0_15px_rgba(0,240,255,0.4)]'
                   }`}
                 >
-                  <span className="text-[#FF003C] font-bold">[{deck.tier || 'TIER 1'}]</span>
+                  {isTop3 && (
+                    <span className={`px-1.5 py-0.5 text-[10px] font-black leading-none ${rankBadgeClass}`}>
+                      #{idx + 1}
+                    </span>
+                  )}
+                  <span className={isSelected ? 'text-[#FF003C] font-bold' : 'text-[#FF003C] font-bold'}>
+                    [{deck.tier || 'TIER 1'}]
+                  </span>
                   <span>{deck.name}</span>
                 </button>
               );
@@ -1599,6 +1628,20 @@ export default function CyberpunkPortal({
             <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2.5">
+                  {activeDeckIndex < 3 && (
+                    <span
+                      style={{ clipPath: CYBER_CLIP }}
+                      className={`px-3 py-1 font-mono font-black text-xs uppercase rounded-none ${
+                        activeDeckIndex === 0
+                          ? 'bg-[#FCEE0A] text-[#070a10]'
+                          : activeDeckIndex === 1
+                          ? 'bg-[#00F0FF] text-[#070a10]'
+                          : 'bg-[#FF003C] text-white'
+                      }`}
+                    >
+                      TOP #{activeDeckIndex + 1} DEL MES
+                    </span>
+                  )}
                   <span
                     style={{ clipPath: CYBER_CLIP }}
                     className="px-3 py-1 bg-[#FCEE0A] text-[#070a10] font-mono font-black text-xs uppercase rounded-none"

@@ -799,7 +799,13 @@ score: '6 - 0',
           ...item,
           id: `${prefix}${Date.now()}`
         };
-        newCms[section].unshift(newItem);
+        if (section === 'decks') {
+          // Respetar el Top 3 fijado: insertar el nuevo mazo justo después de los 3 primeros si ya hay 3+
+          const insertIdx = Math.min(3, newCms[section].length);
+          newCms[section].splice(insertIdx, 0, newItem);
+        } else {
+          newCms[section].unshift(newItem);
+        }
       } else if (action === 'update' && section && item?.id) {
         if (!Array.isArray(newCms[section])) newCms[section] = [];
         newCms[section] = newCms[section].map((existing) =>
@@ -1080,7 +1086,10 @@ excerpt: '',
     if (!deckOrderDirty || savingDeckOrder) return;
     setSavingDeckOrder(true);
     try {
-      const decks = [...(cms.decks || [])];
+      const decks = (cms.decks || []).map((d, i) => ({
+        ...d,
+        topRank: i < 3 ? i + 1 : null
+      }));
       const ok = await apiCall({ action: 'reorder', section: 'decks', items: decks });
       if (ok) {
         setDeckOrderDirty(false);
