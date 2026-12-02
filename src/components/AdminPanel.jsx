@@ -714,6 +714,9 @@ score: '6 - 0',
   const [forumUrlInput, setForumUrlInput] = useState(
     initialCms?.forumUrl || 'https://foro.cyberpunktcg.es'
   );
+  const [deckOrderDirty, setDeckOrderDirty] = useState(false);
+  const [deckOrderBackup, setDeckOrderBackup] = useState(null);
+  const [savingDeckOrder, setSavingDeckOrder] = useState(false);
 
   const showToast = (msg) => {
     setStatusMessage(msg);
@@ -722,7 +725,7 @@ score: '6 - 0',
 
   const apiCall = async (payload) => {
     try {
-      const { action, section, item, id, heroArticle, archiveOldHero, altArtCards, forumUrl } = payload;
+      const { action, section, item, items, id, heroArticle, archiveOldHero, altArtCards, forumUrl } = payload;
       let newCms = JSON.parse(JSON.stringify(cms));
 
       if (action === 'update_hero' && heroArticle) {
@@ -806,6 +809,8 @@ score: '6 - 0',
         if (Array.isArray(newCms[section])) {
           newCms[section] = newCms[section].filter((existing) => existing.id !== id);
         }
+      } else if (action === 'reorder' && section && Array.isArray(items)) {
+        newCms[section] = items;
       }
 
       showToast('Guardando en GitHub...');
@@ -1050,27 +1055,49 @@ excerpt: '',
   };
 
 
-  // Mover mazo arriba o abajo en el orden del ranking
-  const handleMoveDeck = async (index, direction) => {
-    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+  // Asignar directamente un mazo a la posición #1, #2 o #3 del Top Mazos del Mes
+  const handleSetDeckTopPosition = (deckIndex, targetPosition) => {
+    const targetIndex = targetPosition - 1;
     const decks = [...(cms.decks || [])];
+    if (deckIndex < 0 || deckIndex >= decks.length) return;
     if (targetIndex < 0 || targetIndex >= decks.length) return;
+    if (deckIndex === targetIndex) return;
 
-    const temp = decks[index];
-    decks[index] = decks[targetIndex];
+    if (!deckOrderDirty) {
+      setDeckOrderBackup([...(cms.decks || [])]);
+    }
+
+    const temp = decks[deckIndex];
+    decks[deckIndex] = decks[targetIndex];
     decks[targetIndex] = temp;
 
-    // Actualización inmediata en UI
     setCms((prev) => ({ ...prev, decks }));
+    setDeckOrderDirty(true);
+    showToast(`"${temp.name}" puesto en posición #${targetPosition} — pulsa GUARDAR ORDEN TOP 3 para publicar`);
+  };
 
-    const ok = await apiCall({ action: 'reorder', section: 'decks', items: decks });
-    if (ok) {
-      showToast(
-        targetIndex < 3
-          ? `Mazo movido a la posición #${targetIndex + 1} (Visible en el Top 3 de Portada)`
-          : `Mazo movido a la posición #${targetIndex + 1}`
-      );
+  const handleSaveDeckOrder = async () => {
+    if (!deckOrderDirty || savingDeckOrder) return;
+    setSavingDeckOrder(true);
+    try {
+      const decks = [...(cms.decks || [])];
+      const ok = await apiCall({ action: 'reorder', section: 'decks', items: decks });
+      if (ok) {
+        setDeckOrderDirty(false);
+        setDeckOrderBackup(null);
+        showToast('¡Orden del Top 3 de Mazos del Mes guardado y publicado en GitHub!');
+      }
+    } finally {
+      setSavingDeckOrder(false);
     }
+  };
+
+  const handleCancelDeckOrder = () => {
+    if (deckOrderBackup) {
+      setCms((prev) => ({ ...prev, decks: deckOrderBackup }));
+    }
+    setDeckOrderDirty(false);
+    setDeckOrderBackup(null);
   };
 
 
@@ -2666,22 +2693,49 @@ score: '6 - 0',
                 </button>
               </form>
 
-              {/* Lista de Mazos con Reordenación */}
+              {/* Lista de Mazos con Selector Directo #1 / #2 / #3 */}
               <div className="lg:col-span-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-800 pb-2">
                   <div>
                     <h3 className="text-sm font-mono font-bold uppercase text-[#00F0FF]">
-                      ORDEN DE MAZOS ({cms.decks?.length || 0})
+                      TOP MAZOS DEL MES ({cms.decks?.length || 0})
                     </h3>
                     <p className="text-[11px] font-mono text-gray-400">
-                      Los 3 primeros se muestran en el <strong className="text-[#FCEE0A]">TOP 3 de Portada</strong>. Usa las flechas ▲ / ▼ para ordenarlos.
+                      Pulsa <strong className="text-[#FCEE0A]">1</strong>, <strong className="text-[#00F0FF]">2</strong> o <strong className="text-[#FF003C]">3</strong> en los mazos que quieras para fijar el <strong className="text-white">TOP 3 de Portada</strong> en ese orden exacto.
                     </p>
                   </div>
                 </div>
 
+                {deckOrderDirty && (
+                  <div className="p-3 bg-[#FCEE0A]/10 border-2 border-[#FCEE0A] flex flex-wrap items-center justify-between gap-2 shadow-[0_0_20px_rgba(252,238,10,0.2)]">
+                    <span className="text-[11px] font-mono font-bold text-[#FCEE0A] uppercase">
+                      Cambios en el Top 3 sin guardar
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingDeckOrder}
+                        onClick={handleCancelDeckOrder}
+                        className="px-2.5 py-1.5 bg-black border border-gray-700 hover:border-white text-gray-300 text-[10px] font-mono font-bold uppercase cursor-pointer disabled:opacity-40"
+                      >
+                        Deshacer
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingDeckOrder}
+                        onClick={handleSaveDeckOrder}
+                        className="px-3.5 py-1.5 bg-[#FCEE0A] hover:bg-white text-black text-[11px] font-mono font-black uppercase cursor-pointer transition-colors disabled:opacity-50"
+                      >
+                        {savingDeckOrder ? 'GUARDANDO...' : '💾 GUARDAR ORDEN TOP 3'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-3">
                   {(cms.decks || []).map((deck, idx) => {
                     const isInTop3 = idx < 3;
+                    const totalDecksCount = (cms.decks || []).length;
                     const mainCardsCount = (deck.deckList || []).reduce((acc, c) => acc + (c.qty || 1), 0);
                     const sideCardsCount = (deck.sideboard || []).reduce((acc, c) => acc + (c.qty || 1), 0);
                     const isCurrentlyEditing = editingDeckId === deck.id;
@@ -2689,42 +2743,52 @@ score: '6 - 0',
                     return (
                       <div
                         key={deck.id || idx}
-                        className={`bg-[#000000] border p-4 flex items-center gap-4 transition-all ${
+                        className={`bg-[#000000] border p-4 flex items-center gap-3.5 transition-all ${
                           isCurrentlyEditing
                             ? 'border-[#FCEE0A] shadow-[0_0_20px_rgba(252,238,10,0.3)]'
-                            : isInTop3
-                            ? 'border-[#00F0FF]/60 hover:border-[#00F0FF]'
+                            : idx === 0
+                            ? 'border-[#FCEE0A]/80 hover:border-[#FCEE0A]'
+                            : idx === 1
+                            ? 'border-[#00F0FF]/70 hover:border-[#00F0FF]'
+                            : idx === 2
+                            ? 'border-[#FF003C]/70 hover:border-[#FF003C]'
                             : 'border-gray-800 hover:border-gray-700'
                         }`}
                       >
-                        {/* Controles de Reordenación ▲ / ▼ */}
-                        <div className="flex flex-col items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleMoveDeck(idx, -1)}
-                            className={`w-7 h-7 flex items-center justify-center border transition-all ${
-                              idx === 0
-                                ? 'border-gray-800 text-gray-700 cursor-not-allowed opacity-30'
-                                : 'border-gray-700 hover:border-[#00F0FF] text-gray-300 hover:text-[#00F0FF] bg-[#070a10] cursor-pointer'
-                            }`}
-                            title="Mover hacia arriba"
-                          >
-                            <ChevronUp className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === (cms.decks || []).length - 1}
-                            onClick={() => handleMoveDeck(idx, 1)}
-                            className={`w-7 h-7 flex items-center justify-center border transition-all ${
-                              idx === (cms.decks || []).length - 1
-                                ? 'border-gray-800 text-gray-700 cursor-not-allowed opacity-30'
-                                : 'border-gray-700 hover:border-[#00F0FF] text-gray-300 hover:text-[#00F0FF] bg-[#070a10] cursor-pointer'
-                            }`}
-                            title="Mover hacia abajo"
-                          >
-                            <ChevronDown className="w-4 h-4" />
-                          </button>
+                        {/* Selector directo de posición #1 / #2 / #3 */}
+                        <div className="flex items-center gap-1 shrink-0" title="Asignar posición en el Top 3 del Mes">
+                          {[1, 2, 3].map((pos) => {
+                            const isActivePos = idx === pos - 1;
+                            const isDisabledPos = pos > totalDecksCount || savingDeckOrder;
+                            const activeStyle =
+                              pos === 1
+                                ? 'bg-[#FCEE0A] border-[#FCEE0A] text-black shadow-[0_0_12px_rgba(252,238,10,0.6)]'
+                                : pos === 2
+                                ? 'bg-[#00F0FF] border-[#00F0FF] text-black shadow-[0_0_12px_rgba(0,240,255,0.5)]'
+                                : 'bg-[#FF003C] border-[#FF003C] text-white shadow-[0_0_12px_rgba(255,0,60,0.5)]';
+                            return (
+                              <button
+                                key={pos}
+                                type="button"
+                                disabled={isDisabledPos}
+                                onClick={() => handleSetDeckTopPosition(idx, pos)}
+                                className={`w-7 h-7 flex items-center justify-center border font-mono font-black text-xs transition-all ${
+                                  isActivePos
+                                    ? `${activeStyle} cursor-default`
+                                    : isDisabledPos
+                                    ? 'border-gray-800 text-gray-700 cursor-not-allowed opacity-30'
+                                    : 'border-gray-700 hover:border-[#FCEE0A] text-gray-400 hover:text-[#FCEE0A] bg-[#070a10] cursor-pointer'
+                                }`}
+                                title={
+                                  isActivePos
+                                    ? `Actualmente en posición #${pos} del Top 3`
+                                    : `Poner este mazo en la posición #${pos} del Top 3`
+                                }
+                              >
+                                {pos}
+                              </button>
+                            );
+                          })}
                         </div>
 
                         {/* Ficha resumen del mazo */}
