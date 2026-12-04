@@ -6,6 +6,7 @@ import CyberAuthModal from './CyberAuthModal.jsx';
 import CyberProfileModal from './CyberProfileModal.jsx';
 import CyberMyDecksModal from './CyberMyDecksModal.jsx';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
+import InstagramArticleShareModal from './InstagramArticleShareModal.jsx';
 import {
   subscribeToAuth,
   logoutUser,
@@ -958,6 +959,7 @@ export default function CyberpunkPortal({
   const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [socialToast, setSocialToast] = useState(null);
+  const [instagramShareArticle, setInstagramShareArticle] = useState(null);
 
   // Sincronizar estado de pantalla completa
   useEffect(() => {
@@ -1123,26 +1125,7 @@ export default function CyberpunkPortal({
       const shareUrl = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent((excerpt ? excerpt + '\n\n' : '') + url)}`;
       window.location.href = shareUrl;
     } else if (platform === 'instagram') {
-      const igCaption = `📰 ${title}\n\n${excerpt ? excerpt + '\n\n' : ''}🔗 ${url}\n#CyberpunkTCG #NightCity #CyberpunkTCGEspaña`;
-      const copied = await copyTextReliable(igCaption);
-
-      // En móvil (iOS/Android), abrir el menú nativo de compartir para enviarlo directo a Instagram Stories/DM
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-      if (isMobile && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        try {
-          await navigator.share({ title, text: igCaption, url });
-          setSocialToast('✓ Compartido en Instagram');
-          setTimeout(() => setSocialToast(null), 3000);
-          return;
-        } catch (err) {
-          if (err?.name === 'AbortError') return;
-        }
-      }
-
-      // En escritorio o si falla Web Share: texto+enlace ya copiados y abrimos Instagram para pegar directo
-      setSocialToast(copied ? '✓ Copiado — ¡Pégalo en Instagram!' : 'Abriendo Instagram...');
-      setTimeout(() => setSocialToast(null), 3500);
-      window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+      setInstagramShareArticle(article);
     }
   };
 
@@ -5066,6 +5049,15 @@ export default function CyberpunkPortal({
           );
         }}
       />
+
+      {instagramShareArticle && (
+        <InstagramArticleShareModal
+          article={instagramShareArticle}
+          shareUrl={getArticleShareUrl(instagramShareArticle)}
+          onClose={() => setInstagramShareArticle(null)}
+          onCopyText={copyTextReliable}
+        />
+      )}
 
       {/* Footer Geométrico Cyberpulse + Cyberpunk 2077 */}
       <footer className="relative z-10 border-t border-gray-800 bg-[#000000] mt-16 py-10">
