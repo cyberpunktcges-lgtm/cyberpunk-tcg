@@ -5589,13 +5589,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               T{gameState.turnNumber}
             </span>
             <span
-              className={`font-black uppercase px-1.5 py-0.5 text-[10px] whitespace-nowrap truncate ${
+              className={`font-black uppercase px-1.5 py-0.5 text-[9px] sm:text-[10px] whitespace-nowrap ${
                 isMyTurn
                   ? 'bg-[#0dfceb] text-[#070a10]'
                   : 'bg-[#FF003C] text-white animate-pulse'
               }`}
             >
-              {isMyTurn ? 'FASE PRINCIPAL' : 'TURNO RIVAL'}
+              <span className="sm:hidden">{isMyTurn ? 'TU TURNO' : 'RIVAL'}</span>
+              <span className="hidden sm:inline">{isMyTurn ? 'FASE PRINCIPAL' : 'TURNO RIVAL'}</span>
             </span>
           </div>
 
@@ -8914,22 +8915,22 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
 
           {/* Fila Principal del Dock Inferior:
               [CARRUSEL DE MANO IZQUIERDA/CENTRO] [PILAS DE MAZO Y TRASH A LA DERECHA] [BOTÓN TERMINAR TURNO DERECHA] */}
-          <div className="flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-3 min-w-0">
             {/* MANO EN ABANICO CURVO DINÁMICO (SE COMPACTA AUTOMÁTICAMENTE AL ROBAR MÁS CARTAS) */}
             <div
               ref={handContainerRef}
               data-arrow-anchor="player-hand"
               onMouseLeave={() => setHoveredHandIdx(null)}
-              className="flex-1 min-w-0 flex items-end justify-start sm:justify-center overflow-x-auto lg:overflow-visible pt-4 pb-1 px-2 sm:px-4"
+              className="flex-1 min-w-0 flex items-end justify-center overflow-x-auto lg:overflow-visible pt-3 sm:pt-4 pb-1 px-1 sm:px-4"
             >
               {(() => {
                 const totalHand = p.hand.length;
                 const isDesk = viewportWidth >= 1024;
                 const cardWidthPx =
-                  viewportWidth >= 1280 ? 112 : viewportWidth >= 1024 ? 96 : viewportWidth >= 768 ? 80 : viewportWidth >= 640 ? 72 : 60;
+                  viewportWidth >= 1280 ? 112 : viewportWidth >= 1024 ? 96 : viewportWidth >= 768 ? 80 : viewportWidth >= 640 ? 72 : 64;
                 const effectiveContainerW =
-                  handContainerWidth > 0 ? handContainerWidth : Math.max(320, viewportWidth - (isDesk ? 360 : 120));
-                const usableW = Math.max(cardWidthPx + 40, effectiveContainerW - (isDesk ? 56 : 20));
+                  handContainerWidth > 0 ? handContainerWidth : Math.max(240, viewportWidth - (isDesk ? 360 : 84));
+                const usableW = Math.max(cardWidthPx + 36, effectiveContainerW - (isDesk ? 56 : 12));
                 const baseOverlapPx = isDesk
                   ? totalHand <= 5
                     ? -10
@@ -9039,7 +9040,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       transformOrigin: 'bottom center',
                       zIndex: isSelected ? 45 : cardIdx + 1
                     }}
-                    className={`w-15 sm:w-18 md:w-20 lg:w-24 xl:w-28 h-21 sm:h-25 md:h-28 lg:h-34 xl:h-39 bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
+                    className={`w-16 sm:w-18 md:w-20 lg:w-24 xl:w-28 h-22 sm:h-25 md:h-28 lg:h-34 xl:h-39 bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
                       isSelected
                         ? 'border-2 border-[#FCEE0A] shadow-[0_0_28px_rgba(252,238,10,0.9)]'
                         : isJustDrawn
@@ -9112,9 +9113,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   setGameState({ ...gameState });
                 }}
                 style={{ clipPath: CYBER_BUTTON }}
-                className="px-3 sm:px-6 py-2 sm:py-3.5 bg-[#FCEE0A] hover:bg-[#0dfceb] text-[#070a10] font-mono font-black text-[10px] sm:text-sm uppercase tracking-wider cursor-pointer shadow-[0_0_20px_rgba(252,238,10,0.6)] hover:shadow-[0_0_25px_rgba(13,252,235,0.7)] transition-all disabled:opacity-30 disabled:pointer-events-none whitespace-nowrap"
+                className="w-16 sm:w-auto min-h-[58px] sm:min-h-0 px-1.5 sm:px-5 py-2 sm:py-3.5 bg-[#FCEE0A] hover:bg-[#0dfceb] text-[#070a10] font-mono font-black text-[9px] sm:text-xs uppercase tracking-wider leading-tight text-center cursor-pointer shadow-[0_0_20px_rgba(252,238,10,0.6)] hover:shadow-[0_0_25px_rgba(13,252,235,0.7)] transition-all disabled:opacity-30 disabled:pointer-events-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1"
               >
-                TERMINAR TURNO ➔
+                <span>TERMINAR</span>
+                <span>TURNO ➔</span>
               </button>
             </div>
           </div>
