@@ -1287,6 +1287,59 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     flushPvpCommit(gameState);
   }, [gameState, isPvpMode, isPvpSpectator, pvpRoomCode, pvpSeat]);
 
+  // Rendición unificada para TODOS los modos (Torre Arasaka, Ranked BO3, Modo Testeo y PvP Online)
+  const handleConcedeMatch = () => {
+    if (!gameState || gameState.isGameOver || gameState.isSpectator) return;
+
+    if (isPvpMode && pvpRoomCode && pvpSeat && !isPvpSpectator) {
+      if (window.confirm('¿Seguro que quieres rendirte en este duelo online?')) {
+        concedePvpMatch(pvpRoomCode, pvpSeat);
+      }
+      return;
+    }
+
+    const confirmMsg =
+      seriesState?.mode === 'ranked_bo3'
+        ? '¿Seguro que quieres rendirte en esta ronda de la serie Ranked BO3? Contará como derrota en el marcador.'
+        : seriesState?.mode === 'arasaka_tower'
+        ? '¿Seguro que quieres rendirte contra este jefe de la Torre Arasaka?'
+        : '¿Seguro que quieres rendirte y finalizar esta partida?';
+
+    if (!window.confirm(confirmMsg)) return;
+
+    handleCancelPendingBotAck();
+    setPendingGigTheft(null);
+    setPendingGearEquip(null);
+    setPendingManualPayment(null);
+    setSelectedHandCard(null);
+    setSelectedFieldUnit(null);
+    setUnitActionMenuId(null);
+    setLegendMenuId(null);
+    setStagedTarget(null);
+    setPendingGigNumberPick(null);
+    setIsMobileMenuOpen(false);
+
+    delete gameState.pendingReaction;
+    delete gameState.pendingCardChoice;
+    delete gameState.pendingCardChoiceQueue;
+    delete gameState.pendingModalChoice;
+    delete gameState.pendingTargetSelection;
+    delete gameState.pendingTargetSelectionQueue;
+    delete gameState.pendingAttackContinuation;
+    delete gameState.pendingGigRoll;
+    delete gameState.pendingStartPhase;
+    delete gameState.pendingGigTheftState;
+
+    gameState.isGameOver = true;
+    gameState.winner = 'bot';
+    gameState.winReason = 'CONCEDE';
+    (gameState.actionLog = gameState.actionLog || []).unshift(
+      `🏳️ ${gameState.player?.name || 'Netrunner (Tú)'} se ha rendido. ¡Victoria para ${gameState.bot?.name || 'el rival'}!`
+    );
+    playDefeat();
+    setGameState({ ...gameState });
+  };
+
   const handleExitPvpSession = async () => {
     const code = pvpRoomCode;
     const seat = pvpSeat;
@@ -6102,8 +6155,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 </div>
               </div>
 
-              {/* Pie del Menú Móvil: Nueva Partida (permite elegir mazo) */}
+              {/* Pie del Menú Móvil: Rendirse y Nueva Partida */}
               <div className="pt-4 border-t border-gray-800 space-y-2">
+                {gameState && !gameState.isGameOver && !gameState.isSpectator && (
+                  <button
+                    type="button"
+                    onClick={() => { setIsMobileMenuOpen(false); handleConcedeMatch(); }}
+                    style={{ clipPath: CYBER_BUTTON }}
+                    className="w-full py-2.5 px-3 bg-[#1b0b12] hover:bg-[#FF003C] border border-[#FF003C]/80 text-[#FF003C] hover:text-white font-black text-xs uppercase flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <span>🏳️ RENDIRSE EN ESTA PARTIDA</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => { setIsMobileMenuOpen(false); handleResetGame(); }}
@@ -9330,6 +9393,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           }}
           canUndo={Boolean(!gameState?.isPvp && history.length > 0 && !gameState?.isGameOver && (isMyTurn || gameState?.pendingReaction?.attackerPlayerKey === 'bot'))}
           onUndo={handleUndo}
+          canConcede={Boolean(gameState && !gameState.isGameOver && !gameState.isSpectator && (!isPvpMode || pvpRoom?.status === 'PLAYING'))}
+          onConcede={handleConcedeMatch}
           onGoHome={() => {
             handleCancelPendingBotAck();
             setShowLobby(true);
