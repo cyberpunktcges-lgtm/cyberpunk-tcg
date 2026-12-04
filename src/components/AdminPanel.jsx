@@ -26,9 +26,11 @@ import {
   Maximize2,
   Minimize2,
   X,
-  Bug
+  Bug,
+  BarChart3
 } from 'lucide-react';
 import AdminBetaBugsTab from './AdminBetaBugsTab.jsx';
+import AdminAnalyticsTab from './AdminAnalyticsTab.jsx';
 import { getBetaBugReports } from '../utils/firebase.js';
 import { resolveCardFromGithubUrl, enrichCardObject } from '../utils/cardMetadata.js';
 import {
@@ -1820,6 +1822,11 @@ score: '6 - 0',
               id: 'bugs',
               label: openBetaBugsCount > 0 ? `BUGS BETA (${openBetaBugsCount})` : 'BUGS BETA',
               icon: Bug
+            },
+            {
+              id: 'analytics',
+              label: 'ESTADÍSTICAS',
+              icon: BarChart3
             }
           ].map((tab) => {
             const Icon = tab.icon;
@@ -4128,6 +4135,18 @@ score: '6 - 0',
         {activeTab === 'bugs' && (
           <AdminBetaBugsTab
             onOpenCountChange={setOpenBetaBugsCount}
+            onNotify={(msg) => {
+              setStatusMessage(msg);
+              setTimeout(() => setStatusMessage(''), 4000);
+            }}
+          />
+        )}
+
+        {/* ===============================================================
+            TAB 9: TELEMETRÍA WEB, REDES SOCIALES Y ACTIVIDAD DEL SIMULADOR
+           =============================================================== */}
+        {activeTab === 'analytics' && (
+          <AdminAnalyticsTab
             onNotify={(msg) => {
               setStatusMessage(msg);
               setTimeout(() => setStatusMessage(''), 4000);

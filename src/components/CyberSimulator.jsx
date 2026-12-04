@@ -77,6 +77,7 @@ import {
   TOTAL_TOWER_STAGES
 } from '../data/rankedTower.js';
 import { installGlobalErrorBuffer } from '../utils/betaDiagnostics.js';
+import { trackPageView, trackSimulatorEvent } from '../utils/siteMetrics.js';
 import CyberProfileModal from './CyberProfileModal.jsx';
 import CyberMyDecksModal from './CyberMyDecksModal.jsx';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
@@ -1025,6 +1026,39 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // =========================================================================
   // MULTIJUGADOR ONLINE PVP (ESTRICTAMENTE AISLADO: CERO IMPACTO EN MODOS IA)
   // =========================================================================
+  const trackedFinishedMatchIdRef = useRef(null);
+
+  // Telemetría diaria del simulador (/admin -> ESTADÍSTICAS)
+  useEffect(() => {
+    trackPageView('simulador');
+  }, []);
+
+  // Contabilizar fin de partida una sola vez por matchId (IA o PvP)
+  useEffect(() => {
+    if (!gameState?.isGameOver || !gameState?.winner) return;
+    if (gameState.isSpectator) return;
+    // En PvP solo contabiliza el asiento p1 para no duplicar la partida
+    if (gameState.isPvp && gameState.pvpSeat !== 'p1') return;
+    const mId = gameState.matchId || `fin_${gameState.turnNumber}_${gameState.winner}`;
+    if (trackedFinishedMatchIdRef.current === mId) return;
+    trackedFinishedMatchIdRef.current = mId;
+
+    const mode = gameState.isPvp
+      ? 'pvp'
+      : seriesState?.mode === 'arasaka_tower'
+      ? 'arasaka_tower'
+      : seriesState?.mode === 'ranked_bo3'
+      ? 'ranked_bo3'
+      : 'practice';
+    const towerConquered = Boolean(
+      mode === 'arasaka_tower' &&
+      gameState.winner === 'player' &&
+      !seriesState?.wasChampionRun &&
+      Number(seriesState?.towerStage || 1) === TOTAL_TOWER_STAGES
+    );
+    trackSimulatorEvent('match_finish', { mode, towerConquered });
+  }, [gameState?.isGameOver, gameState?.winner, gameState?.matchId]);
+
   const [showPvpLobby, setShowPvpLobby] = useState(false);
   const [pvpInitialUrlCode, setPvpInitialUrlCode] = useState('');
   const [pvpRoomCode, setPvpRoomCode] = useState(null);
@@ -4333,6 +4367,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       botDifficulty: effectiveBotDifficulty
     });
 
+    trackSimulatorEvent('match_start', { mode: matchMode || 'practice' });
     setLastMatchRankingResult(null);
     setShowLobby(false);
     setHasResumableMatch(true);

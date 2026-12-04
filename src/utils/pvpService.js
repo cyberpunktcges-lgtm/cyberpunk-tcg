@@ -34,6 +34,7 @@ import {
   finalizePvpMulliganAndStartTurn1,
   stripUndefinedDeep
 } from './pvpSync.js';
+import { trackSimulatorEvent } from './siteMetrics.js';
 
 const ROOMS_COL = 'pvp_rooms';
 const PRESENCE_COL = 'pvp_presence';
@@ -190,6 +191,7 @@ export async function createPvpRoom({
   });
 
   await setDoc(doc(db, ROOMS_COL, roomCode), roomData);
+  trackSimulatorEvent('pvp_room_create', { mode: 'pvp' });
   return { roomCode, seat: 'p1', room: roomData };
 }
 
@@ -535,6 +537,14 @@ export async function submitPvpMulliganChoice(roomCode, seat, decision) {
       updatedAt: serverTimestamp()
     });
   });
+
+  // Si esta confirmación arrancó la partida PvP, registrar inicio de partida PvP
+  try {
+    const afterSnap = await getDoc(ref);
+    if (afterSnap.exists() && afterSnap.data()?.status === 'PLAYING') {
+      trackSimulatorEvent('match_start', { mode: 'pvp' });
+    }
+  } catch {}
 }
 
 export async function commitPvpGameState(

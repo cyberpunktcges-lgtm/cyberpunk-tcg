@@ -7,6 +7,7 @@ import CyberProfileModal from './CyberProfileModal.jsx';
 import CyberMyDecksModal from './CyberMyDecksModal.jsx';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
 import InstagramArticleShareModal from './InstagramArticleShareModal.jsx';
+import { trackPageView } from '../utils/siteMetrics.js';
 import {
   subscribeToAuth,
   logoutUser,
@@ -180,6 +181,11 @@ export default function CyberpunkPortal({
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cmsState, setCmsState] = useState(initialCms);
+
+  // Telemetría diaria agregada (sin cookies) para /admin -> ESTADÍSTICAS
+  useEffect(() => {
+    trackPageView(currentPage || 'inicio');
+  }, [currentPage]);
 
   // Datos dinámicos cargados desde el Backend CMS (src/data/cms.json)
   const heroArticle = cmsState.heroArticle || {};
