@@ -4115,13 +4115,13 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   };
 
   // Declarar Blocker inmediatamente durante la Fase de Respuesta del Jugador:
-  // Gira al Blocker, redirige el ataque hacia él, dispara su trigger BLOCKER al instante
-  // y mantiene abierta la ventana de Reacción para encadenar Call, Quick o Habilidades antes de pulsar PASS.
+  // Gira al Blocker, redirige el ataque hacia él (incluyendo Chain Blocking consecutivo según reglas 9.7/9.9),
+  // dispara sus triggers SPENT y BLOCKER al instante y mantiene abierta la ventana de Reacción.
   const handleSelectBlocker = (blockerUnitId) => {
     if (!gameState?.pendingReaction) return;
     if (gameState.isSpectator || (gameState.isPvp && !hasPvpAuthority)) return;
     const reaction = gameState.pendingReaction;
-    if (reaction.blockerUnitId) return; // Ya hay un Blocker asignado para este ataque
+    if (reaction.blockerUnitId === blockerUnitId) return; // Ya es el bloqueador activo actual
 
     const botAttacker = (gameState.bot?.field || []).find((u) => u.instanceId === reaction.attackerUnitId);
     if (botAttacker && !canUnitBeBlocked(botAttacker, 'bot', gameState)) return;
@@ -4129,6 +4129,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     const blocker = (gameState.player?.field || []).find((u) => u.instanceId === blockerUnitId);
     if (!blocker || blocker.isSpent || !hasKeyword(blocker, 'Blocker') || blocker.cannotBlock || blocker.cannotBlockThisTurn) return;
 
+    const prevBlockerName = reaction.blockerName || null;
     pushHistory();
     playBlockIntercept();
     blocker.isSpent = true;
@@ -4139,7 +4140,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       blockerAlreadyCommitted: true
     };
     (gameState.actionLog = gameState.actionLog || []).unshift(
-      `🛡️ [BLOCKER] "${blocker.name}" bloquea a "${reaction.attackerName}" (¡puedes seguir respondiendo con Call / Quick / Habilidades antes de pulsar PASS!).`
+      prevBlockerName
+        ? `🛡️ [CHAIN BLOCK] "${blocker.name}" redirige el ataque de "${reaction.attackerName}" hacia sí misma (relevo de "${prevBlockerName}"). Solo el último Blocker combatirá.`
+        : `🛡️ [BLOCKER] "${blocker.name}" bloquea a "${reaction.attackerName}" (¡puedes encadenar otro Blocker o responder con Call / Quick / Habilidades antes de pulsar PASS!).`
     );
     executeCardSpentTriggers(gameState, 'player', blocker);
     executeBlockerUsedTrigger(gameState, 'player', blocker);
@@ -7596,9 +7599,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         : null;
                     const attackerCanBeBlocked = !reactionBotAttacker || canUnitBeBlocked(reactionBotAttacker, 'bot', gameState);
                     const isEligibleBlocker = Boolean(
+                      !gameState.isSpectator &&
+                      (!gameState.isPvp || hasPvpAuthority) &&
                       gameState.pendingReaction &&
                       gameState.pendingReaction.attackerPlayerKey === 'bot' &&
-                      !gameState.pendingReaction.blockerUnitId &&
+                      gameState.pendingReaction.blockerUnitId !== unit.instanceId &&
                       attackerCanBeBlocked &&
                       !unit.isSpent &&
                       !unit.cannotBlock &&
@@ -11224,7 +11229,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const readyBlockers = attackerIsUnblockable
           ? []
           : (p.field || []).filter(
-              (u) => !u.isSpent && hasKeyword(u, 'Blocker') && !u.cannotBlock && !u.cannotBlockThisTurn
+              (u) =>
+                !u.isSpent &&
+                u.instanceId !== reaction.blockerUnitId &&
+                hasKeyword(u, 'Blocker') &&
+                !u.cannotBlock &&
+                !u.cannotBlockThisTurn
             );
         const currentBlocker = (p.field || []).find((u) => u.instanceId === reaction.blockerUnitId);
         const uncalledLegends = (p.legends || []).filter((l) => !l.isFaceUp);
@@ -11276,14 +11286,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 </span>
               )}
 
-              {!currentBlocker && readyBlockers.length > 0 && (
+              {readyBlockers.length > 0 && (
                 <button
                   type="button"
                   onClick={() => handleSelectBlocker(readyBlockers[0].instanceId)}
                   className="px-2 py-0.5 bg-[#0dfceb]/15 hover:bg-[#0dfceb] text-[#0dfceb] hover:text-black border border-[#0dfceb]/70 rounded-sm text-[10px] font-black cursor-pointer transition-colors"
-                  title="Clic aquí o directamente sobre tu unidad Blocker en mesa"
+                  title={
+                    currentBlocker
+                      ? 'Chain Block: gira otro Blocker preparado para redirigir el ataque hacia él (dispara su efecto al bloquear)'
+                      : 'Clic aquí o directamente sobre tu unidad Blocker en mesa'
+                  }
                 >
-                  🛡️ Bloquear ({String(readyBlockers[0].name || '').split('//')[0].trim()})
+                  {currentBlocker ? '🛡️ Redirigir bloqueo' : '🛡️ Bloquear'} ({String(readyBlockers[0].name || '').split('//')[0].trim()})
                 </button>
               )}
 
