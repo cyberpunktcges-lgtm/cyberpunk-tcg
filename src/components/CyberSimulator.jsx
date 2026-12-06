@@ -2059,11 +2059,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
 
     if (res.type === 'RIVER_WARD_EQUIP') {
+      const firstFaceUpLegend = (gameState.player.legends || []).find(
+        (l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame
+      );
       setPendingLegendGearModal({
         legendId: leg.instanceId,
         eligibleGears: res.eligibleGears,
         selectedGearId: res.eligibleGears[0]?.instanceId || null,
-        selectedTargetUnitId: gameState.player.field[0]?.instanceId || null
+        selectedTargetUnitId: gameState.player.field[0]?.instanceId || firstFaceUpLegend?.instanceId || null
       });
       return;
     }
@@ -2098,6 +2101,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       });
       return;
     }
+    if (res.type === 'RIVER_WARD_EQUIP') {
+      const firstFaceUpLegend = (gameState.player.legends || []).find(
+        (l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame
+      );
+      setPendingLegendGearModal({
+        legendId: cardInstanceId,
+        eligibleGears: res.eligibleGears,
+        selectedGearId: res.eligibleGears[0]?.instanceId || null,
+        selectedTargetUnitId: gameState.player.field[0]?.instanceId || firstFaceUpLegend?.instanceId || null
+      });
+      return;
+    }
     pushHistory();
     if (res.requiresModal || gameState.pendingTargetSelection || gameState.pendingCardChoice) {
       setGameState({ ...gameState });
@@ -2112,32 +2127,61 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     });
   };
 
-  // Confirmar equipamiento gratuito por habilidad de River Ward
+  // Confirmar equipamiento gratuito por habilidad de River Ward (Unidad aliada o Leyenda boca arriba)
   const handleConfirmRiverWardEquip = () => {
     if (!pendingLegendGearModal || !gameState) return;
     const { legendId, selectedGearId, selectedTargetUnitId } = pendingLegendGearModal;
     const p = gameState.player;
     const leg = (p.legends || []).find((l) => l.instanceId === legendId);
     const gearIdx = (p.hand || []).findIndex((c) => c.instanceId === selectedGearId);
-    const targetUnit = (p.field || []).find((u) => u.instanceId === selectedTargetUnitId);
+    let targetCard = (p.field || []).find((u) => u.instanceId === selectedTargetUnitId);
+    let targetIsLegend = false;
+    if (!targetCard) {
+      targetCard = (p.legends || []).find(
+        (l) => l.instanceId === selectedTargetUnitId && l.isFaceUp && !l.isOnField && !l.isRemovedFromGame
+      );
+      if (targetCard) targetIsLegend = true;
+    }
 
-    if (!leg || gearIdx === -1 || !targetUnit) {
+    if (!leg || gearIdx === -1 || !targetCard) {
       setPendingLegendGearModal(null);
       return;
     }
 
     pushHistory();
+    playGearEquip();
     leg.isSpent = true;
+    executeCardSpentTriggers(gameState, 'player', leg);
+
     const [gear] = p.hand.splice(gearIdx, 1);
-    if (!targetUnit.gear) targetUnit.gear = [];
-    targetUnit.gear.push(gear);
-    const bonus = gear.parsedPower || 0;
-    if (bonus > 0) {
-      targetUnit.currentPower = (targetUnit.currentPower || 0) + bonus;
+    if (!targetCard.gear) targetCard.gear = [];
+    targetCard.gear.push(gear);
+
+    const bonus = gear.powerVal
+      ? parseInt(gear.powerVal, 10)
+      : (typeof gear.powerBonus === 'number'
+          ? gear.powerBonus
+          : typeof gear.parsedPower === 'number'
+          ? gear.parsedPower
+          : parseCardPower(gear.power) || 0);
+
+    if (!targetIsLegend && bonus !== 0 && targetCard.currentPower !== undefined) {
+      targetCard.currentPower = Math.max(0, (targetCard.currentPower || 0) + bonus);
+    }
+    if (!targetIsLegend) {
+      syncRoyceTurnPassiveBonus(targetCard, gameState.activePlayer === 'player');
+      const gId = String(gear.id || '').toUpperCase();
+      const isAdrenalineConv = gId === 'CP-004' || (gear.slug || '').includes('adrenaline-converter');
+      const oppGigs = gameState.bot?.gigs?.length || 0;
+      const myGigs = p.gigs?.length || 0;
+      if ((isAdrenalineConv && oppGigs - myGigs >= 2) || (!isAdrenalineConv && hasKeyword(gear, 'Adrenaline'))) {
+        targetCard.hasAdrenaline = true;
+        targetCard.isLagging = false;
+      }
     }
 
     gameState.actionLog.unshift(
-      `🔫 ${p.name} activa la habilidad de River Ward (↷): Equipa gratis el Gear "${gear.name}" (${bonus > 0 ? `+${bonus} Fuerza` : 'Gear'}) a "${targetUnit.name}".`
+      `🔫 ${p.name} activa la habilidad de River Ward (↷): Equipa gratis el Gear "${gear.name}" (${bonus > 0 ? `+${bonus} Fuerza` : 'Gear'}) a ${targetIsLegend ? 'su Leyenda ' : ''}"${targetCard.name}".`
     );
 
     setPendingLegendGearModal(null);
@@ -11957,6 +12001,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const { eligibleGears, selectedGearId, selectedTargetUnitId } = pendingLegendGearModal;
         const p = gameState.player;
         const friendlyUnits = p.field || [];
+        const friendlyFaceUpLegends = (p.legends || []).filter(
+          (l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame
+        );
 
         return (
           <div
@@ -11987,7 +12034,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               </div>
 
               <p className="text-xs text-gray-300 leading-relaxed">
-                Habilidad activada de River Ward (↷): Puedes jugar un Gear de coste 2 o menos desde tu mano gratis y equiparlo a una de tus unidades.
+                Habilidad activada de River Ward (↷): Puedes jugar gratis un Gear de coste 2 o menos desde tu mano y equiparlo a cualquiera de tus Unidades o Leyendas boca arriba.
               </p>
 
               {/* Paso 1: Seleccionar Gear de la Mano */}
@@ -12029,41 +12076,82 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 </div>
               </div>
 
-              {/* Paso 2: Seleccionar Unidad Amiga a Equipar */}
-              <div>
-                <span className="text-[10px] text-[#FCEE0A] font-black uppercase block mb-1.5">
-                  2. SELECCIONA LA UNIDAD OBJETIVO EN TU CAMPO:
+              {/* Paso 2: Seleccionar Unidad Amiga o Leyenda Boca Arriba a Equipar */}
+              <div className="space-y-3">
+                <span className="text-[10px] text-[#FCEE0A] font-black uppercase block">
+                  2. SELECCIONA LA UNIDAD O LEYENDA BOCA ARRIBA OBJETIVO:
                 </span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {friendlyUnits.map((u) => {
-                    const isSelected = selectedTargetUnitId === u.instanceId;
-                    return (
-                      <div
-                        key={u.instanceId}
-                        onClick={() =>
-                          setPendingLegendGearModal((prev) => ({
-                            ...prev,
-                            selectedTargetUnitId: u.instanceId
-                          }))
-                        }
-                        onContextMenu={(e) => handleCardRightClick(e, u)}
-                        className={`p-2 rounded border-2 transition-all cursor-pointer flex items-center gap-2 ${
-                          isSelected
-                            ? 'bg-[#0dfceb]/15 border-[#0dfceb] shadow-[0_0_15px_rgba(13,252,235,0.6)]'
-                            : 'bg-black/60 border-gray-800 hover:border-gray-600'
-                        }`}
-                        title="Clic izq para seleccionar // Clic DERECHO para ver en PANTALLA COMPLETA"
-                      >
-                        <img src={u.image} alt={u.name} className="w-10 h-14 object-cover rounded border border-gray-700 shrink-0" />
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-black text-white uppercase block truncate">{u.name}</span>
-                          <span className="text-[9px] text-[#FCEE0A] font-bold block">⚡ Fuerza: {u.currentPower}</span>
-                          <span className="text-[8px] text-gray-400 block">{u.gear?.length || 0} Gears equipados</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                {friendlyUnits.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] text-[#0dfceb] font-bold uppercase block">Unidades en tu campo</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {friendlyUnits.map((u) => {
+                        const isSelected = selectedTargetUnitId === u.instanceId;
+                        return (
+                          <div
+                            key={u.instanceId}
+                            onClick={() =>
+                              setPendingLegendGearModal((prev) => ({
+                                ...prev,
+                                selectedTargetUnitId: u.instanceId
+                              }))
+                            }
+                            onContextMenu={(e) => handleCardRightClick(e, u)}
+                            className={`p-2 rounded border-2 transition-all cursor-pointer flex items-center gap-2 ${
+                              isSelected
+                                ? 'bg-[#0dfceb]/15 border-[#0dfceb] shadow-[0_0_15px_rgba(13,252,235,0.6)]'
+                                : 'bg-black/60 border-gray-800 hover:border-gray-600'
+                            }`}
+                            title="Clic izq para seleccionar // Clic DERECHO para ver en PANTALLA COMPLETA"
+                          >
+                            <img src={u.image} alt={u.name} className="w-10 h-14 object-cover rounded border border-gray-700 shrink-0" />
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-black text-white uppercase block truncate">{u.name}</span>
+                              <span className="text-[9px] text-[#FCEE0A] font-bold block">⚡ Fuerza: {u.currentPower}</span>
+                              <span className="text-[8px] text-gray-400 block">{u.gear?.length || 0} Gears equipados</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {friendlyFaceUpLegends.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] text-[#FCEE0A] font-bold uppercase block">👑 Leyendas boca arriba</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {friendlyFaceUpLegends.map((legCard) => {
+                        const isSelected = selectedTargetUnitId === legCard.instanceId;
+                        return (
+                          <div
+                            key={legCard.instanceId}
+                            onClick={() =>
+                              setPendingLegendGearModal((prev) => ({
+                                ...prev,
+                                selectedTargetUnitId: legCard.instanceId
+                              }))
+                            }
+                            onContextMenu={(e) => handleCardRightClick(e, legCard)}
+                            className={`p-2 rounded border-2 transition-all cursor-pointer flex items-center gap-2 ${
+                              isSelected
+                                ? 'bg-[#FCEE0A]/15 border-[#FCEE0A] shadow-[0_0_15px_rgba(252,238,10,0.6)]'
+                                : 'bg-black/60 border-gray-800 hover:border-gray-600'
+                            }`}
+                            title="Clic izq para seleccionar // Clic DERECHO para ver en PANTALLA COMPLETA"
+                          >
+                            <img src={legCard.image} alt={legCard.name} className="w-10 h-14 object-cover rounded border border-[#FCEE0A]/60 shrink-0" />
+                            <div className="min-w-0">
+                              <span className="text-[8px] font-black text-[#FCEE0A] uppercase block">👑 LEYENDA</span>
+                              <span className="text-[10px] font-black text-white uppercase block truncate">{legCard.name}</span>
+                              <span className="text-[8px] text-gray-400 block">{legCard.gear?.length || 0} Gears equipados</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Botón de Confirmar */}

@@ -1033,7 +1033,11 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           (c) => (c.officialType === 'GEAR' || (c.type || '').toUpperCase().includes('GEAR')) && (c.costNum || c.parsedCost || 0) <= 2
         );
         if (eligibleGears.length === 0) return { can: false, reason: 'No tienes Gears de coste ≤ 2 €$ en tu mano.' };
-        if ((p.field || []).length === 0) return { can: false, reason: 'No tienes unidades en el campo para equiparles el Gear.' };
+        const hasUnits = (p.field || []).length > 0;
+        const hasFaceUpLegends = (p.legends || []).some((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
+        if (!hasUnits && !hasFaceUpLegends) {
+          return { can: false, reason: 'No tienes ninguna Unidad en el campo ni Leyenda boca arriba para equipar el Gear.' };
+        }
         return { can: true };
       },
       execute: (state, playerKey, card) => {
