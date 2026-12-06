@@ -2516,6 +2516,10 @@ export function passTurn(state, options = {}) {
     side.programsPlayedThisTurn = 0;
     side.floatingEddies = 0;
     delete side.altCunninghamProgramDiscount;
+    delete side.altCunninghamDiscountStacks;
+    delete side.safetyOverrideActive;
+    delete side.rebootOpticsActive;
+    delete side.appetiteForDestructionActive;
     delete side.chromeFangProtectionActive;
     delete side.westbrookProtectionActive;
     delete side.usedViktorCyberwareDiscountThisTurn;

@@ -3669,14 +3669,19 @@ export function executeCombatWinTrigger(state, winnerPlayerKey, winningUnit, def
     drawCards(p, 1, state, 'Satori // Sword of Saburo');
   }
 
-  // CP-010: Appetite for Destruction
+  // CP-010: Appetite for Destruction ("The next time a friendly Unit wins a fight by 3+ power this turn, it also steals a Gig.")
   if (p.appetiteForDestructionActive) {
-    const oppKey = winnerPlayerKey === 'player' ? 'bot' : 'player';
-    const opp = state[oppKey];
-    if (opp.gigs && opp.gigs.length > 0) {
-      const [stolen] = opp.gigs.splice(0, 1);
-      p.gigs.push(stolen);
-      state.actionLog.unshift(`🔥 [Appetite for Destruction] ¡Robo de combate! Roba el Gig ${stolen.die.toUpperCase()}.`);
+    const winPow = Number(winningUnit?.currentPower) || 0;
+    const defPow = Number(defeatedUnit?.currentPower) || 0;
+    if (winPow - defPow >= 3) {
+      p.appetiteForDestructionActive = false;
+      const oppKey = winnerPlayerKey === 'player' ? 'bot' : 'player';
+      const opp = state[oppKey];
+      if (opp.gigs && opp.gigs.length > 0) {
+        const [stolen] = opp.gigs.splice(0, 1);
+        p.gigs.push(stolen);
+        state.actionLog.unshift(`🔥 [Appetite for Destruction] ¡Victoria por 3+ de fuerza! Roba el Gig ${stolen.die.toUpperCase()}.`);
+      }
     }
   }
 }
@@ -3695,10 +3700,14 @@ export function executeCombatLossTrigger(state, losingPlayerKey, losingUnit, win
   if (losingUnit.id === 'CP-066' && winningRivalUnit) {
     const idx = (opp.field || []).findIndex((u) => u.instanceId === winningRivalUnit.instanceId);
     if (idx !== -1) {
-      const [dead] = opp.field.splice(idx, 1);
-      if (!opp.trash) opp.trash = [];
-      opp.trash.push(dead);
-      state.actionLog.unshift(`💀 [Maelstrom Zealots] Al ser derrotado, destruye a la unidad rival victoriosa "${dead.name}".`);
+      if (opp.field[idx].cannotBeDefeatedThisTurn) {
+        state.actionLog.unshift(`🛡️ [Maelstrom Zealots] "${opp.field[idx].name}" no puede ser derrotada este turno.`);
+      } else {
+        const [dead] = opp.field.splice(idx, 1);
+        sendDefeatedUnitToGraveyardOrExile(opp, dead, state);
+        state.actionLog.unshift(`💀 [Maelstrom Zealots] Al ser derrotado, destruye a la unidad rival victoriosa "${dead.name}".`);
+        executeUnitDefeatedTrigger(state, oppKey, dead);
+      }
     }
   }
 
@@ -3707,10 +3716,14 @@ export function executeCombatLossTrigger(state, losingPlayerKey, losingUnit, win
     p.safetyOverrideActive = false;
     const idx = (opp.field || []).findIndex((u) => u.instanceId === winningRivalUnit.instanceId);
     if (idx !== -1) {
-      const [dead] = opp.field.splice(idx, 1);
-      if (!opp.trash) opp.trash = [];
-      opp.trash.push(dead);
-      state.actionLog.unshift(`💥 [Safety Override] ¡Venganza automática! Destruye a "${dead.name}".`);
+      if (opp.field[idx].cannotBeDefeatedThisTurn) {
+        state.actionLog.unshift(`🛡️ [Safety Override] "${opp.field[idx].name}" no puede ser derrotada este turno.`);
+      } else {
+        const [dead] = opp.field.splice(idx, 1);
+        sendDefeatedUnitToGraveyardOrExile(opp, dead, state);
+        state.actionLog.unshift(`💥 [Safety Override] ¡Venganza automática! Destruye a "${dead.name}".`);
+        executeUnitDefeatedTrigger(state, oppKey, dead);
+      }
     }
   }
 }
