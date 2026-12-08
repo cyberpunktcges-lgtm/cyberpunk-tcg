@@ -5606,15 +5606,39 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         currentUser={currentUser}
         userProfile={userProfile}
         playerAvatar={playerAvatar}
-        selectedDeckName={activePlayerDeck?.name || availableDecks[selectedPlayerDeckIdx]?.name || 'Mazo'}
-        selectedDeckObj={activePlayerDeck || availableDecks[selectedPlayerDeckIdx] || null}
-        availableDecks={availableDecks}
-        selectedDeckId={availableDecks[selectedPlayerDeckIdx]?.id || ''}
+        selectedDeckName={activePlayerDeck?.name || availableDecks[selectedPlayerDeckIdx]?.name || userCloudDecks[0]?.name || 'Mazo'}
+        selectedDeckObj={normalizeDeckInput(activePlayerDeck || availableDecks[selectedPlayerDeckIdx] || userCloudDecks[0] || null)}
+        availableDecks={availableDecks.map((d) => normalizeDeckInput(d))}
+        userDecks={userCloudDecks.map((d) => normalizeDeckInput(d))}
+        selectedDeckId={
+          activePlayerDeck?.id
+            ? userCloudDecks.some((d) => String(d.id) === String(activePlayerDeck.id))
+              ? `user:${activePlayerDeck.id}`
+              : `meta:${activePlayerDeck.id}`
+            : availableDecks[selectedPlayerDeckIdx]?.id
+            ? `meta:${availableDecks[selectedPlayerDeckIdx].id}`
+            : userCloudDecks[0]?.id
+            ? `user:${userCloudDecks[0].id}`
+            : ''
+        }
+        onSelectDeck={(pickedDeck, sourceType) => {
+          const norm = normalizeDeckInput(pickedDeck);
+          setActivePlayerDeck(norm);
+          if (sourceType === 'meta') {
+            const idx = availableDecks.findIndex((d) => String(d.id) === String(pickedDeck?.id));
+            if (idx !== -1) setSelectedPlayerDeckIdx(idx);
+          }
+        }}
         onSelectDeckId={(deckId) => {
+          const uMatch = userCloudDecks.find((d) => String(d.id) === String(deckId));
+          if (uMatch) {
+            setActivePlayerDeck(normalizeDeckInput(uMatch));
+            return;
+          }
           const idx = availableDecks.findIndex((d) => String(d.id) === String(deckId));
           if (idx !== -1) {
             setSelectedPlayerDeckIdx(idx);
-            setActivePlayerDeck(availableDecks[idx]);
+            setActivePlayerDeck(normalizeDeckInput(availableDecks[idx]));
           }
         }}
         activeRoom={pvpRoom}

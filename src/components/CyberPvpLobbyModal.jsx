@@ -46,7 +46,9 @@ export default function CyberPvpLobbyModal({
   selectedDeckName,
   selectedDeckObj,
   availableDecks = [],
+  userDecks = [],
   onSelectDeckId,
+  onSelectDeck,
   selectedDeckId,
   activeRoom,
   mySeat,
@@ -278,17 +280,141 @@ export default function CyberPvpLobbyModal({
     }
   };
 
-  const handleSwitchDeckInRoom = async (newDeckId) => {
-    if (onSelectDeckId) onSelectDeckId(newDeckId);
-    if (!activeRoom?.roomCode || (mySeat !== 'p1' && mySeat !== 'p2')) return;
-    const picked = availableDecks.find((d) => String(d.id) === String(newDeckId));
-    if (!picked) return;
+  const resolveDeckEntry = (compositeKey) => {
+    const raw = String(compositeKey || '');
+    if (raw.startsWith('user:')) {
+      const id = raw.slice(5);
+      const deck = (userDecks || []).find((d) => String(d.id) === id);
+      return deck ? { deck, source: 'user', compositeId: raw } : null;
+    }
+    if (raw.startsWith('meta:')) {
+      const id = raw.slice(5);
+      const deck = (availableDecks || []).find((d) => String(d.id) === id);
+      return deck ? { deck, source: 'meta', compositeId: raw } : null;
+    }
+    const uDeck = (userDecks || []).find((d) => String(d.id) === raw);
+    if (uDeck) return { deck: uDeck, source: 'user', compositeId: `user:${uDeck.id}` };
+    const mDeck = (availableDecks || []).find((d) => String(d.id) === raw);
+    if (mDeck) return { deck: mDeck, source: 'meta', compositeId: `meta:${mDeck.id}` };
+    return null;
+  };
+
+  const currentCompositeDeckId = (() => {
+    if (selectedDeckId) {
+      const resolved = resolveDeckEntry(selectedDeckId);
+      if (resolved) return resolved.compositeId;
+    }
+    if (userDecks.length > 0 && selectedDeckObj?.id) {
+      const matchU = userDecks.find((d) => String(d.id) === String(selectedDeckObj.id));
+      if (matchU) return `user:${matchU.id}`;
+    }
+    if (availableDecks.length > 0) {
+      const matchM = availableDecks.find((d) => String(d.id) === String(selectedDeckObj?.id || selectedDeckId));
+      return `meta:${(matchM || availableDecks[0]).id}`;
+    }
+    if (userDecks.length > 0) return `user:${userDecks[0].id}`;
+    return '';
+  })();
+
+  const activeDeckIsCustom = currentCompositeDeckId.startsWith('user:');
+  const activeDeckLegends = Array.isArray(selectedDeckObj?.legends) ? selectedDeckObj.legends.slice(0, 3) : [];
+
+  const handleSelectAnyDeck = async (compositeKey, syncToRoom = false) => {
+    const entry = resolveDeckEntry(compositeKey);
+    if (!entry) return;
+    if (onSelectDeck) {
+      onSelectDeck(entry.deck, entry.source);
+    } else if (onSelectDeckId) {
+      onSelectDeckId(entry.deck.id);
+    }
+    if (!syncToRoom || !activeRoom?.roomCode || (mySeat !== 'p1' && mySeat !== 'p2')) return;
     try {
-      await updatePvpSeatDeck(activeRoom.roomCode, mySeat, picked.name, picked);
+      await updatePvpSeatDeck(activeRoom.roomCode, mySeat, entry.deck.name, entry.deck);
     } catch (err) {
       setErrorMsg(err?.message || 'No se pudo actualizar el mazo.');
     }
   };
+
+  const handleSwitchDeckInRoom = async (newDeckKey) => {
+    await handleSelectAnyDeck(newDeckKey, true);
+  };
+
+  const renderDeckPicker = (labelText, syncToRoom = false) => (
+    <div className="bg-[#090e1a] border border-white/15 rounded-lg p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <label className="text-[10px] font-black uppercase text-gray-300 tracking-wider">
+          {labelText}
+        </label>
+        <span
+          className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
+            activeDeckIsCustom
+              ? 'bg-[#FCEE0A]/15 border border-[#FCEE0A]/60 text-[#FCEE0A]'
+              : 'bg-[#0dfceb]/15 border border-[#0dfceb]/50 text-[#0dfceb]'
+          }`}
+        >
+          {activeDeckIsCustom ? '★ TU MAZO PERSONALIZADO' : '🏆 MAZO DEL META'}
+        </span>
+      </div>
+
+      <select
+        value={currentCompositeDeckId}
+        onChange={(e) => handleSelectAnyDeck(e.target.value, syncToRoom)}
+        className="w-full bg-[#0e1526] border border-white/25 focus:border-[#0dfceb] rounded px-2.5 py-2 text-xs text-white font-bold outline-none cursor-pointer"
+      >
+        {userDecks.length > 0 && (
+          <optgroup label={`★ MIS MAZOS PERSONALIZADOS (${userDecks.length})`}>
+            {userDecks.map((d) => (
+              <option key={`user:${d.id}`} value={`user:${d.id}`}>
+                ★ {d.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {availableDecks.length > 0 && (
+          <optgroup label={`🏆 MAZOS DEL META (${availableDecks.length})`}>
+            {availableDecks.map((d) => (
+              <option key={`meta:${d.id}`} value={`meta:${d.id}`}>
+                🏆 {d.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </select>
+
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        {activeDeckLegends.length > 0 ? (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {activeDeckLegends.map((leg, i) => (
+              <span
+                key={leg.id || i}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-black/70 border border-white/15 rounded text-[9px] text-gray-300"
+              >
+                {leg.image && (
+                  <img
+                    src={leg.image}
+                    alt={leg.name}
+                    className="w-3.5 h-4.5 object-cover rounded-[2px]"
+                  />
+                )}
+                <span className="truncate max-w-[115px]">{String(leg.name || '').split('//')[0].trim()}</span>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className="text-[10px] text-gray-500">
+            {userDecks.length > 0
+              ? `${userDecks.length} mazo(s) propio(s) y ${availableDecks.length} del Meta disponibles`
+              : `${availableDecks.length} mazos del Meta disponibles`}
+          </span>
+        )}
+        {userDecks.length === 0 && (
+          <span className="text-[9px] text-gray-500 font-sans">
+            Guarda mazos propios en «Mis Mazos» para usarlos aquí.
+          </span>
+        )}
+      </div>
+    </div>
+  );
 
   const shareUrl =
     typeof window !== 'undefined' && activeRoom?.roomCode
@@ -500,25 +626,9 @@ export default function CyberPvpLobbyModal({
                   ))}
                 </div>
 
-                {/* Cambio rápido de mazo dentro de la sala */}
-                {(mySeat === 'p1' || mySeat === 'p2') && availableDecks.length > 0 && (
-                  <div className="bg-[#090e1a] border border-white/10 rounded-lg p-3 space-y-1.5">
-                    <label className="text-[10px] font-black uppercase text-gray-400 block">
-                      Tu mazo para este duelo
-                    </label>
-                    <select
-                      value={selectedDeckId || ''}
-                      onChange={(e) => handleSwitchDeckInRoom(e.target.value)}
-                      className="w-full bg-[#0e1526] border border-white/20 focus:border-[#0dfceb] rounded px-2.5 py-1.5 text-xs text-white outline-none"
-                    >
-                      {availableDecks.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                {/* Cambio rápido de mazo dentro de la sala (Mis Mazos + Mazos del Meta) */}
+                {(mySeat === 'p1' || mySeat === 'p2') && (userDecks.length > 0 || availableDecks.length > 0) &&
+                  renderDeckPicker('Tu mazo para este duelo (Mis Mazos / Meta)', true)}
 
                 {/* Controles de Listo / Iniciar o Banner de Espectador */}
                 {mySeat === 'spectator' ? (
@@ -608,6 +718,10 @@ export default function CyberPvpLobbyModal({
           ) : (
             /* NAVEGADOR PRINCIPAL DEL LOBBY (SALAS / CREAR / ONLINE) */
             <div className="p-4 space-y-4">
+              {/* Selector rápido de Mazo activo (Mis Mazos Personalizados + Mazos del Meta) */}
+              {(userDecks.length > 0 || availableDecks.length > 0) &&
+                renderDeckPicker('🃏 ELIGE TU MAZO PARA JUGAR ONLINE (TUS MAZOS O DEL META)', false)}
+
               {/* Pestañas */}
               <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-2.5">
                 {[
@@ -889,8 +1003,13 @@ export default function CyberPvpLobbyModal({
                     </label>
                   </div>
 
-                  <div className="text-[11px] text-gray-400 bg-black/40 border border-white/10 rounded px-3 py-2">
-                    Mazo seleccionado: <strong className="text-[#0dfceb]">{selectedDeckName}</strong>
+                  <div className="text-[11px] text-gray-400 bg-black/40 border border-white/10 rounded px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+                    <span>
+                      Mazo activo: <strong className={activeDeckIsCustom ? 'text-[#FCEE0A]' : 'text-[#0dfceb]'}>{selectedDeckName}</strong>
+                    </span>
+                    <span className="text-[9px] uppercase text-gray-500">
+                      (Puedes cambiarlo arriba o dentro de la sala)
+                    </span>
                   </div>
 
                   <button
