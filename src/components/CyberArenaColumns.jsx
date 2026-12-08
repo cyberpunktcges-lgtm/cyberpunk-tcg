@@ -74,6 +74,7 @@ export function CyberLeftTelemetryRail({
   player,
   botAvatar,
   playerAvatar,
+  botNick = '',
   playerNick = 'TÚ',
   botAvailableEddies = 0,
   botMaxEddies = 0,
@@ -84,6 +85,8 @@ export function CyberLeftTelemetryRail({
   onViewPlayerTrash,
   onHoverCard
 }) {
+  const resolvedBotName = botNick || bot?.name || botAvatar?.name || 'Rival IA';
+  const resolvedPlayerName = playerNick || player?.name || 'TÚ';
   return (
     <div className="hidden lg:flex w-48 xl:w-56 flex-col justify-between py-3 px-3 bg-transparent font-mono shrink-0 select-none">
       {/* ARRIBA: MAZO + TRASH + €$ DEL RIVAL EN HORIZONTAL (EXACTO A LAS CAPTURAS) */}
@@ -120,8 +123,8 @@ export function CyberLeftTelemetryRail({
             <AvatarDisplay avatar={botAvatar} fallbackType="bot" />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="text-xs font-black text-white truncate block">
-              {botAvatar?.name || 'Rival IA'}
+            <span className="text-xs font-black text-white truncate block" title={resolvedBotName}>
+              {resolvedBotName}
             </span>
             <span className="text-[9px] text-[#FF003C] font-bold uppercase tracking-wider flex items-center justify-between mt-0.5">
               <span>RIVAL</span>
@@ -133,7 +136,7 @@ export function CyberLeftTelemetryRail({
         {/* Bloque de Turno */}
         <div className="px-1 space-y-1.5">
           <div className="flex items-center gap-2.5">
-            <span className="text-[11px] text-gray-500 font-bold uppercase tracking-wider">TURN</span>
+            <span className="text-[11px] text-gray-500 font-bold uppercase tracking-wider">TURNO</span>
             <span className="text-xl font-black text-white leading-none">{turnNumber}</span>
             {modePill && (
               <span className="px-1.5 py-0.5 rounded bg-[#FCEE0A]/15 border border-[#FCEE0A]/40 text-[9px] font-black uppercase text-[#FCEE0A] truncate">
@@ -173,11 +176,11 @@ export function CyberLeftTelemetryRail({
             <AvatarDisplay avatar={playerAvatar} fallbackType="player" />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="text-xs font-black text-white truncate block">
-              {playerNick}
+            <span className="text-xs font-black text-white truncate block" title={resolvedPlayerName}>
+              {resolvedPlayerName}
             </span>
             <span className="text-[9px] text-[#0dfceb] font-bold uppercase tracking-wider flex items-center justify-between mt-0.5">
-              <span>YOU</span>
+              <span>TÚ</span>
               <span className="text-gray-400">🃏 {player?.hand?.length || 0}</span>
             </span>
           </div>

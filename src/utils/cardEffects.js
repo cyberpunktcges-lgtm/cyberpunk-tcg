@@ -1953,7 +1953,8 @@ export function executeProgramEffect(state, playerKey, card) {
         minChoices: top3.length > 0 ? 1 : 0,
         filterDescription: 'Cualquier carta',
         remainingDestination: 'BOTTOM_DECK',
-        destination: 'HAND'
+        destination: 'HAND',
+        hideSelectionInLog: true
       };
     } else {
       if (top3.length > 0) {

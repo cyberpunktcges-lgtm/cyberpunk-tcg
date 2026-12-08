@@ -90,8 +90,9 @@ export async function hashRoomPassword(password) {
  * Compacta un mazo para guardarlo ligero dentro de la sala Firestore (manteniendo id, name, qty, officialType).
  */
 export function buildCompactDeckSnapshot(deckObj) {
-  if (!deckObj) return { legends: [], cards: [] };
+  if (!deckObj) return { legends: [], cards: [], sideboard: [] };
   const rawList = deckObj.deckList || deckObj.cards || [];
+  const rawSideboard = Array.isArray(deckObj.sideboard) ? deckObj.sideboard : [];
   const isLeg = (c) =>
     String(c?.officialType || '').toUpperCase() === 'LEGEND' ||
     String(c?.cardType || c?.type || '').toUpperCase().includes('LEGEND');
@@ -117,7 +118,23 @@ export function buildCompactDeckSnapshot(deckObj) {
 
   return {
     legends: rawLegends.slice(0, 3).map(slimCard),
-    cards: rawMain.map(slimCard)
+    cards: rawMain.map(slimCard),
+    sideboard: rawSideboard.filter((c) => !isLeg(c)).map(slimCard)
+  };
+}
+
+function buildInitialSeriesState(matchFormat = 'bo3') {
+  const format = matchFormat === 'bo1' ? 'bo1' : 'bo3';
+  return {
+    format,
+    targetWins: format === 'bo3' ? 2 : 1,
+    currentGame: 1,
+    scores: { p1: 0, p2: 0 },
+    lastGameWinner: null,
+    lastLoser: null,
+    starterChooser: null,
+    nextStarter: null,
+    winner: null
   };
 }
 
@@ -129,6 +146,7 @@ export async function createPvpRoom({
   user,
   roomName = '',
   password = '',
+  matchFormat = 'bo3',
   allowSpectators = true,
   allowSpectatorChat = true,
   deckName = 'Mazo Personalizado',
@@ -149,10 +167,14 @@ export async function createPvpRoom({
   const now = Date.now();
   const displayName = user.displayName || user.email?.split('@')[0] || 'Netrunner 1';
   const cleanRoomName = String(roomName || '').trim() || `Sala de ${displayName}`;
+  const compactDeck = buildCompactDeckSnapshot(deckSnapshot);
+  const series = buildInitialSeriesState(matchFormat);
 
   const roomData = stripUndefinedDeep({
     roomCode,
     roomName: cleanRoomName.slice(0, 42),
+    matchFormat: series.format,
+    series,
     status: 'LOBBY',
     hasPassword: Boolean(passwordHash),
     passwordHash,
@@ -171,8 +193,10 @@ export async function createPvpRoom({
         avatarId: avatarId || 'v-chico',
         avatarImage: avatarImage || '',
         deckName: deckName || 'Mazo',
-        deckSnapshot: buildCompactDeckSnapshot(deckSnapshot),
+        deckSnapshot: compactDeck,
+        initialDeckSnapshot: compactDeck,
         ready: false,
+        sideboardReady: false,
         mulliganChoice: 'PENDING',
         lastSeenAt: now
       },
@@ -180,12 +204,14 @@ export async function createPvpRoom({
     },
     d20: null,
     rematchVotes: { p1: false, p2: false },
+    rematchRequestedBy: null,
+    rematchDeclinedBy: null,
     canonicalState: null,
     lastAction: {
       seq: 1,
       bySeat: 'p1',
       type: 'ROOM_CREATED',
-      summary: `${displayName} creó la sala.`,
+      summary: `${displayName} creó la sala (${series.format.toUpperCase()}).`,
       timestamp: now
     }
   });
@@ -222,7 +248,11 @@ export async function joinPvpRoom({
     }
     const data = snap.data();
 
-    // Reconexión directa si ya eras p1 o p2 de esta sala
+    if (data.status === 'FINISHED' || data.status === 'CLOSED' || data.status === 'ABANDONED') {
+      throw new Error('Esta sala ya ha finalizado.');
+    }
+
+    // Reconexión directa si ya eras p1 o p2 de esta sala activa
     if (data.players?.p1?.uid === user.uid) {
       assignedSeat = 'p1';
       tx.update(ref, {
@@ -252,6 +282,7 @@ export async function joinPvpRoom({
       throw new Error('Contraseña incorrecta para esta sala.');
     }
 
+    const compactDeck = buildCompactDeckSnapshot(deckSnapshot);
     assignedSeat = 'p2';
     tx.update(ref, {
       'players.p2': stripUndefinedDeep({
@@ -260,8 +291,10 @@ export async function joinPvpRoom({
         avatarId: avatarId || 'v-chico',
         avatarImage: avatarImage || '',
         deckName: deckName || 'Mazo',
-        deckSnapshot: buildCompactDeckSnapshot(deckSnapshot),
+        deckSnapshot: compactDeck,
+        initialDeckSnapshot: compactDeck,
         ready: false,
+        sideboardReady: false,
         mulliganChoice: 'PENDING',
         lastSeenAt: now
       }),
@@ -363,7 +396,13 @@ export function subscribePvpRoomsList(onRooms, onError) {
       const cutoff = Date.now() - 3 * 60 * 60 * 1000; // Últimas 3 horas
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((r) => r.status !== 'ABANDONED' && Number(r.updatedAtMs || 0) >= cutoff);
+        .filter(
+          (r) =>
+            r.status !== 'ABANDONED' &&
+            r.status !== 'FINISHED' &&
+            r.status !== 'CLOSED' &&
+            Number(r.updatedAtMs || 0) >= cutoff
+        );
       onRooms(list);
     },
     (err) => {
@@ -401,9 +440,11 @@ export async function updatePvpSeatDeck(roomCode, seat, deckName, deckSnapshot) 
   if (seat !== 'p1' && seat !== 'p2') return;
   const ref = doc(db, ROOMS_COL, normalizeRoomCode(roomCode));
   const now = Date.now();
+  const compactDeck = buildCompactDeckSnapshot(deckSnapshot);
   await updateDoc(ref, {
     [`players.${seat}.deckName`]: deckName || 'Mazo',
-    [`players.${seat}.deckSnapshot`]: buildCompactDeckSnapshot(deckSnapshot),
+    [`players.${seat}.deckSnapshot`]: compactDeck,
+    [`players.${seat}.initialDeckSnapshot`]: compactDeck,
     [`players.${seat}.ready`]: false,
     [`players.${seat}.lastSeenAt`]: now,
     updatedAtMs: now,
@@ -547,6 +588,71 @@ export async function submitPvpMulliganChoice(roomCode, seat, decision) {
   } catch {}
 }
 
+/**
+ * Calcula la transición de estado al terminar una partida (BO1 -> FINISHED; BO3 -> SIDEBOARD o FINISHED).
+ */
+function computeGameEndTransition(data, winnerSeat) {
+  const series = data.series || buildInitialSeriesState(data.matchFormat || 'bo3');
+  const format = series.format || data.matchFormat || 'bo3';
+  const targetWins = Number(series.targetWins) || (format === 'bo3' ? 2 : 1);
+  const currentGame = Number(series.currentGame) || 1;
+  const scores = {
+    p1: Number(series.scores?.p1) || 0,
+    p2: Number(series.scores?.p2) || 0
+  };
+  if (winnerSeat === 'p1' || winnerSeat === 'p2') {
+    scores[winnerSeat] += 1;
+  }
+  const loserSeat = winnerSeat === 'p1' ? 'p2' : 'p1';
+  const seriesOver = scores.p1 >= targetWins || scores.p2 >= targetWins;
+
+  if (seriesOver) {
+    return {
+      status: 'FINISHED',
+      turnAuthority: null,
+      series: {
+        ...series,
+        format,
+        targetWins,
+        currentGame,
+        scores,
+        lastGameWinner: winnerSeat,
+        lastLoser: loserSeat,
+        starterChooser: null,
+        nextStarter: null,
+        winner: winnerSeat
+      },
+      extraUpdates: {
+        rematchVotes: { p1: false, p2: false },
+        rematchRequestedBy: null,
+        rematchDeclinedBy: null
+      }
+    };
+  }
+
+  // BO3 continúa: pasar a fase SIDEBOARD (banquillo + perdedor elige quién sale en la siguiente partida)
+  return {
+    status: 'SIDEBOARD',
+    turnAuthority: null,
+    series: {
+      ...series,
+      format,
+      targetWins,
+      currentGame: currentGame + 1,
+      scores,
+      lastGameWinner: winnerSeat,
+      lastLoser: loserSeat,
+      starterChooser: loserSeat,
+      nextStarter: null,
+      winner: null
+    },
+    extraUpdates: {
+      'players.p1.sideboardReady': false,
+      'players.p2.sideboardReady': false
+    }
+  };
+}
+
 export async function commitPvpGameState(
   roomCode,
   mySeat,
@@ -561,6 +667,7 @@ export async function commitPvpGameState(
   const nextAuthority = computeTurnAuthority(nextCanonical);
 
   let committedVersion = expectedVersion;
+  let finalAuthority = nextAuthority;
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists()) throw new Error('Sala no encontrada.');
@@ -568,13 +675,27 @@ export async function commitPvpGameState(
     if (typeof expectedVersion === 'number' && data.version !== expectedVersion) {
       throw new Error('STATE_CONFLICT');
     }
-    if (data.status === 'FINISHED') return;
+    if (data.status === 'FINISHED' || data.status === 'CLOSED' || data.status === 'SIDEBOARD') return;
 
     committedVersion = (data.version || 1) + 1;
+    let statusUpdate = 'PLAYING';
+    let seriesUpdate = data.series || buildInitialSeriesState(data.matchFormat || 'bo3');
+    let extraUpdates = {};
+    finalAuthority = nextAuthority;
+
+    if (nextCanonical.isGameOver && (nextCanonical.winner === 'p1' || nextCanonical.winner === 'p2')) {
+      const trans = computeGameEndTransition(data, nextCanonical.winner);
+      statusUpdate = trans.status;
+      seriesUpdate = trans.series;
+      finalAuthority = trans.turnAuthority;
+      extraUpdates = trans.extraUpdates;
+    }
+
     tx.update(ref, {
-      status: nextCanonical.isGameOver ? 'FINISHED' : 'PLAYING',
+      status: statusUpdate,
+      series: stripUndefinedDeep(seriesUpdate),
       canonicalState: nextCanonical,
-      turnAuthority: nextAuthority,
+      turnAuthority: finalAuthority,
       version: committedVersion,
       [`players.${mySeat}.lastSeenAt`]: now,
       updatedAtMs: now,
@@ -585,14 +706,15 @@ export async function commitPvpGameState(
         type: actionMeta.type || 'ACTION',
         summary: actionMeta.summary || '',
         timestamp: now
-      })
+      }),
+      ...extraUpdates
     });
   });
 
-  return { committed: true, version: committedVersion, turnAuthority: nextAuthority };
+  return { committed: true, version: committedVersion, turnAuthority: finalAuthority };
 }
 
-export async function concedePvpMatch(roomCode, mySeat) {
+export async function concedePvpMatch(roomCode, mySeat, concedeWholeSeries = false) {
   if (mySeat !== 'p1' && mySeat !== 'p2') return;
   const ref = doc(db, ROOMS_COL, normalizeRoomCode(roomCode));
   const now = Date.now();
@@ -602,27 +724,61 @@ export async function concedePvpMatch(roomCode, mySeat) {
     const snap = await tx.get(ref);
     if (!snap.exists()) return;
     const data = snap.data();
-    if (!data.canonicalState || data.canonicalState.isGameOver) return;
+    if (data.status === 'FINISHED' || data.status === 'CLOSED') return;
 
-    const nextCanonical = { ...data.canonicalState };
     const loserName = data.players?.[mySeat]?.name || mySeat.toUpperCase();
     const winnerName = data.players?.[winnerSeat]?.name || winnerSeat.toUpperCase();
-    nextCanonical.isGameOver = true;
-    nextCanonical.winner = winnerSeat;
-    nextCanonical.pendingReaction = null;
-    nextCanonical.pendingCardChoice = null;
-    nextCanonical.pendingModalChoice = null;
-    nextCanonical.pendingTargetSelection = null;
-    nextCanonical.pendingGigTheftState = null;
-    nextCanonical.actionLog = [
-      `🏳️ ${loserName} se ha rendido. ¡Victoria para ${winnerName}!`,
-      ...(nextCanonical.actionLog || [])
-    ];
+    const nextCanonical = data.canonicalState ? { ...data.canonicalState } : null;
+    if (nextCanonical) {
+      nextCanonical.isGameOver = true;
+      nextCanonical.winner = winnerSeat;
+      nextCanonical.pendingReaction = null;
+      nextCanonical.pendingCardChoice = null;
+      nextCanonical.pendingModalChoice = null;
+      nextCanonical.pendingTargetSelection = null;
+      nextCanonical.pendingGigTheftState = null;
+      nextCanonical.actionLog = [
+        `🏳️ ${loserName} se ha rendido. ¡Victoria para ${winnerName}!`,
+        ...(nextCanonical.actionLog || [])
+      ];
+    }
+
+    let trans;
+    if (concedeWholeSeries) {
+      const series = data.series || buildInitialSeriesState(data.matchFormat || 'bo3');
+      const targetWins = Number(series.targetWins) || 2;
+      const scores = {
+        p1: Number(series.scores?.p1) || 0,
+        p2: Number(series.scores?.p2) || 0
+      };
+      scores[winnerSeat] = targetWins;
+      trans = {
+        status: 'FINISHED',
+        turnAuthority: null,
+        series: {
+          ...series,
+          scores,
+          lastGameWinner: winnerSeat,
+          lastLoser: mySeat,
+          starterChooser: null,
+          nextStarter: null,
+          winner: winnerSeat
+        },
+        extraUpdates: {
+          rematchVotes: { p1: false, p2: false },
+          rematchRequestedBy: null,
+          rematchDeclinedBy: null
+        }
+      };
+    } else {
+      trans = computeGameEndTransition(data, winnerSeat);
+    }
 
     tx.update(ref, {
-      status: 'FINISHED',
-      canonicalState: stripUndefinedDeep(nextCanonical),
-      turnAuthority: null,
+      status: trans.status,
+      series: stripUndefinedDeep(trans.series),
+      canonicalState: nextCanonical ? stripUndefinedDeep(nextCanonical) : null,
+      turnAuthority: trans.turnAuthority,
       version: (data.version || 1) + 1,
       updatedAtMs: now,
       updatedAt: serverTimestamp(),
@@ -632,8 +788,119 @@ export async function concedePvpMatch(roomCode, mySeat) {
         type: 'CONCEDE',
         summary: `${loserName} se rindió.`,
         timestamp: now
-      }
+      },
+      ...trans.extraUpdates
     });
+  });
+}
+
+/**
+ * Envía el mazo actualizado (tras banquillo) de un jugador entre partidas BO3.
+ * Si ambos jugadores confirmaron su banquillo y ya se eligió quién sale, inicia automáticamente
+ * la siguiente partida en fase MULLIGAN.
+ */
+export async function submitPvpSideboard(roomCode, seat, updatedDeckSnapshot, allCards = []) {
+  if (seat !== 'p1' && seat !== 'p2') return;
+  const ref = doc(db, ROOMS_COL, normalizeRoomCode(roomCode));
+  const now = Date.now();
+  const compactDeck = buildCompactDeckSnapshot(updatedDeckSnapshot);
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Sala no encontrada.');
+    const data = snap.data();
+    if (data.status !== 'SIDEBOARD') return;
+
+    const other = otherSeat(seat);
+    const otherReady = Boolean(data.players?.[other]?.sideboardReady);
+    const chosenStarter = data.series?.nextStarter || null;
+
+    const nextP1 = seat === 'p1' ? { ...data.players.p1, deckSnapshot: compactDeck, sideboardReady: true } : data.players.p1;
+    const nextP2 = seat === 'p2' ? { ...data.players.p2, deckSnapshot: compactDeck, sideboardReady: true } : data.players.p2;
+
+    if (otherReady && (chosenStarter === 'p1' || chosenStarter === 'p2')) {
+      const canonicalState = createCanonicalPvpInitialState({
+        roomCode: data.roomCode,
+        p1: nextP1,
+        p2: nextP2,
+        allCards,
+        starterSeat: chosenStarter,
+        d20: null
+      });
+      tx.update(ref, {
+        status: 'MULLIGAN',
+        [`players.${seat}.deckSnapshot`]: compactDeck,
+        [`players.${seat}.sideboardReady`]: true,
+        'players.p1.mulliganChoice': 'PENDING',
+        'players.p2.mulliganChoice': 'PENDING',
+        canonicalState,
+        turnAuthority: chosenStarter,
+        version: (data.version || 1) + 1,
+        updatedAtMs: now,
+        updatedAt: serverTimestamp()
+      });
+    } else {
+      tx.update(ref, {
+        [`players.${seat}.deckSnapshot`]: compactDeck,
+        [`players.${seat}.sideboardReady`]: true,
+        [`players.${seat}.lastSeenAt`]: now,
+        version: (data.version || 1) + 1,
+        updatedAtMs: now,
+        updatedAt: serverTimestamp()
+      });
+    }
+  });
+}
+
+/**
+ * Permite al perdedor de la partida anterior en BO3 elegir quién sale primero en la siguiente partida.
+ * Si ambos jugadores ya confirmaron su banquillo, arranca la siguiente partida en fase MULLIGAN al instante.
+ */
+export async function submitPvpNextGameStarter(roomCode, seat, starterSeat, allCards = []) {
+  if (seat !== 'p1' && seat !== 'p2') return;
+  const chosen = starterSeat === 'p2' ? 'p2' : 'p1';
+  const ref = doc(db, ROOMS_COL, normalizeRoomCode(roomCode));
+  const now = Date.now();
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Sala no encontrada.');
+    const data = snap.data();
+    if (data.status !== 'SIDEBOARD') return;
+    if (data.series?.starterChooser && data.series.starterChooser !== seat) {
+      throw new Error('Solo el perdedor de la partida anterior elige quién sale primero.');
+    }
+
+    const bothSideboardReady = Boolean(data.players?.p1?.sideboardReady && data.players?.p2?.sideboardReady);
+    if (bothSideboardReady) {
+      const canonicalState = createCanonicalPvpInitialState({
+        roomCode: data.roomCode,
+        p1: data.players.p1,
+        p2: data.players.p2,
+        allCards,
+        starterSeat: chosen,
+        d20: null
+      });
+      tx.update(ref, {
+        status: 'MULLIGAN',
+        'series.nextStarter': chosen,
+        'players.p1.mulliganChoice': 'PENDING',
+        'players.p2.mulliganChoice': 'PENDING',
+        canonicalState,
+        turnAuthority: chosen,
+        version: (data.version || 1) + 1,
+        updatedAtMs: now,
+        updatedAt: serverTimestamp()
+      });
+    } else {
+      tx.update(ref, {
+        'series.nextStarter': chosen,
+        [`players.${seat}.lastSeenAt`]: now,
+        version: (data.version || 1) + 1,
+        updatedAtMs: now,
+        updatedAt: serverTimestamp()
+      });
+    }
   });
 }
 
@@ -659,12 +926,23 @@ export async function requestPvpRematch(roomCode, mySeat) {
       let p2Roll = rollSecureD20();
       while (p2Roll === p1Roll) p2Roll = rollSecureD20();
       const rollWinner = p1Roll > p2Roll ? 'p1' : 'p2';
+      const freshSeries = buildInitialSeriesState(data.matchFormat || data.series?.format || 'bo3');
+      const p1Restore = data.players?.p1?.initialDeckSnapshot || data.players?.p1?.deckSnapshot || null;
+      const p2Restore = data.players?.p2?.initialDeckSnapshot || data.players?.p2?.deckSnapshot || null;
+
       tx.update(ref, {
         status: 'D20',
+        series: freshSeries,
         d20: { p1Roll, p2Roll, rollWinner, chosenStarter: null },
+        ...(p1Restore ? { 'players.p1.deckSnapshot': p1Restore } : {}),
+        ...(p2Restore ? { 'players.p2.deckSnapshot': p2Restore } : {}),
         'players.p1.mulliganChoice': 'PENDING',
         'players.p2.mulliganChoice': 'PENDING',
+        'players.p1.sideboardReady': false,
+        'players.p2.sideboardReady': false,
         rematchVotes: { p1: false, p2: false },
+        rematchRequestedBy: null,
+        rematchDeclinedBy: null,
         canonicalState: null,
         turnAuthority: rollWinner,
         version: (data.version || 1) + 1,
@@ -674,11 +952,28 @@ export async function requestPvpRematch(roomCode, mySeat) {
     } else {
       tx.update(ref, {
         rematchVotes: votes,
+        rematchRequestedBy: mySeat,
+        rematchDeclinedBy: null,
         updatedAtMs: now,
         updatedAt: serverTimestamp()
       });
     }
   });
+}
+
+export async function declinePvpRematch(roomCode, mySeat) {
+  if (mySeat !== 'p1' && mySeat !== 'p2') return;
+  const ref = doc(db, ROOMS_COL, normalizeRoomCode(roomCode));
+  const now = Date.now();
+  try {
+    await updateDoc(ref, {
+      rematchVotes: { p1: false, p2: false },
+      rematchRequestedBy: null,
+      rematchDeclinedBy: mySeat,
+      updatedAtMs: now,
+      updatedAt: serverTimestamp()
+    });
+  } catch {}
 }
 
 export async function heartbeatPvpSeat(roomCode, seat) {
@@ -714,9 +1009,21 @@ export async function leavePvpRoom(roomCode, mySeat, uid = null) {
         updatedAt: serverTimestamp()
       });
     }
+  } else if (data.status === 'FINISHED') {
+    // Finalizar definitivamente la sala al salir tras terminar la partida (evita salas fantasma en reconexión)
+    await updateDoc(ref, {
+      status: 'CLOSED',
+      rematchVotes: { p1: false, p2: false },
+      rematchRequestedBy: null,
+      closedBy: mySeat,
+      updatedAtMs: Date.now(),
+      updatedAt: serverTimestamp()
+    });
+  } else if (data.status === 'SIDEBOARD') {
+    await concedePvpMatch(code, mySeat, true);
   } else if (data.status === 'PLAYING' || data.status === 'MULLIGAN' || data.status === 'D20') {
     if (data.canonicalState && !data.canonicalState.isGameOver) {
-      await concedePvpMatch(code, mySeat);
+      await concedePvpMatch(code, mySeat, true);
     } else {
       await updateDoc(ref, {
         status: 'ABANDONED',

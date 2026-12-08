@@ -43,6 +43,8 @@ import CyberAttackArrowOverlay from './CyberAttackArrowOverlay.jsx';
 import { CyberDieShape } from './CyberDiceSvg.jsx';
 import CyberRightSidebar from './CyberRightSidebar.jsx';
 import CyberPvpLobbyModal from './CyberPvpLobbyModal.jsx';
+import CyberPvpSideboardModal from './CyberPvpSideboardModal.jsx';
+import CyberCardPlayStage from './CyberCardPlayStage.jsx';
 import {
   projectStateForSeat,
   isLocalSeatPromptOwner
@@ -54,8 +56,11 @@ import {
   commitPvpGameState,
   submitPvpStarterChoice,
   submitPvpMulliganChoice,
+  submitPvpSideboard,
+  submitPvpNextGameStarter,
   concedePvpMatch,
   requestPvpRematch,
+  declinePvpRematch,
   leavePvpRoom,
   heartbeatPvpSeat,
   touchPvpSpectator,
@@ -1078,6 +1083,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const pvpPrevAuthorityRef = useRef(false);
   const [pvpNowMs, setPvpNowMs] = useState(() => Date.now());
   const [pvpLinkCopied, setPvpLinkCopied] = useState(false);
+  const [cyberConfirmModal, setCyberConfirmModal] = useState(null); // { title, message, confirmLabel, cancelLabel, danger, onConfirm }
+  const [activeCardShowcase, setActiveCardShowcase] = useState(null);
+  const lastPvpArrowBatchRef = useRef(null);
+  const lastPvpShowcaseIdRef = useRef(null);
+  const lastIncomingRematchRef = useRef(false);
 
   const isPvpMode = Boolean(pvpRoomCode && pvpSeat);
   const isPvpSpectator = isPvpMode && pvpSeat === 'spectator';
@@ -1089,16 +1099,33 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   );
 
   // Persistir sesión PvP activa en sessionStorage para reconexión instantánea tras F5
+  // Limpiar automáticamente en cuanto la sala finaliza o se cierra (evita salas en espera de reconexión)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      if (pvpRoomCode && pvpSeat) {
+      const st = pvpRoom?.status;
+      const isDead = st === 'FINISHED' || st === 'CLOSED' || st === 'ABANDONED';
+      if (pvpRoomCode && pvpSeat && !isDead) {
         sessionStorage.setItem('cp_sim_pvp_session', JSON.stringify({ roomCode: pvpRoomCode, seat: pvpSeat }));
       } else {
         sessionStorage.removeItem('cp_sim_pvp_session');
       }
     } catch {}
-  }, [pvpRoomCode, pvpSeat]);
+  }, [pvpRoomCode, pvpSeat, pvpRoom?.status]);
+
+  // Sonido de alerta cuando el rival solicita revancha online
+  useEffect(() => {
+    if (!isPvpMode || isPvpSpectator || pvpRoom?.status !== 'FINISHED') {
+      lastIncomingRematchRef.current = false;
+      return;
+    }
+    const oppKey = pvpSeat === 'p1' ? 'p2' : 'p1';
+    const incoming = Boolean(pvpRoom?.rematchVotes?.[oppKey] && !pvpRoom?.rematchVotes?.[pvpSeat]);
+    if (incoming && !lastIncomingRematchRef.current) {
+      playUiConfirm();
+    }
+    lastIncomingRematchRef.current = incoming;
+  }, [isPvpMode, isPvpSpectator, pvpRoom?.status, pvpRoom?.rematchVotes, pvpSeat]);
 
   // Auto-reconectar a una partida PvP activa tras F5 o detectar ?room=XXXXXX en la URL
   useEffect(() => {
@@ -1162,7 +1189,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     const unsubRoom = subscribePvpRoom(
       pvpRoomCode,
       (room) => {
-        if (!room) {
+        if (!room || room.status === 'CLOSED' || room.status === 'ABANDONED') {
+          try { sessionStorage.removeItem('cp_sim_pvp_session'); } catch {}
           setPvpRoom(null);
           pvpRoomRef.current = null;
           setPvpRoomCode(null);
@@ -1174,7 +1202,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         pvpRoomRef.current = room;
         setPvpRoom(room);
 
-        if (room.status === 'D20' || room.status === 'MULLIGAN' || room.status === 'PLAYING' || room.status === 'FINISHED') {
+        if (room.status === 'D20' || room.status === 'SIDEBOARD' || room.status === 'MULLIGAN' || room.status === 'PLAYING' || room.status === 'FINISHED') {
           setShowPvpLobby(false);
           setShowLobby(false);
           setSeriesState(null);
@@ -1294,9 +1322,19 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     if (!gameState || gameState.isGameOver || gameState.isSpectator) return;
 
     if (isPvpMode && pvpRoomCode && pvpSeat && !isPvpSpectator) {
-      if (window.confirm('¿Seguro que quieres rendirte en este duelo online?')) {
-        concedePvpMatch(pvpRoomCode, pvpSeat);
-      }
+      const isBo3 = (pvpRoom?.matchFormat || pvpRoom?.series?.format || 'bo3') === 'bo3';
+      setCyberConfirmModal({
+        title: '🏳️ RENDIRSE EN DUELO ONLINE',
+        message: isBo3
+          ? '¿Seguro que quieres conceder esta partida de la serie BO3? Pasaréis al banquillo si la serie continúa.'
+          : '¿Seguro que quieres rendirte en este duelo online?',
+        confirmLabel: '🏳️ SÍ, RENDIRME',
+        cancelLabel: 'CANCELAR',
+        danger: true,
+        onConfirm: () => {
+          concedePvpMatch(pvpRoomCode, pvpSeat, false);
+        }
+      });
       return;
     }
 
@@ -1307,7 +1345,19 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         ? '¿Seguro que quieres rendirte contra este jefe de la Torre Arasaka?'
         : '¿Seguro que quieres rendirte y finalizar esta partida?';
 
-    if (!window.confirm(confirmMsg)) return;
+    setCyberConfirmModal({
+      title: '🏳️ CONFIRMAR RENDICIÓN',
+      message: confirmMsg,
+      confirmLabel: '🏳️ SÍ, RENDIRME',
+      cancelLabel: 'CANCELAR',
+      danger: true,
+      onConfirm: () => executeLocalConcede()
+    });
+    return;
+  };
+
+  const executeLocalConcede = () => {
+    if (!gameState || gameState.isGameOver) return;
 
     handleCancelPendingBotAck();
     setPendingGigTheft(null);
@@ -1350,10 +1400,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         await leavePvpRoom(code, seat, currentUser?.uid);
       }
     } catch {}
+    try { sessionStorage.removeItem('cp_sim_pvp_session'); } catch {}
     setPvpRoomCode(null);
     setPvpSeat(null);
     setPvpRoom(null);
     setPendingGigTheft(null);
+    setActiveCardShowcase(null);
     setShowPvpLobby(false);
     setShowLobby(true);
     try {
@@ -1361,6 +1413,42 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         window.history.replaceState({}, '', window.location.pathname);
       }
     } catch {}
+  };
+
+  // Helper unificado: muestra una carta jugada en mesa unos segundos (con flechas) y la sincroniza al rival en PvP
+  const triggerCardPlayVisuals = (stateObj, { card = null, destination = 'TRASH', badge = null, arrows = [] } = {}) => {
+    if (!stateObj) return;
+    const nowId = `vis_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const cleanArrows = (Array.isArray(arrows) ? arrows : []).filter(Boolean);
+    if (cleanArrows.length > 0 && stateObj.isPvp && pvpSeat && pvpSeat !== 'spectator') {
+      stateObj.lastPvpActionArrows = {
+        batchId: nowId,
+        bySeat: pvpSeat,
+        arrows: cleanArrows
+      };
+    }
+    if (card) {
+      const destAnchor = destination === 'BOTTOM_DECK' ? 'player-deck' : 'player-trash';
+      const showcaseObj = {
+        showcaseId: nowId,
+        bySeat: stateObj.isPvp && pvpSeat && pvpSeat !== 'spectator' ? pvpSeat : 'local',
+        ownerSide: 'player',
+        destination,
+        destinationAnchor: destAnchor,
+        badge: badge || (destination === 'BOTTOM_DECK' ? '📜 AL FONDO DEL MAZO' : destination === 'EQUIP' ? '🔧 GEAR EQUIPADO' : '💾 PROGRAMA JUGADO'),
+        card: {
+          id: card.id || '',
+          name: card.name || 'Carta',
+          image: card.image || '',
+          officialType: card.officialType || ''
+        },
+        arrows: cleanArrows
+      };
+      setActiveCardShowcase(showcaseObj);
+      if (stateObj.isPvp && pvpSeat && pvpSeat !== 'spectator') {
+        stateObj.lastPvpCardShowcase = showcaseObj;
+      }
+    }
   };
 
   const clearInvalidTargetAlert = () => {
@@ -1880,8 +1968,29 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       return;
     }
 
+    const playedHandCard = (gameState.player?.hand || []).find((c) => c.instanceId === cardInstanceId);
     const res = playCard(gameState, 'player', cardInstanceId, targetId);
     if (res.success) {
+      if (playedHandCard) {
+        const pType = getCardType(playedHandCard);
+        if (pType === 'PROGRAM') {
+          triggerCardPlayVisuals(gameState, { card: playedHandCard, destination: 'TRASH', badge: '💾 PROGRAMA JUGADO' });
+        } else if (pType === 'GEAR' && res.target?.instanceId) {
+          triggerCardPlayVisuals(gameState, {
+            card: playedHandCard,
+            destination: 'EQUIP',
+            badge: '🔧 GEAR EQUIPADO',
+            arrows: [{
+              id: `gear-${Date.now()}`,
+              fromAnchor: ['staged-play-card', 'player-pill'],
+              toAnchor: [res.target.instanceId, 'player-field'],
+              color: '#FCEE0A',
+              dashed: false,
+              label: `🔧 ${String(playedHandCard.name || 'GEAR').split('//')[0].trim().slice(0, 18)}`
+            }]
+          });
+        }
+      }
       setSelectedHandCard(null);
       if (
         !gameState.pendingCardChoice &&
@@ -1969,6 +2078,26 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     setPendingGearEquip(null);
     const res = playCard(gameState, 'player', cardInstanceId, targetId);
     if (res.success) {
+      if (handCard) {
+        const pType = getCardType(handCard);
+        if (pType === 'PROGRAM') {
+          triggerCardPlayVisuals(gameState, { card: handCard, destination: 'TRASH', badge: '💾 PROGRAMA JUGADO' });
+        } else if (pType === 'GEAR' && res.target?.instanceId) {
+          triggerCardPlayVisuals(gameState, {
+            card: handCard,
+            destination: 'EQUIP',
+            badge: '🔧 GEAR EQUIPADO',
+            arrows: [{
+              id: `gear-${Date.now()}`,
+              fromAnchor: ['staged-play-card', 'player-pill'],
+              toAnchor: [res.target.instanceId, 'player-field'],
+              color: '#FCEE0A',
+              dashed: false,
+              label: `🔧 ${String(handCard.name || 'GEAR').split('//')[0].trim().slice(0, 18)}`
+            }]
+          });
+        }
+      }
       setSelectedHandCard(null);
       if (
         !gameState.pendingCardChoice &&
@@ -1998,7 +2127,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           type: 'warning'
         });
       } else {
-        alert(res.reason);
+        setHolocall({
+          title: 'ACCIÓN NO PERMITIDA',
+          message: res.reason || 'No se pudo jugar esta carta en este momento.',
+          characterName: 'VIKTOR // RIPPERDOC',
+          type: 'warning'
+        });
       }
     }
   };
@@ -2280,7 +2414,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           type: 'warning'
         });
       } else {
-        alert(res.reason);
+        setHolocall({
+          title: 'NO SE PUDO DESPLEGAR',
+          message: res.reason || 'No se pudo desplegar la Leyenda.',
+          characterName: 'VIKTOR // RIPPERDOC',
+          type: 'warning'
+        });
       }
     }
   };
@@ -2295,7 +2434,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       setSelectedHandCard(null);
       setGameState({ ...gameState });
     } else {
-      alert(res.reason);
+      setHolocall({
+        title: 'NO SE PUEDE VENDER',
+        message: res.reason || 'Esta carta no tiene Sell Tag.',
+        characterName: 'VIKTOR // RIPPERDOC',
+        type: 'warning'
+      });
     }
   };
 
@@ -2647,6 +2791,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         if (!p.deck) p.deck = [];
         p.deck.push(selected);
 
+        triggerCardPlayVisuals(gameState, { card: selected, destination: 'BOTTOM_DECK', badge: '🌐 ALT · AL FONDO DEL MAZO' });
         gameState.actionLog.unshift(
           `🌐 [Alt Cunningham] Has jugado "${selected.name}" desde la Basura pagando ${finalCost} €$ y ha sido colocada en el FONDO de tu mazo.`
         );
@@ -2726,6 +2871,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         if (!p.deck) p.deck = [];
         p.deck.push(cleanProg);
 
+        triggerCardPlayVisuals(gameState, { card: cleanProg, destination: 'BOTTOM_DECK', badge: '🎤 LIZZY · AL FONDO DEL MAZO' });
         gameState.actionLog.unshift(
           `🎤 [Lizzy Wizzy] ¡PLAY! Has jugado GRATIS el Programa "${cleanProg.name}" desde ${selected._lizzyZone === 'HAND' ? 'tu Mano' : 'tu Basura'} y se ha enviado al FONDO de tu mazo.`
         );
@@ -3043,10 +3189,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
 
     if (selectedCards.length > 0) {
-      const destText = choice.destination === 'FIELD' ? 'y se desplegó al campo de batalla' : 'y se añadió a tu mano';
-      gameState.actionLog.unshift(
-        `🃏 [${choice.sourceCardName}] Seleccionaste "${selectedCards.map((c) => c.name).join(', ')}" ${destText}.`
-      );
+      const isSecretPick = Boolean(choice.hideSelectionInLog || choice.sourceCardId === 'CP-129');
+      if (isSecretPick) {
+        const bottomNote = choice.remainingDestination === 'BOTTOM_DECK' && remainingCards.length > 0 ? ` y envía ${remainingCards.length} al fondo de su mazo` : '';
+        gameState.actionLog.unshift(
+          `🎭 [${choice.sourceCardName}] ${p.name} añade ${selectedCards.length} carta(s) a su mano${bottomNote}.`
+        );
+      } else {
+        const destText = choice.destination === 'FIELD' ? 'y se desplegó al campo de batalla' : 'y se añadió a tu mano';
+        gameState.actionLog.unshift(
+          `🃏 [${choice.sourceCardName}] Seleccionaste "${selectedCards.map((c) => c.name).join(', ')}" ${destText}.`
+        );
+      }
     } else {
       gameState.actionLog.unshift(
         `🔍 [${choice.sourceCardName}] No se seleccionó ninguna carta (0 objetivos válidos o elección omitida).`
@@ -3593,6 +3747,78 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     const sel = gameState.pendingTargetSelection;
     const p = gameState.player;
     const opp = gameState.bot;
+
+    // Registrar flechas visibles para el oponente en PvP (y desde la carta en mesa si hay Programa en curso)
+    if (gameState.isPvp && pvpSeat && pvpSeat !== 'spectator') {
+      const fromAnc = [sel.sourceUnitId, 'staged-play-card', 'player-trash', 'player-pill'].filter(Boolean);
+      const shortLabel = String(sel.sourceCardName || 'EFECTO').split('//')[0].trim().slice(0, 18);
+      const pvpArrows = [];
+      if (sel.actionType === 'TARGET_UNIT' && targetData?.unitInstanceId) {
+        pvpArrows.push({
+          id: `pvp-tu-${Date.now()}`,
+          fromAnchor: fromAnc,
+          toAnchor: [targetData.unitInstanceId, targetData.ownerKey === 'bot' ? 'bot-field' : 'player-field'],
+          targetPlayerUnitId: targetData.ownerKey === 'bot' ? targetData.unitInstanceId : null,
+          color: targetData.ownerKey === 'bot' ? '#FF003C' : '#0dfceb',
+          dashed: true,
+          label: `🎯 ${shortLabel}`
+        });
+      } else if (sel.actionType === 'TARGET_GEAR' && targetData?.unitInstanceId) {
+        pvpArrows.push({
+          id: `pvp-tg-${Date.now()}`,
+          fromAnchor: fromAnc,
+          toAnchor: [targetData.unitInstanceId, targetData.ownerKey === 'bot' ? 'bot-field' : 'player-field'],
+          color: '#FF003C',
+          dashed: true,
+          label: `💥 ${shortLabel}`
+        });
+      } else if (sel.actionType === 'ADJUST_GIG' && targetData?.gigInfo && targetData.delta !== 0) {
+        const gOwner = targetData.gigInfo.owner;
+        pvpArrows.push({
+          id: `pvp-ag-${Date.now()}`,
+          fromAnchor: fromAnc,
+          toAnchor: [`${gOwner}-gig-${targetData.gigInfo.gigIndex}`, gOwner === 'bot' ? 'bot-gigs' : 'player-gigs'],
+          color: gOwner === 'bot' ? '#FF003C' : '#0dfceb',
+          dashed: true,
+          label: `🎲 ${shortLabel} (${targetData.delta > 0 ? '+' + targetData.delta : targetData.delta})`
+        });
+      } else if (sel.actionType === 'SWAP_GIGS' && sel.step === 2 && sel.selectedFriendlyGig && targetData) {
+        pvpArrows.push({
+          id: `pvp-sw-${Date.now()}`,
+          fromAnchor: [`player-gig-${sel.selectedFriendlyGig.gigIndex}`, 'player-gigs'],
+          toAnchor: [`bot-gig-${targetData.gigIndex}`, 'bot-gigs'],
+          color: '#FCEE0A',
+          dashed: true,
+          label: `🔄 ${shortLabel}`
+        });
+      } else if (sel.actionType === 'PEACE_OFFERING' && sel.step === 2 && sel.selectedTargetGig) {
+        const tOwner = sel.selectedTargetGig.owner;
+        pvpArrows.push({
+          id: `pvp-po-${Date.now()}`,
+          fromAnchor: fromAnc,
+          toAnchor: [`${tOwner}-gig-${sel.selectedTargetGig.gigIndex}`, tOwner === 'bot' ? 'bot-gigs' : 'player-gigs'],
+          color: '#0dfceb',
+          dashed: true,
+          label: `🕊️ ${shortLabel}`
+        });
+      } else if (sel.actionType === 'STEAL_RIVAL_GIG' && targetData) {
+        pvpArrows.push({
+          id: `pvp-st-${Date.now()}`,
+          fromAnchor: fromAnc,
+          toAnchor: [`bot-gig-${targetData.gigIndex}`, 'bot-gigs'],
+          color: '#FCEE0A',
+          dashed: true,
+          label: `💎 ${shortLabel}`
+        });
+      }
+      if (pvpArrows.length > 0) {
+        gameState.lastPvpActionArrows = {
+          batchId: `pvp_arr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          bySeat: pvpSeat,
+          arrows: pvpArrows
+        };
+      }
+    }
 
     if (sel.actionType === 'PEACE_OFFERING') {
       if (sel.step === 1) {
@@ -4156,6 +4382,20 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         ? `🛡️ [CHAIN BLOCK] "${blocker.name}" redirige el ataque de "${reaction.attackerName}" hacia sí misma (relevo de "${prevBlockerName}"). Solo el último Blocker combatirá.`
         : `🛡️ [BLOCKER] "${blocker.name}" bloquea a "${reaction.attackerName}" (¡puedes encadenar otro Blocker o responder con Call / Quick / Habilidades antes de pulsar PASS!).`
     );
+    if (gameState.isPvp && pvpSeat && pvpSeat !== 'spectator') {
+      gameState.lastPvpActionArrows = {
+        batchId: `pvp_blk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        bySeat: pvpSeat,
+        arrows: [{
+          id: `blk-${Date.now()}`,
+          fromAnchor: [blocker.instanceId, 'player-field'],
+          toAnchor: [reaction.attackerUnitId, 'bot-field'],
+          color: '#FCEE0A',
+          dashed: true,
+          label: '🛡️ BLOQUEA'
+        }]
+      };
+    }
     executeCardSpentTriggers(gameState, 'player', blocker);
     executeBlockerUsedTrigger(gameState, 'player', blocker);
     setGameState({ ...gameState });
@@ -5012,6 +5252,46 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       }, 2500);
     }
   }, [gameState?.lastBotActionArrows?.batchId, gameState?.matchId]);
+
+  // Flechas sincronizadas del rival (o de ambos en modo Espectador) en Multijugador Online PvP
+  useEffect(() => {
+    if (!gameState?.isPvp) return;
+    const batch = gameState.lastPvpActionArrows;
+    if (!batch || !batch.batchId || !Array.isArray(batch.arrows)) return;
+    if (lastPvpArrowBatchRef.current === batch.batchId) return;
+    lastPvpArrowBatchRef.current = batch.batchId;
+    if (!isPvpSpectator && batch.bySeat === pvpSeat) return;
+    setTransientBotArrows(batch.arrows);
+    const targetedUnitIds = batch.arrows.map((a) => a.targetPlayerUnitId).filter(Boolean);
+    if (targetedUnitIds.length > 0) {
+      const freshTargetGlow = {};
+      for (const uid of targetedUnitIds) freshTargetGlow[uid] = '#FF003C';
+      setRecentHighlights((old) => ({ ...old, ...freshTargetGlow }));
+      window.setTimeout(() => {
+        setRecentHighlights((old) => {
+          const next = { ...old };
+          for (const uid of targetedUnitIds) {
+            if (next[uid] === '#FF003C') delete next[uid];
+          }
+          return next;
+        });
+      }, 2800);
+    }
+  }, [gameState?.lastPvpActionArrows?.batchId, gameState?.isPvp, pvpSeat, isPvpSpectator]);
+
+  // Carta jugada en mesa del rival sincronizada en PvP (se queda unos segundos con flechas y vuela a Trash/Fondo)
+  useEffect(() => {
+    if (!gameState?.isPvp) return;
+    const sc = gameState.lastPvpCardShowcase;
+    if (!sc || !sc.showcaseId || !sc.card) return;
+    if (lastPvpShowcaseIdRef.current === sc.showcaseId) return;
+    lastPvpShowcaseIdRef.current = sc.showcaseId;
+    if (!isPvpSpectator && sc.bySeat === pvpSeat) return;
+    setActiveCardShowcase(sc);
+    if (Array.isArray(sc.arrows) && sc.arrows.length > 0) {
+      setTransientBotArrows(sc.arrows);
+    }
+  }, [gameState?.lastPvpCardShowcase?.showcaseId, gameState?.isPvp, pvpSeat, isPvpSpectator]);
 
   useEffect(() => {
     if (transientBotArrows.length === 0) return;
@@ -6317,12 +6597,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
                   <span className="font-black text-xs uppercase text-white truncate">
-                    {botAvatar?.name || 'RAY // CORPO BOT'}
+                    {isPvpMode
+                      ? pvpRoom?.players?.[pvpSeat === 'p2' ? 'p1' : 'p2']?.name || bot?.name || 'Rival'
+                      : botAvatar?.name || 'RAY // CORPO BOT'}
                   </span>
                   <span className="w-2 h-2 rounded-full bg-[#FF003C] animate-pulse" />
                 </div>
                 <span className="text-[9px] text-gray-400 block truncate font-mono">
-                  {botAvatar?.title || 'OPONENTE IA • NIGHT CITY'}
+                  {isPvpMode ? 'RIVAL ONLINE · PVP' : botAvatar?.title || 'OPONENTE IA • NIGHT CITY'}
                 </span>
               </div>
             </div>
@@ -6562,12 +6844,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between">
                   <span className="font-black text-xs uppercase text-white truncate">
-                    {playerAvatar?.name || 'V // NETRUNNER'}
+                    {isPvpMode
+                      ? pvpRoom?.players?.[pvpSeat === 'p2' ? 'p2' : 'p1']?.name || p?.name || 'Jugador'
+                      : currentUser
+                      ? resolvePublicNickname(userProfile, currentUser)
+                      : playerAvatar?.name || 'V // NETRUNNER'}
                   </span>
                   <span className="w-2 h-2 rounded-full bg-[#0dfceb] animate-pulse" />
                 </div>
                 <span className="text-[9px] text-gray-400 block truncate font-mono">
-                  {playerAvatar?.title || 'SOLO // MERCENARIO NIGHT CITY'}
+                  {isPvpMode ? 'JUGADOR ONLINE · PVP' : playerAvatar?.title || 'SOLO // MERCENARIO NIGHT CITY'}
                 </span>
               </div>
             </div>
@@ -6626,15 +6912,60 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           emptyFixerTurns={gameState.consecutiveEmptyFixerTurns || 0}
           bot={bot}
           player={p}
-          botAvatar={botAvatar}
-          playerAvatar={playerAvatar}
-          playerNick={currentUser ? resolvePublicNickname(userProfile, currentUser) : 'NETRUNNER'}
+          botAvatar={
+            isPvpMode
+              ? (() => {
+                  const oppKey = pvpSeat === 'p2' ? 'p1' : 'p2';
+                  const oppMeta = pvpRoom?.players?.[oppKey];
+                  return {
+                    id: oppMeta?.avatarId || 'v-chico',
+                    name: oppMeta?.name || bot?.name || 'Rival',
+                    image: oppMeta?.avatarImage || ''
+                  };
+                })()
+              : botAvatar
+          }
+          playerAvatar={
+            isPvpMode
+              ? (() => {
+                  const selfKey = pvpSeat === 'p2' ? 'p2' : 'p1';
+                  const selfMeta = pvpRoom?.players?.[selfKey];
+                  return {
+                    id: selfMeta?.avatarId || playerAvatar?.id || 'v-chico',
+                    name: selfMeta?.name || p?.name || 'Jugador',
+                    image: selfMeta?.avatarImage || playerAvatar?.image || ''
+                  };
+                })()
+              : playerAvatar
+          }
+          botNick={
+            isPvpMode
+              ? pvpRoom?.players?.[pvpSeat === 'p2' ? 'p1' : 'p2']?.name || bot?.name || 'Rival'
+              : botAvatar?.name || bot?.name || 'Rival IA'
+          }
+          playerNick={
+            isPvpMode
+              ? pvpRoom?.players?.[pvpSeat === 'p2' ? 'p2' : 'p1']?.name || p?.name || 'Jugador'
+              : currentUser
+              ? resolvePublicNickname(userProfile, currentUser)
+              : 'NETRUNNER'
+          }
           botAvailableEddies={getTotalAvailableEddies(bot)}
           botMaxEddies={(bot.eddies?.length || 0) + (bot.legends || []).filter((l) => !l.isOnField && !l.isRemovedFromGame).length}
           playerAvailableEddies={getTotalAvailableEddies(p)}
           playerMaxEddies={(p.eddies?.length || 0) + (p.legends || []).filter((l) => !l.isOnField && !l.isRemovedFromGame).length}
           modePill={
-            seriesState?.mode === 'arasaka_tower'
+            isPvpMode
+              ? (() => {
+                  const s = pvpRoom?.series;
+                  const myKey = pvpSeat === 'p2' ? 'p2' : 'p1';
+                  const oppKey = myKey === 'p1' ? 'p2' : 'p1';
+                  if (s && (s.format === 'bo3' || (pvpRoom?.matchFormat || 'bo3') === 'bo3')) {
+                    return `🌐 BO3 ${s.scores?.[myKey] || 0}-${s.scores?.[oppKey] || 0}`;
+                  }
+                  return '🌐 PVP ONLINE';
+                })()
+              : seriesState?.mode === 'arasaka_tower'
               ? `🗼 TORRE P${seriesState.towerStage || 1}/${TOTAL_TOWER_STAGES}`
               : seriesState?.mode === 'ranked_bo3'
               ? `🏆 BO3 ${seriesState.playerScore}-${seriesState.botScore}`
@@ -9559,11 +9890,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm('¿Seguro que quieres rendirte en este duelo online?')) {
-                      concedePvpMatch(pvpRoomCode, pvpSeat);
-                    }
-                  }}
+                  onClick={handleConcedeMatch}
                   className="ml-1 px-2 py-0.5 bg-[#1b0b12] hover:bg-[#FF003C] border border-[#FF003C]/60 text-[#FF003C] hover:text-white font-black uppercase rounded cursor-pointer transition-colors"
                 >
                   🏳️ RENDIRSE
@@ -9607,11 +9934,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 {pvpSyncError && <span className="text-[#FF003C] font-bold">({pvpSyncError})</span>}
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.confirm('¿Seguro que quieres rendirte en este duelo online?')) {
-                      concedePvpMatch(pvpRoomCode, pvpSeat);
-                    }
-                  }}
+                  onClick={handleConcedeMatch}
                   className="ml-1 px-2 py-0.5 bg-[#1b0b12] hover:bg-[#FF003C] border border-[#FF003C]/60 text-[#FF003C] hover:text-white font-black uppercase rounded cursor-pointer transition-colors"
                 >
                   🏳️ RENDIRSE
@@ -9706,7 +10029,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 {pvpRoom?.players?.[pvpSeat]?.mulliganChoice &&
                 pvpRoom.players[pvpSeat].mulliganChoice !== 'PENDING' ? (
                   <p className="text-xs text-[#0dfceb] font-black uppercase animate-pulse">
-                    ✓ Decisión enviada ({pvpRoom.players[pvpSeat].mulliganChoice}). Esperando a tu rival...
+                    ✓ Decisión enviada ({pvpRoom.players[pvpSeat].mulliganChoice === 'KEEP' ? 'MANO CONSERVADA' : 'MULLIGAN'}). Esperando a tu rival...
                   </p>
                 ) : (
                   <div className="flex items-center justify-center gap-3">
@@ -9722,7 +10045,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       onClick={() => submitPvpMulliganChoice(pvpRoomCode, pvpSeat, 'KEEP')}
                       className="px-8 py-2.5 bg-[#FCEE0A] hover:bg-white text-[#070a10] font-black text-xs uppercase tracking-widest rounded-sm cursor-pointer shadow-[0_0_24px_rgba(252,238,10,0.5)] transition-colors"
                     >
-                      KEEP HAND
+                      CONSERVAR MANO
                     </button>
                   </div>
                 )}
@@ -9730,6 +10053,28 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             )}
           </div>
         </div>
+      )}
+
+      {/* OVERLAY PVP FASE BANQUILLO / SIDEBOARD ENTRE PARTIDAS BO3 */}
+      {isPvpMode && pvpRoom?.status === 'SIDEBOARD' && (
+        <CyberPvpSideboardModal
+          room={pvpRoom}
+          mySeat={pvpSeat}
+          allCards={initialCards}
+          onSubmitSideboard={(updatedDeck) => submitPvpSideboard(pvpRoomCode, pvpSeat, updatedDeck, initialCards)}
+          onSubmitStarter={(starterSeat) => submitPvpNextGameStarter(pvpRoomCode, pvpSeat, starterSeat, initialCards)}
+          onInspectCard={(c) => setInspectedCard(c)}
+          onLeaveSeries={() => {
+            setCyberConfirmModal({
+              title: '🏳️ ABANDONAR SERIE BO3',
+              message: '¿Seguro que quieres abandonar esta serie BO3 online? Contará como derrota.',
+              confirmLabel: '🏳️ ABANDONAR',
+              cancelLabel: 'CANCELAR',
+              danger: true,
+              onConfirm: () => handleExitPvpSession()
+            });
+          }}
+        />
       )}
 
       {/* 0. MODAL DE TIRADA DE D20 INICIAL (ELECCIÓN DE PRIMER TURNO - ANIMACIÓN DADOS AMARILLO Y ROJO) */}
@@ -9754,14 +10099,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       : 'bg-[#FF003C] text-white'
                   }`}
                 >
-                  {gameState.activePlayer === 'player' ? 'YOU GO 1ST' : 'YOU GO 2ND'}
+                  {gameState.activePlayer === 'player' ? 'SALES PRIMERO' : 'SALES SEGUNDO'}
                 </span>
                 <span className="px-2.5 py-0.5 bg-white/10 text-gray-200 text-[10px] font-black uppercase tracking-widest rounded-sm">
-                  {seriesState?.mode === 'ranked_bo3' ? `BEST OF 3 • J${seriesState.currentGame}/3` : seriesState?.mode === 'arasaka_tower' ? `TORRE PISO ${seriesState.towerStage || 1}/11` : 'BEST OF 1'}
+                  {seriesState?.mode === 'ranked_bo3' ? `MEJOR DE 3 • J${seriesState.currentGame}/3` : seriesState?.mode === 'arasaka_tower' ? `TORRE PISO ${seriesState.towerStage || 1}/11` : 'PARTIDA ÚNICA'}
                 </span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-[#FCEE0A] uppercase tracking-[0.18em] drop-shadow-[0_0_15px_rgba(252,238,10,0.45)]">
-                OPENING HAND
+                MANO INICIAL
               </h2>
             </div>
 
@@ -9798,7 +10143,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   }}
                   className="px-8 py-2.5 bg-[#FCEE0A] hover:bg-white text-[#070a10] font-black text-xs uppercase tracking-widest rounded-sm cursor-pointer shadow-[0_0_24px_rgba(252,238,10,0.5)] transition-colors"
                 >
-                  KEEP HAND
+                  CONSERVAR MANO
                 </button>
               </div>
               <p className="text-[11px] text-gray-500 font-sans">
@@ -10082,8 +10427,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         </div>
       )}
 
-      {/* 5. MODAL FLOTANTE DE FINAL DE PARTIDA (SOPORTA AVENTURA TORRE ARASAKA, RANKED BO3 Y TESTEO) */}
-      {gameState.isGameOver && (() => {
+      {/* 5. MODAL FLOTANTE DE FINAL DE PARTIDA (SOPORTA AVENTURA TORRE ARASAKA, RANKED BO3, ONLINE PVP Y TESTEO) */}
+      {gameState.isGameOver && !(isPvpMode && pvpRoom?.status === 'SIDEBOARD') && (() => {
         const isTowerAdventure = seriesState?.mode === 'arasaka_tower';
         const isBO3 = seriesState?.mode === 'ranked_bo3';
         const isBO3InProgress = isBO3 && !seriesState.isFinished;
@@ -10419,9 +10764,17 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   <button
                     type="button"
                     onClick={() => {
-                      if (!window.confirm('¿Abandonar esta serie Ranked BO3 sin completarla?')) return;
-                      setSeriesState(null);
-                      handleResetGame('practice');
+                      setCyberConfirmModal({
+                        title: '⚠️ ABANDONAR SERIE RANKED BO3',
+                        message: '¿Seguro que quieres abandonar esta serie Ranked BO3 sin completarla? No puntuará en el ranking.',
+                        confirmLabel: 'ABANDONAR SERIE',
+                        cancelLabel: 'SEGUIR JUGANDO',
+                        danger: true,
+                        onConfirm: () => {
+                          setSeriesState(null);
+                          handleResetGame('practice');
+                        }
+                      });
                     }}
                     className="w-full py-1.5 text-[10px] text-gray-500 hover:text-[#FF003C] uppercase cursor-pointer"
                   >
@@ -10516,33 +10869,92 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               )}
 
               {/* CASO D: PARTIDA MULTIJUGADOR ONLINE PVP */}
-              {isPvpMode && (
-                <div className="space-y-2.5 pt-1">
-                  <div className="bg-black/85 border border-[#c084fc]/50 p-2.5 rounded text-[10px] text-gray-300">
-                    🌐 <strong className="text-[#c084fc]">DUELO ONLINE PVP</strong> — Sala <strong className="text-[#FCEE0A]">{pvpRoomCode}</strong> ({p.name} vs {bot.name})
-                  </div>
-                  {!isPvpSpectator && (
+              {isPvpMode && (() => {
+                const oppSeatKey = pvpSeat === 'p1' ? 'p2' : 'p1';
+                const myKey = pvpSeat === 'p2' ? 'p2' : 'p1';
+                const oppKey = myKey === 'p1' ? 'p2' : 'p1';
+                const ser = pvpRoom?.series;
+                const isBo3 = (pvpRoom?.matchFormat || ser?.format || 'bo3') === 'bo3';
+                const rivalWantsRematch = !isPvpSpectator && Boolean(pvpRoom?.rematchVotes?.[oppSeatKey] && !pvpRoom?.rematchVotes?.[pvpSeat]);
+                const iRequestedRematch = !isPvpSpectator && Boolean(pvpRoom?.rematchVotes?.[pvpSeat]);
+                const rivalDeclined = !isPvpSpectator && pvpRoom?.rematchDeclinedBy === oppSeatKey;
+                return (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="bg-black/85 border border-[#c084fc]/50 p-2.5 rounded text-[10px] text-gray-300 space-y-1">
+                      <div>
+                        🌐 <strong className="text-[#c084fc]">{isBo3 ? 'SERIE ONLINE BO3' : 'DUELO ONLINE PVP'}</strong> — Sala <strong className="text-[#FCEE0A]">{pvpRoomCode}</strong> ({p.name} vs {bot.name})
+                      </div>
+                      {isBo3 && ser?.scores && (
+                        <div className="text-xs font-black text-[#FCEE0A]">
+                          MARCADOR FINAL BO3: {p.name} {ser.scores[myKey] || 0} - {ser.scores[oppKey] || 0} {bot.name}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* ALERTA DESTACADA DE SOLICITUD DE REVANCHA DEL RIVAL */}
+                    {rivalWantsRematch && (
+                      <div className="bg-[#0d1924] border-2 border-[#FCEE0A] p-3 rounded-lg space-y-2.5 shadow-[0_0_28px_rgba(252,238,10,0.45)] animate-pulse">
+                        <div className="text-xs font-black text-[#FCEE0A] uppercase tracking-wider">
+                          🔥 ¡{bot.name} TE RETA A UNA REVANCHA!
+                        </div>
+                        <p className="text-[11px] text-gray-200 font-sans">
+                          ¿Aceptas jugar una nueva {isBo3 ? 'serie al Mejor de 3 (BO3)' : 'partida'} en esta sala?
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => requestPvpRematch(pvpRoomCode, pvpSeat)}
+                            style={{ clipPath: CYBER_BUTTON }}
+                            className="py-2.5 px-3 bg-[#00FF9C] hover:bg-white text-black font-black text-xs uppercase cursor-pointer shadow-[0_0_18px_rgba(0,255,156,0.5)]"
+                          >
+                            ✅ ACEPTAR REVANCHA
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => declinePvpRematch(pvpRoomCode, pvpSeat)}
+                            style={{ clipPath: CYBER_BUTTON }}
+                            className="py-2.5 px-3 bg-[#1c0a12] hover:bg-[#FF003C] border border-[#FF003C] text-[#FF003C] hover:text-white font-black text-xs uppercase cursor-pointer"
+                          >
+                            ✕ RECHAZAR
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {rivalDeclined && (
+                      <div className="bg-[#1b0a11] border border-[#FF003C]/60 px-3 py-2 rounded text-[11px] text-[#FF003C] font-bold">
+                        ❌ {bot.name} ha rechazado la revancha.
+                      </div>
+                    )}
+
+                    {!isPvpSpectator && !rivalWantsRematch && (
+                      <button
+                        type="button"
+                        disabled={iRequestedRematch}
+                        onClick={() => requestPvpRematch(pvpRoomCode, pvpSeat)}
+                        style={{ clipPath: CYBER_BUTTON }}
+                        className={`w-full py-3 font-black text-xs uppercase tracking-widest transition-all ${
+                          iRequestedRematch
+                            ? 'bg-[#0dfceb]/20 border border-[#0dfceb]/60 text-[#0dfceb] cursor-default'
+                            : 'bg-[#0dfceb] hover:bg-white text-black cursor-pointer shadow-[0_0_20px_rgba(13,252,235,0.65)]'
+                        }`}
+                      >
+                        {iRequestedRematch
+                          ? `⏳ REVANCHA ENVIADA A ${bot.name.toUpperCase()} (ESPERANDO RESPUESTA...)`
+                          : '🔄 SOLICITAR REVANCHA EN ESTA SALA'}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => requestPvpRematch(pvpRoomCode, pvpSeat)}
+                      onClick={handleExitPvpSession}
                       style={{ clipPath: CYBER_BUTTON }}
-                      className="w-full py-3 bg-[#0dfceb] hover:bg-white text-black font-black text-xs uppercase tracking-widest cursor-pointer transition-all shadow-[0_0_20px_rgba(13,252,235,0.65)]"
+                      className="w-full py-2.5 bg-black/85 border border-gray-700 hover:border-[#FCEE0A] text-gray-300 hover:text-[#FCEE0A] font-black text-xs uppercase tracking-widest cursor-pointer transition-all"
                     >
-                      {pvpRoom?.rematchVotes?.[pvpSeat]
-                        ? '⏳ REVANCHA SOLICITADA (ESPERANDO AL RIVAL...)'
-                        : '🔄 SOLICITAR REVANCHA EN ESTA SALA'}
+                      🚪 FINALIZAR SALA Y VOLVER AL LOBBY
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleExitPvpSession}
-                    style={{ clipPath: CYBER_BUTTON }}
-                    className="w-full py-2.5 bg-black/85 border border-gray-700 hover:border-[#FCEE0A] text-gray-300 hover:text-[#FCEE0A] font-black text-xs uppercase tracking-widest cursor-pointer transition-all"
-                  >
-                    🚪 SALIR DE LA SALA Y VOLVER AL LOBBY
-                  </button>
-                </div>
-              )}
+                  </div>
+                );
+              })()}
 
               {/* CASO C: MODO TESTEO / PRÁCTICA (NO PUNTÚA EN RANKING) */}
               {!isPvpMode && !isBO3 && !isTowerAdventure && (
@@ -10784,7 +11196,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const activeArrows = [];
         const r = gameState?.pendingReaction;
         if (r && r.attackerPlayerKey === 'bot') {
-          const shortAtk = String(r.attackerName || 'ATACANTE').split(':')[0].trim().slice(0, 20);
           const hasBlocker = Boolean(r.blockerUnitId);
           activeArrows.push({
             id: 'bot-attack-arrow',
@@ -10796,14 +11207,28 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               : [r.targetUnitId, 'player-field'],
             color: '#FF003C',
             dashed: true,
-            label: null
+            label: hasBlocker ? '🛡️ BLOQUEADO' : null
+          });
+        } else if (r && r.attackerPlayerKey === 'player') {
+          const hasBlocker = Boolean(r.blockerUnitId);
+          activeArrows.push({
+            id: 'player-attack-arrow',
+            fromAnchor: [r.attackerUnitId, 'player-field', 'player-pill'],
+            toAnchor: hasBlocker
+              ? [r.blockerUnitId, 'bot-field']
+              : r.targetType === 'GIGS'
+              ? ['bot-gigs', 'bot-field']
+              : [r.targetUnitId, 'bot-field'],
+            color: hasBlocker ? '#FCEE0A' : '#0dfceb',
+            dashed: true,
+            label: hasBlocker ? '🛡️ BLOQUEADO' : '⚔️ ATACANDO'
           });
         }
         if (isInlineBoardTargeting && stagedTarget?.kind === 'UNIT' && stagedTarget.unitInstanceId) {
           const shortSrc = String(activeTargetSel?.sourceCardName || 'OBJETIVO').split('//')[0].trim().slice(0, 18);
           activeArrows.push({
             id: 'player-inline-target-arrow',
-            fromAnchor: [activeTargetSel?.sourceUnitId, 'player-trash', 'player-field', 'player-pill'].filter(Boolean),
+            fromAnchor: [activeTargetSel?.sourceUnitId, 'staged-play-card', 'player-trash', 'player-field', 'player-pill'].filter(Boolean),
             toAnchor: [stagedTarget.unitInstanceId, stagedTarget.ownerKey === 'bot' ? 'bot-field' : 'player-field'],
             color: '#0dfceb',
             dashed: false,
@@ -10814,7 +11239,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           const shortSrc = String(activeTargetSel?.sourceCardName || 'CALL').split('//')[0].trim().slice(0, 18);
           activeArrows.push({
             id: 'player-inline-legend-arrow',
-            fromAnchor: [activeTargetSel?.sourceUnitId, 'player-trash', 'player-field', 'player-pill'].filter(Boolean),
+            fromAnchor: [activeTargetSel?.sourceUnitId, 'staged-play-card', 'player-trash', 'player-field', 'player-pill'].filter(Boolean),
             toAnchor: [stagedTarget.legendInstanceId, 'player-field'],
             color: '#FCEE0A',
             dashed: false,
@@ -10826,7 +11251,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           const gigAnchor = `${stagedTarget.owner}-gig-${stagedTarget.gigIndex}`;
           activeArrows.push({
             id: 'player-inline-gig-arrow',
-            fromAnchor: [activeTargetSel?.sourceUnitId, 'player-trash', 'player-field', 'player-pill'].filter(Boolean),
+            fromAnchor: [activeTargetSel?.sourceUnitId, 'staged-play-card', 'player-trash', 'player-field', 'player-pill'].filter(Boolean),
             toAnchor: [gigAnchor, stagedTarget.owner === 'bot' ? 'bot-gigs' : 'player-gigs'],
             color: '#0dfceb',
             dashed: false,
@@ -10878,13 +11303,70 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             ? selectedFieldUnit.instanceId
             : null;
         return (
-          <CyberAttackArrowOverlay
-            arrows={activeArrows}
-            liveFromAnchor={liveAttackAnchor}
-            liveColor="#0dfceb"
-          />
+          <>
+            <CyberCardPlayStage
+              showcase={activeCardShowcase}
+              holdUntilResolved={Boolean(
+                activeCardShowcase &&
+                activeCardShowcase.ownerSide === 'player' &&
+                (gameState?.pendingTargetSelection || gameState?.pendingCardChoice || gameState?.pendingModalChoice)
+              )}
+              onComplete={(id) => {
+                setActiveCardShowcase((cur) => (cur?.showcaseId === id ? null : cur));
+              }}
+            />
+            <CyberAttackArrowOverlay
+              arrows={activeArrows}
+              liveFromAnchor={liveAttackAnchor}
+              liveColor="#0dfceb"
+            />
+          </>
         );
       })()}
+
+      {/* MODAL DE CONFIRMACIÓN IN-APP (REEMPLAZA window.confirm PARA NO SALIR NUNCA DE PANTALLA COMPLETA) */}
+      {cyberConfirmModal && (
+        <div className="fixed inset-0 z-[95] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 font-mono select-none">
+          <div
+            style={{ clipPath: CYBER_CLIP }}
+            className={`max-w-md w-full bg-[#070b14] border-2 p-5 space-y-4 shadow-2xl ${
+              cyberConfirmModal.danger ? 'border-[#FF003C] shadow-[0_0_40px_rgba(255,0,60,0.4)]' : 'border-[#0dfceb] shadow-[0_0_40px_rgba(13,252,235,0.4)]'
+            }`}
+          >
+            <h3 className={`text-sm font-black uppercase tracking-wider ${cyberConfirmModal.danger ? 'text-[#FF003C]' : 'text-[#0dfceb]'}`}>
+              {cyberConfirmModal.title || 'CONFIRMAR ACCIÓN'}
+            </h3>
+            <p className="text-xs text-gray-200 font-sans leading-relaxed">
+              {cyberConfirmModal.message}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setCyberConfirmModal(null)}
+                className="px-4 py-2 rounded bg-gray-900 hover:bg-gray-800 border border-white/15 text-gray-300 text-xs font-black uppercase cursor-pointer"
+              >
+                {cyberConfirmModal.cancelLabel || 'CANCELAR'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = cyberConfirmModal.onConfirm;
+                  setCyberConfirmModal(null);
+                  if (fn) fn();
+                }}
+                style={{ clipPath: CYBER_BUTTON }}
+                className={`px-5 py-2 text-xs font-black uppercase cursor-pointer ${
+                  cyberConfirmModal.danger
+                    ? 'bg-[#FF003C] hover:bg-white text-white hover:text-black'
+                    : 'bg-[#FCEE0A] hover:bg-white text-black'
+                }`}
+              >
+                {cyberConfirmModal.confirmLabel || 'CONFIRMAR'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MENÚ CONTEXTUAL FLOTANTE DE UNIDAD (ATTACK + HABILIDADES ↷ CON EXPLICACIÓN SI NO ESTÁN DISPONIBLES) */}
       {(() => {

@@ -113,7 +113,7 @@ function mapModalChoiceKeys(choice, mapKeyFn) {
   return choice;
 }
 
-function mapPendingFields(state, mapKeyFn, shouldFlipAnchors = false) {
+function mapPendingFields(state, mapKeyFn, viewerPerspectiveSeat = null) {
   if (state.activePlayer) state.activePlayer = mapKeyFn(state.activePlayer);
   if (state.winner) state.winner = mapKeyFn(state.winner);
 
@@ -164,12 +164,38 @@ function mapPendingFields(state, mapKeyFn, shouldFlipAnchors = false) {
     });
   }
 
-  if (shouldFlipAnchors && state.lastPvpActionArrows && Array.isArray(state.lastPvpActionArrows.arrows)) {
+  if (
+    viewerPerspectiveSeat &&
+    state.lastPvpActionArrows &&
+    state.lastPvpActionArrows.bySeat &&
+    state.lastPvpActionArrows.bySeat !== viewerPerspectiveSeat &&
+    Array.isArray(state.lastPvpActionArrows.arrows)
+  ) {
     state.lastPvpActionArrows.arrows = state.lastPvpActionArrows.arrows.map((a) => ({
       ...a,
       fromAnchor: flipAnchorField(a.fromAnchor),
       toAnchor: flipAnchorField(a.toAnchor)
     }));
+  }
+
+  if (
+    viewerPerspectiveSeat &&
+    state.lastPvpCardShowcase &&
+    typeof state.lastPvpCardShowcase === 'object' &&
+    state.lastPvpCardShowcase.bySeat &&
+    state.lastPvpCardShowcase.bySeat !== viewerPerspectiveSeat
+  ) {
+    const sc = state.lastPvpCardShowcase;
+    if (sc.ownerSide === 'player') sc.ownerSide = 'bot';
+    else if (sc.ownerSide === 'bot') sc.ownerSide = 'player';
+    if (sc.destinationAnchor) sc.destinationAnchor = flipAnchorField(sc.destinationAnchor);
+    if (Array.isArray(sc.arrows)) {
+      sc.arrows = sc.arrows.map((a) => ({
+        ...a,
+        fromAnchor: flipAnchorField(a.fromAnchor),
+        toAnchor: flipAnchorField(a.toAnchor)
+      }));
+    }
   }
 }
 
@@ -196,9 +222,8 @@ export function projectStateForSeat(canonicalState, mySeat = 'p1') {
   delete s.p1;
   delete s.p2;
 
-  const arrowsByOtherSeat =
-    s.lastPvpActionArrows && s.lastPvpActionArrows.bySeat && s.lastPvpActionArrows.bySeat !== mySeat;
-  mapPendingFields(s, mapFn, Boolean(arrowsByOtherSeat && mySeat !== 'spectator'));
+  const viewerPerspectiveSeat = mySeat === 'spectator' ? 'p1' : mySeat;
+  mapPendingFields(s, mapFn, viewerPerspectiveSeat);
 
   s.isPvp = true;
   s.pvpSeat = mySeat;
@@ -266,7 +291,7 @@ export function unprojectStateFromSeat(localState, mySeat = 'p1') {
   delete s.player;
   delete s.bot;
 
-  mapPendingFields(s, mapFn, false);
+  mapPendingFields(s, mapFn, mySeat);
 
   // Recortar actionLog para mantener ligero el documento Firestore
   if (Array.isArray(s.actionLog) && s.actionLog.length > 140) {

@@ -75,6 +75,7 @@ export default function CyberPvpLobbyModal({
     'Netrunner';
   const [roomName, setRoomName] = useState('');
   const [roomPassword, setRoomPassword] = useState('');
+  const [matchFormat, setMatchFormat] = useState('bo3'); // 'bo3' | 'bo1'
   const [allowSpectators, setAllowSpectators] = useState(true);
   const [allowSpectatorChat, setAllowSpectatorChat] = useState(true);
 
@@ -163,6 +164,7 @@ export default function CyberPvpLobbyModal({
         user: myUserPayload,
         roomName: roomName.trim() || `Sala de ${defaultDisplayName}`,
         password: roomPassword,
+        matchFormat,
         allowSpectators,
         allowSpectatorChat,
         deckName: selectedDeckName,
@@ -231,6 +233,7 @@ export default function CyberPvpLobbyModal({
         user: myUserPayload,
         roomName: `Duelo: ${defaultDisplayName} vs ${targetPlayer.name}`,
         password: '',
+        matchFormat: 'bo3',
         allowSpectators: true,
         allowSpectatorChat: true,
         deckName: selectedDeckName,
@@ -542,7 +545,9 @@ export default function CyberPvpLobbyModal({
                 {/* Código e invitación */}
                 <div className="bg-[#0b1222] border border-[#0dfceb]/35 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="text-[9px] text-gray-400 uppercase block">Código de Sala</span>
+                    <span className="text-[9px] text-gray-400 uppercase block">
+                      Código de Sala · {(activeRoom.matchFormat || activeRoom.series?.format || 'bo3') === 'bo3' ? '🏆 MEJOR DE 3 (BO3 + BANQUILLO)' : '⚡ PARTIDA ÚNICA (BO1)'}
+                    </span>
                     <span className="text-xl font-black tracking-[0.22em] text-[#FCEE0A]">
                       {activeRoom.roomCode}
                     </span>
@@ -613,7 +618,13 @@ export default function CyberPvpLobbyModal({
                               {data.name} {mySeat === seatKey ? '(Tú)' : ''}
                             </div>
                             <div className="text-[10px] text-gray-400 truncate">
-                              Mazo: <span className="text-gray-200">{data.deckName || 'Mazo'}</span>
+                              {mySeat === seatKey ? (
+                                <>
+                                  Tu mazo: <span className="text-gray-200">{data.deckName || 'Mazo'}</span>
+                                </>
+                              ) : (
+                                <span className="text-gray-500 italic">🔒 Mazo oculto</span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -810,12 +821,15 @@ export default function CyberPvpLobbyModal({
                   ) : (
                     <div className="space-y-2">
                       {rooms.map((r) => {
+                        const isClosed = r.status === 'FINISHED' || r.status === 'CLOSED' || r.status === 'ABANDONED';
                         const isMine =
-                          r.players?.p1?.uid === currentUser.uid ||
-                          r.players?.p2?.uid === currentUser.uid;
+                          !isClosed &&
+                          (r.players?.p1?.uid === currentUser.uid ||
+                            r.players?.p2?.uid === currentUser.uid);
                         const playerCount = (r.players?.p1 ? 1 : 0) + (r.players?.p2 ? 1 : 0);
-                        const canJoin = isMine || (r.status === 'LOBBY' && playerCount < 2);
-                        const canSpec = Boolean(r.allowSpectators) && !isMine;
+                        const canJoin = !isClosed && (isMine || (r.status === 'LOBBY' && playerCount < 2));
+                        const canSpec = !isClosed && Boolean(r.allowSpectators) && !isMine;
+                        const roomFmt = (r.matchFormat || r.series?.format || 'bo3').toUpperCase();
                         const askingPass = passwordPromptRoom?.roomCode === r.roomCode;
 
                         return (
@@ -836,6 +850,9 @@ export default function CyberPvpLobbyModal({
                                   </span>
                                   <span className="text-[9px] px-1.5 py-0.5 rounded bg-black/70 border border-white/15 text-[#FCEE0A] font-black tracking-wider">
                                     {r.roomCode}
+                                  </span>
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#0dfceb]/15 border border-[#0dfceb]/40 text-[#0dfceb] font-black uppercase">
+                                    {roomFmt}
                                   </span>
                                   <span
                                     className={`text-[9px] px-1.5 py-0.5 rounded font-black uppercase ${
@@ -977,6 +994,38 @@ export default function CyberPvpLobbyModal({
                       placeholder="Sin contraseña (abierta a todos)"
                       className="w-full bg-[#060a14] border border-white/20 focus:border-[#FCEE0A] rounded px-3 py-2 text-xs text-white outline-none"
                     />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-gray-400 block mb-1.5">
+                      Formato del Duelo
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMatchFormat('bo3')}
+                        className={`px-3 py-2 rounded border text-left transition-all cursor-pointer ${
+                          matchFormat === 'bo3'
+                            ? 'bg-[#FCEE0A]/15 border-[#FCEE0A] text-[#FCEE0A] shadow-[0_0_14px_rgba(252,238,10,0.25)]'
+                            : 'bg-[#060a14] border-white/15 text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <div className="text-[11px] font-black uppercase">🏆 Mejor de 3 (BO3)</div>
+                        <div className="text-[9px] text-gray-400 font-sans">Con banquillo y elección de salida</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMatchFormat('bo1')}
+                        className={`px-3 py-2 rounded border text-left transition-all cursor-pointer ${
+                          matchFormat === 'bo1'
+                            ? 'bg-[#0dfceb]/15 border-[#0dfceb] text-[#0dfceb] shadow-[0_0_14px_rgba(13,252,235,0.25)]'
+                            : 'bg-[#060a14] border-white/15 text-gray-400 hover:text-white'
+                        }`}
+                      >
+                        <div className="text-[11px] font-black uppercase">⚡ Partida Única (BO1)</div>
+                        <div className="text-[9px] text-gray-400 font-sans">Duelo rápido a 1 victoria</div>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-2 pt-1">
