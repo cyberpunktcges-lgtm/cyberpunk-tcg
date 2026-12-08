@@ -2841,7 +2841,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           drawn.isJustDrawn = true;
           p.hand.push(drawn);
           gameState.actionLog.unshift(
-            `🛡️ [Goro Takemura] ¡Al bloquear! Descartaste "${selected.name}" y robaste "${drawn.name}".`
+            gameState.isPvp
+              ? `🛡️ [Goro Takemura] ${p.name} descarta "${selected.name}" al bloquear y roba 1 carta.`
+              : `🛡️ [Goro Takemura] ¡Al bloquear! Descartaste "${selected.name}" y robaste "${drawn.name}".`
           );
         }
       } else {
@@ -3697,28 +3699,28 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const drawn = p.deck.shift();
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
-        gameState.actionLog.unshift(`🎉 [Afterparty at Lizzie's] ¡Tienes 2+ Gigs con valores distintos! Robas "${drawn.name}".`);
+        gameState.actionLog.unshift(gameState.isPvp ? `🎉 [Afterparty at Lizzie's] ${p.name} controla 2+ Gigs con valores distintos y roba 1 carta.` : `🎉 [Afterparty at Lizzie's] ¡Tienes 2+ Gigs con valores distintos! Robas "${drawn.name}".`);
       }
     } else if (sel.secondaryEffect === 'INDUSTRIAL_DRAW') {
       if ((p.gigs || []).some((g) => (g.value || 0) >= 8) && p.deck && p.deck.length > 0) {
         const drawn = p.deck.shift();
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
-        gameState.actionLog.unshift(`🏭 [Industrial Assembly] ¡Controlas un Gig con valor 8+! Robas "${drawn.name}".`);
+        gameState.actionLog.unshift(gameState.isPvp ? `🏭 [Industrial Assembly] ${p.name} controla un Gig con valor 8+ y roba 1 carta.` : `🏭 [Industrial Assembly] ¡Controlas un Gig con valor 8+! Robas "${drawn.name}".`);
       }
     } else if (sel.secondaryEffect === 'TRUST_NO_ONE_DRAW') {
       if ((p.gigs || []).some((g) => Number(g.value) === 1) && p.deck && p.deck.length > 0) {
         const drawn = p.deck.shift();
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
-        gameState.actionLog.unshift(`🗡️ [Trust No One] ¡Controlas un Gig mínimo (valor 1)! Robas "${drawn.name}".`);
+        gameState.actionLog.unshift(gameState.isPvp ? `🗡️ [Trust No One] ${p.name} controla un Gig mínimo (valor 1) y roba 1 carta.` : `🗡️ [Trust No One] ¡Controlas un Gig mínimo (valor 1)! Robas "${drawn.name}".`);
       }
     } else if (sel.secondaryEffect === 'JACKIE_MIN_GIG_DRAW') {
       if (adjustedGig && oldVal !== null && oldVal > 1 && Number(adjustedGig.value) === 1 && p.deck && p.deck.length > 0) {
         const drawn = p.deck.shift();
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
-        gameState.actionLog.unshift(`🥃 [Jackie Welles] ¡Tu Gig se convirtió en Gig mínimo (valor 1)! Robas "${drawn.name}".`);
+        gameState.actionLog.unshift(gameState.isPvp ? `🥃 [Jackie Welles] El Gig de ${p.name} pasó a valor 1 (mínimo) y roba 1 carta.` : `🥃 [Jackie Welles] ¡Tu Gig se convirtió en Gig mínimo (valor 1)! Robas "${drawn.name}".`);
       }
     } else if (sel.secondaryEffect === 'ZETATECH_3_DIFF_DRAW') {
       const values = (p.gigs || []).map((g) => Number(g.value));
@@ -3726,7 +3728,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const drawn = p.deck.shift();
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
-        gameState.actionLog.unshift(`🎭 [Zetatech Faceplate] ¡Controlas 3+ Gigs con valores distintos! Robas "${drawn.name}".`);
+        gameState.actionLog.unshift(gameState.isPvp ? `🎭 [Zetatech Faceplate] ${p.name} controla 3+ Gigs con valores distintos y roba 1 carta.` : `🎭 [Zetatech Faceplate] ¡Controlas 3+ Gigs con valores distintos! Robas "${drawn.name}".`);
       }
     }
   };
@@ -3876,7 +3878,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             drawn.isJustDrawn = true;
             p.hand.push(drawn);
             gameState.actionLog.unshift(
-              `🕊️ [Peace Offering] ¡Controlas un par de Gigs con el mismo valor! Robas 1 carta: "${drawn.name}".`
+              gameState.isPvp
+                ? `🕊️ [Peace Offering] ${p.name} controla un par de Gigs con el mismo valor y roba 1 carta.`
+                : `🕊️ [Peace Offering] ¡Controlas un par de Gigs con el mismo valor! Robas 1 carta: "${drawn.name}".`
             );
           }
         }
@@ -4029,7 +4033,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             const d = p.deck.shift();
             d.isJustDrawn = true;
             p.hand.push(d);
-            extraMsg = ` Al ser AI/Drone/Vehicle, robas "${d.name}".`;
+            extraMsg = gameState.isPvp ? ` Al ser AI/Drone/Vehicle, ${p.name} roba 1 carta.` : ` Al ser AI/Drone/Vehicle, robas "${d.name}".`;
           }
           gameState.actionLog.unshift(`📡 [${sel.sourceCardName}] "${unit.name}" roba ${red} Gig menos este turno.${extraMsg}`);
         } else if (sel.effectType === 'DEBUFF') {
@@ -4207,7 +4211,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               p.hand.push(d);
               drawnCards.push(d.name);
             }
-            gameState.actionLog.unshift(`💉 [Dum Dum] Robó 2 cartas: ${drawnCards.join(', ')}.`);
+            gameState.actionLog.unshift(gameState.isPvp ? `💉 [Dum Dum] ${p.name} roba ${drawnCards.length} carta(s).` : `💉 [Dum Dum] Robó ${drawnCards.length} carta(s): ${drawnCards.join(', ')}.`);
           } else if (sel.gearAction === 'GILDED_MATON_REWARD') {
             const eligibleOpp = (opp.field || []).filter((u) => getNumericCost(u) <= 3);
             if (eligibleOpp.length > 0) {
@@ -4232,7 +4236,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               const d = p.deck.shift();
               d.isJustDrawn = true;
               p.hand.push(d);
-              gameState.actionLog.unshift(`🩺 [Heywood Ripperdoc] El coste del Gear (${gearCost}) coincide con tu Gig: robas "${d.name}".`);
+              gameState.actionLog.unshift(gameState.isPvp ? `🩺 [Heywood Ripperdoc] El coste del Gear (${gearCost}) coincide con un Gig de ${p.name}: roba 1 carta.` : `🩺 [Heywood Ripperdoc] El coste del Gear (${gearCost}) coincide con tu Gig: robas "${d.name}".`);
             }
           }
         }
@@ -4331,7 +4335,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const drawn = p.deck.shift();
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
-        gameState.actionLog.unshift(`🕊️ [Peace Offering] ¡Controlas un par de Gigs con el mismo valor! Robas 1 carta: "${drawn.name}".`);
+        gameState.actionLog.unshift(gameState.isPvp ? `🕊️ [Peace Offering] ${p.name} controla un par de Gigs con el mismo valor y roba 1 carta.` : `🕊️ [Peace Offering] ¡Controlas un par de Gigs con el mismo valor! Robas 1 carta: "${drawn.name}".`);
       }
     } else if (sel.actionType === 'ADJUST_GIG') {
       gameState.actionLog.unshift(`ℹ️ [${name}] Ajuste de Gig omitido (0).`);

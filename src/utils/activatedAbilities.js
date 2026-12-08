@@ -650,8 +650,8 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           drawn.push(d.name);
         }
         state.actionLog.unshift(
-          playerKey === 'bot'
-            ? `🎸 [Kerry Eurodyne Rival] Activa (↷): ¡Condición de Gig ≥ 8 cumplida! Roba ${drawn.length} carta(s).`
+          playerKey === 'bot' || state.isPvp
+            ? `🎸 [Kerry Eurodyne] ${p.name} activa (↷): ¡Condición de Gig ≥ 8 cumplida! Roba ${drawn.length} carta(s).`
             : `🎸 [Kerry Eurodyne] Activa (↷): ¡Condición de Gig ≥ 8 cumplida! Roba ${drawn.length} carta(s): ${drawn.join(', ')}.`
         );
         return {
