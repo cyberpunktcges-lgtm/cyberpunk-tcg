@@ -46,6 +46,38 @@ function findEquippedGearHost(playerState, gearInstanceId) {
 }
 
 /**
+ * Paga 1 €$ para una habilidad activada (1 €$, ↷) usando primero Eddies flotantes y Zona de Eddies;
+ * si no quedan Eddies pero existe otra Leyenda lista (distinta de excludeId), la gira y dispara sus triggers.
+ */
+function payOneEddieForActivatedAbility(state, playerKey, excludeId = null) {
+  const p = state?.[playerKey];
+  if (!p) return false;
+  if (payEddieCostWithAutoTap(p, 1, excludeId)) return true;
+
+  const otherReadyLegends = (p.legends || []).filter(
+    (l) => !l.isSpent && !l.isOnField && !l.isRemovedFromGame && l.instanceId !== excludeId
+  );
+  if (otherReadyLegends.length === 0) return false;
+
+  // Priorizar Leyendas boca abajo sin Gear, luego boca abajo, luego boca arriba sin Gear
+  otherReadyLegends.sort((a, b) => {
+    const scoreA = (a.isFaceUp ? 2 : 0) + ((a.gear || []).length > 0 ? 1 : 0);
+    const scoreB = (b.isFaceUp ? 2 : 0) + ((b.gear || []).length > 0 ? 1 : 0);
+    return scoreA - scoreB;
+  });
+
+  const chosen = otherReadyLegends[0];
+  chosen.isSpent = true;
+  const slotNum = (p.legends || []).findIndex((l) => l.instanceId === chosen.instanceId) + 1;
+  const legLabel = chosen.isFaceUp ? `"${chosen.name}"` : `Leyenda #${slotNum} (boca abajo)`;
+  (state.actionLog = state.actionLog || []).unshift(
+    `👑 ${p.name} gira su ${legLabel} para pagar 1 €$.`
+  );
+  executeCardSpentTriggers(state, playerKey, chosen);
+  return true;
+}
+
+/**
  * Diccionario de configuración de todas las habilidades activadas oficiales (↷)
  */
 export const ACTIVATED_ABILITIES_CONFIG = {
@@ -731,7 +763,7 @@ export const ACTIVATED_ABILITIES_CONFIG = {
         const opp = state[playerKey === 'player' ? 'bot' : 'player'];
         const { host } = findEquippedGearHost(p, card.instanceId);
         const excludeId = host ? host.instanceId : card.instanceId;
-        const paid = payEddieCostWithAutoTap(p, 1, excludeId);
+        const paid = payOneEddieForActivatedAbility(state, playerKey, excludeId);
         if (!paid) {
           return {
             success: false,

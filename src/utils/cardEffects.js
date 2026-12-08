@@ -278,6 +278,22 @@ export function queueCardChoice(state, choice) {
 }
 
 /**
+ * Encola un modal interactivo de elección (ej: múltiples Tetratronic Rippler al girar varias Leyendas)
+ * para que ningún trigger modal se pierda ni sobrescriba a otro.
+ */
+export function queueModalChoice(state, modalChoice) {
+  if (!state || !modalChoice) return;
+  if (!state.pendingModalChoice) {
+    state.pendingModalChoice = modalChoice;
+  } else {
+    if (!Array.isArray(state.pendingModalChoiceQueue)) {
+      state.pendingModalChoiceQueue = [];
+    }
+    state.pendingModalChoiceQueue.push(modalChoice);
+  }
+}
+
+/**
  * Estampa automáticamente el `sourceUnitId` exacto (`instanceId`) en cualquier selección/modal
  * creada durante un disparador de carta, asegurando que las flechas partan únicamente desde
  * la instancia concreta que disparó el efecto (incluso si hay dos copias homónimas en mesa).
@@ -293,6 +309,9 @@ function withTriggerSource(state, sourceInstanceId, fn) {
     ? state.pendingCardChoiceQueue.length
     : 0;
   const prevModalChoice = state.pendingModalChoice;
+  const prevModalQueueLen = Array.isArray(state.pendingModalChoiceQueue)
+    ? state.pendingModalChoiceQueue.length
+    : 0;
 
   const result = fn();
 
@@ -316,6 +335,12 @@ function withTriggerSource(state, sourceInstanceId, fn) {
   }
   if (state.pendingModalChoice && state.pendingModalChoice !== prevModalChoice && !state.pendingModalChoice.sourceUnitId) {
     state.pendingModalChoice.sourceUnitId = sourceInstanceId;
+  }
+  if (Array.isArray(state.pendingModalChoiceQueue) && state.pendingModalChoiceQueue.length > prevModalQueueLen) {
+    for (let i = prevModalQueueLen; i < state.pendingModalChoiceQueue.length; i++) {
+      const item = state.pendingModalChoiceQueue[i];
+      if (item && !item.sourceUnitId) item.sourceUnitId = sourceInstanceId;
+    }
   }
   return result;
 }
@@ -433,30 +458,29 @@ function _executeCardSpentTriggers(state, playerKey, spentCard) {
     }
     const topCard = p.deck[0];
     if (playerKey === 'player') {
-      if (!state.pendingModalChoice) {
-        state.pendingModalChoice = {
-          sourceCardId: 'CP-126',
-          sourceCardName: 'Tetratronic Rippler',
-          sourceCardImage: gearCard.image || spentCard.image,
-          revealedCards: [topCard],
-          title: '💻 TETRATRONIC RIPPLER // CIMA DEL MAZO',
-          prompt: `"${spentCard.name}" fue girada. La carta superior de tu mazo es "${topCard.name}". ¿Quieres enviarla a la Basura (Trash) o dejarla en la cima de tu mazo?`,
-          options: [
-            {
-              id: 'RIPPLER_TRASH_TOP',
-              title: `🗑️ ENVIAR "${String(topCard.name || 'CARTA').split('//')[0].trim()}" AL TRASH`,
-              description: 'Mueve la carta superior de tu mazo a tu Basura (Trash).',
-              isEligible: true
-            },
-            {
-              id: 'RIPPLER_KEEP_TOP',
-              title: '📚 DEJAR EN LA CIMA DEL MAZO',
-              description: 'Mantén esta carta en la parte superior de tu mazo para robarla después.',
-              isEligible: true
-            }
-          ]
-        };
-      }
+      queueModalChoice(state, {
+        playerKey: 'player',
+        sourceCardId: 'CP-126',
+        sourceCardName: 'Tetratronic Rippler',
+        sourceCardImage: gearCard.image || spentCard.image,
+        revealedCards: [topCard],
+        title: '💻 TETRATRONIC RIPPLER // CIMA DEL MAZO',
+        prompt: `"${spentCard.name}" fue girada. La carta superior de tu mazo es "${topCard.name}". ¿Quieres enviarla a la Basura (Trash) o dejarla en la cima de tu mazo?`,
+        options: [
+          {
+            id: 'RIPPLER_TRASH_TOP',
+            title: `🗑️ ENVIAR "${String(topCard.name || 'CARTA').split('//')[0].trim()}" AL TRASH`,
+            description: 'Mueve la carta superior de tu mazo a tu Basura (Trash).',
+            isEligible: true
+          },
+          {
+            id: 'RIPPLER_KEEP_TOP',
+            title: '📚 DEJAR EN LA CIMA DEL MAZO',
+            description: 'Mantén esta carta en la parte superior de tu mazo para robarla después.',
+            isEligible: true
+          }
+        ]
+      });
     } else {
       const topCost = getNumericCost(topCard);
       const shouldTrash = (state.turnNumber || 1) >= 6 && topCost <= 2;
@@ -2609,7 +2633,12 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
   // -------------------------------------------------------------------------
   if (cardId === 'CP-038') {
     const friendlyGears = [];
-    (p.field || []).forEach((u) => (u.gear || []).forEach((g) => friendlyGears.push({ gear: g, unit: u })));
+    (p.field || []).forEach((u) => (u.gear || []).forEach((g) => friendlyGears.push({ gear: g, unit: u, isLegend: false })));
+    (p.legends || []).forEach((l) => {
+      if (l.isFaceUp && !l.isOnField && !l.isRemovedFromGame) {
+        (l.gear || []).forEach((g) => friendlyGears.push({ gear: g, unit: l, isLegend: true }));
+      }
+    });
     if (friendlyGears.length === 0) {
       state.actionLog.unshift(`🔫 [Gilded Matón] ¡PLAY activado! No controlas ningún Gear aliado para sacrificar.`);
       notifyTrigger('🔫 GILDED MATÓN // PLAY', 'Habilidad PLAY activada, pero no tienes ningún Gear equipado para sacrificar.', 'info');
@@ -2721,8 +2750,18 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
   // -------------------------------------------------------------------------
   if (cardId === 'CP-047') {
     const allGears = [];
-    (p.field || []).forEach((u) => (u.gear || []).forEach((g) => allGears.push({ gear: g, unit: u, ownerKey: playerKey })));
-    (opp.field || []).forEach((u) => (u.gear || []).forEach((g) => allGears.push({ gear: g, unit: u, ownerKey: oppKey })));
+    (p.field || []).forEach((u) => (u.gear || []).forEach((g) => allGears.push({ gear: g, unit: u, ownerKey: playerKey, isLegend: false })));
+    (p.legends || []).forEach((l) => {
+      if (l.isFaceUp && !l.isOnField && !l.isRemovedFromGame) {
+        (l.gear || []).forEach((g) => allGears.push({ gear: g, unit: l, ownerKey: playerKey, isLegend: true }));
+      }
+    });
+    (opp.field || []).forEach((u) => (u.gear || []).forEach((g) => allGears.push({ gear: g, unit: u, ownerKey: oppKey, isLegend: false })));
+    (opp.legends || []).forEach((l) => {
+      if (l.isFaceUp && !l.isOnField && !l.isRemovedFromGame) {
+        (l.gear || []).forEach((g) => allGears.push({ gear: g, unit: l, ownerKey: oppKey, isLegend: true }));
+      }
+    });
 
     if (allGears.length === 0) {
       state.actionLog.unshift(`🩺 [Heywood Ripperdoc] ¡PLAY activado! No hay ningún Gear equipado en juego.`);
@@ -4383,7 +4422,7 @@ export function executeEndOfTurnTriggers(state, playerKey) {
     state.actionLog.unshift(`🏍️ [Modded Kusanagi] Vuelve a la mano de ${p.name} al final del turno.`);
   }
 
-  // CP-114: Sandevistan (endereza al portador) y CP-030: Dying Night (si el portador se llama "V", endereza 2 Eddies)
+  // CP-114: Sandevistan (endereza al portador: Unidad o Leyenda boca arriba) y CP-030: Dying Night (si la Unidad portadora se llama "V", endereza 2 Eddies)
   for (const unit of p.field || []) {
     if ((unit.gear || []).some((g) => resolveCardId(g) === 'CP-114')) {
       const readyBlocked =
@@ -4394,6 +4433,7 @@ export function executeEndOfTurnTriggers(state, playerKey) {
         state.actionLog.unshift(`🔒 [Sandevistan] "${unit.name}" no puede enderezarse al final del turno (bloqueada por Memory Relapse / Pacifica Netrunner).`);
       } else {
         unit.isSpent = false;
+        (unit.gear || []).forEach((g) => (g.isSpent = false));
         state.actionLog.unshift(`⚡ [Sandevistan] Endereza a "${unit.name}" al final del turno.`);
       }
     }
@@ -4412,6 +4452,33 @@ export function executeEndOfTurnTriggers(state, playerKey) {
         state.actionLog.unshift(
           `🔫 [Dying Night] Fin de turno: "${unit.name}" es V, se enderezan ${readied} Eddie(s).`
         );
+      }
+    }
+  }
+
+  // CP-114: Sandevistan equipado en Leyendas boca arriba en la Zona de Leyendas
+  // "At the end of your turn, ready this Unit or Legend."
+  for (const leg of p.legends || []) {
+    if (!leg.isFaceUp || leg.isOnField || leg.isRemovedFromGame) continue;
+    const sandevistanGear = (leg.gear || []).find((g) => resolveCardId(g) === 'CP-114');
+    if (sandevistanGear) {
+      const wasSpent = Boolean(leg.isSpent);
+      leg.isSpent = false;
+      (leg.gear || []).forEach((g) => (g.isSpent = false));
+      state.actionLog.unshift(`⚡ [Sandevistan] Endereza a tu Leyenda "${leg.name}" al final del turno.`);
+      if (wasSpent) {
+        recordLegendTriggerBanner(state, {
+          playerKey,
+          phaseLabel: 'FIN DE TURNO',
+          cardId: 'CP-114',
+          instanceId: leg.instanceId,
+          cardName: sandevistanGear.name || 'Sandevistan',
+          cardImage: sandevistanGear.image || leg.image || '',
+          icon: '⚡',
+          summary: `Endereza a "${leg.name}" en la Zona de Leyendas al final del turno.`,
+          accent: '#0dfceb',
+          didResolveEffect: true
+        });
       }
     }
   }
@@ -4436,12 +4503,14 @@ export function executeEndOfTurnTriggers(state, playerKey) {
             : Boolean(u.cannotReadyUntilNextTurn);
         if (u.isSpent && !readyBlocked) {
           u.isSpent = false;
+          (u.gear || []).forEach((g) => (g.isSpent = false));
           readiedCount++;
         }
       });
       equippedLegends.forEach((l) => {
         if (l.isSpent) {
           l.isSpent = false;
+          (l.gear || []).forEach((g) => (g.isSpent = false));
           readiedCount++;
         }
       });

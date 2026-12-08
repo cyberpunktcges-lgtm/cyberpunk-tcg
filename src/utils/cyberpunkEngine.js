@@ -1290,16 +1290,24 @@ export function playGearCard(state, playerKey, cardInstanceId, targetInstanceId 
     target = (p.field || []).find((u) => u.instanceId === targetInstanceId);
     if (!target) {
       target = (p.legends || []).find((l) => l.instanceId === targetInstanceId);
-      if (target) targetType = 'legend';
+      if (target) {
+        if (!target.isFaceUp || target.isOnField || target.isRemovedFromGame) {
+          return {
+            success: false,
+            reason: 'Solo puedes equipar Gears a una Unidad en campo o a una Leyenda boca arriba en tu Zona de Leyendas.'
+          };
+        }
+        targetType = 'legend';
+      }
     }
   } else {
-    // Si no se especificó, auto-asignar a la primera unidad en campo o primera leyenda
+    // Si no se especificó, auto-asignar a la primera unidad en campo o primera leyenda boca arriba
     if (p.field && p.field.length > 0) {
       target = p.field[0];
       targetType = 'unit';
     } else if (p.legends && p.legends.length > 0) {
-      target = p.legends.find((l) => l.isFaceUp) || p.legends[0];
-      targetType = 'legend';
+      target = p.legends.find((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame) || null;
+      if (target) targetType = 'legend';
     }
   }
 
@@ -1501,6 +1509,47 @@ export function callLegendFaceUp(state, playerKey, legendInstanceId) {
  * "yo puedo pagar el coste de la leyenda (que tenga go solo) y la leyenda saldría al campo de batalla pero con lag y girada si la giré,
  *  pero si pago el coste de la leyenda con go solo, la leyenda entrará ready y sin lag"
  */
+/**
+ * Calcula el coste efectivo de usar GO SOLO con una Leyenda.
+ * Incluye el impuesto pasivo oficial de CP-102 Riot Shield:
+ * "Rivals must pay +2 €$ to use GO SOLO." (activo tanto en Unidades como en Leyendas boca arriba en Zona de Leyendas).
+ */
+export function getRivalRiotShieldCount(state, playerKey) {
+  if (!state || !playerKey) return 0;
+  const oppKey = playerKey === 'player' ? 'bot' : 'player';
+  const opp = state[oppKey];
+  if (!opp) return 0;
+  const isRiotShield = (g) => {
+    if (!g) return false;
+    const id = String(g.id || '').toUpperCase();
+    const slug = String(g.slug || '').toLowerCase();
+    const name = String(g.name || '').toLowerCase();
+    return id === 'CP-102' || slug.includes('riot-shield') || name === 'riot shield';
+  };
+  let count = 0;
+  for (const u of opp.field || []) {
+    for (const g of u.gear || []) {
+      if (isRiotShield(g)) count++;
+    }
+  }
+  for (const l of opp.legends || []) {
+    if (l.isFaceUp && !l.isOnField && !l.isRemovedFromGame) {
+      for (const g of l.gear || []) {
+        if (isRiotShield(g)) count++;
+      }
+    }
+  }
+  return count;
+}
+
+export function getGoSoloEffectiveCost(state, playerKey, legendCard, isGoSolo = true) {
+  if (!legendCard) return 0;
+  const baseCost = legendCard.parsedCost || parseCardCost(legendCard.cost) || legendCard.costNum || 0;
+  if (!isGoSolo || !state) return baseCost;
+  const riotShields = getRivalRiotShieldCount(state, playerKey);
+  return baseCost + riotShields * 2;
+}
+
 export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo = true) {
   const p = state[playerKey];
   const leg = (p.legends || []).find((l) => l.instanceId === legendInstanceId);
@@ -1526,17 +1575,19 @@ export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo =
     };
   }
 
-  const cost = leg.parsedCost || parseCardCost(leg.cost) || leg.costNum || 0;
+  const riotShieldCount = isGoSolo ? getRivalRiotShieldCount(state, playerKey) : 0;
+  const cost = getGoSoloEffectiveCost(state, playerKey, leg, isGoSolo);
   const available = getAvailableEddies(p);
 
   if (available < cost) {
     const missing = cost - available;
+    const taxNote = riotShieldCount > 0 ? ` (incluye +${riotShieldCount * 2} €$ por Riot Shield rival)` : '';
     return {
       success: false,
       missingEddies: missing,
       cardName: leg.name,
       cost,
-      reason: `Eddies insuficientes. "${leg.name}" cuesta ${cost} €$ y solo has girado ${available} €$. Te faltan ${missing} €$ (gira más cartas de Eddies o Leyendas antes de jugar).`
+      reason: `Eddies insuficientes. "${leg.name}" cuesta ${cost} €$${taxNote} y solo has girado ${available} €$. Te faltan ${missing} €$ (gira más cartas de Eddies o Leyendas antes de jugar).`
     };
   }
 
@@ -1558,7 +1609,7 @@ export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo =
   const baseLegendPower =
     leg.parsedPower || parseCardPower(leg.power) || (leg.powerVal ? parseInt(leg.powerVal, 10) : 0);
   const equippedGearBonus = (leg.gear || []).reduce(
-    (sum, g) => sum + (g.powerBonus || g.parsedPower || parseCardPower(g.power) || 0),
+    (sum, g) => sum + (g.powerBonus || g.parsedPower || parseCardPower(g.powerVal || g.power) || 0),
     0
   );
 
@@ -1578,6 +1629,9 @@ export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo =
   };
 
   leg.unitInstanceId = unitInstance.instanceId;
+  if (entersReady) {
+    (unitInstance.gear || []).forEach((g) => (g.isSpent = false));
+  }
 
   // CP-109 Royce // Psycho on the Edge: +2 de fuerza por cada Gear equipado durante tu turno
   syncRoyceTurnPassiveBonus(unitInstance, state.activePlayer === playerKey);
@@ -1585,12 +1639,13 @@ export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo =
   if (!p.field) p.field = [];
   p.field.push(unitInstance);
 
+  const taxLog = riotShieldCount > 0 ? ` (incluye +${riotShieldCount * 2} €$ por Riot Shield rival)` : '';
   const modeText = isGoSolo
     ? '🔥 [GO SOLO: Entra LISTA y SIN LAG, ¡puede atacar este turno!]'
     : `⚔️ [DESPLIEGUE NORMAL: Entra con Lag${unitInstance.isSpent ? ' y girada' : ''}]`;
 
   (state.actionLog = state.actionLog || []).unshift(
-    `👑 ${p.name} paga ${cost} €$ y lleva a su Leyenda "${leg.name}" al campo de batalla [Fuerza: ${unitInstance.currentPower}] ${modeText}.`
+    `👑 ${p.name} paga ${cost} €$${taxLog} y lleva a su Leyenda "${leg.name}" al campo de batalla [Fuerza: ${unitInstance.currentPower}] ${modeText}.`
   );
 
   // Ejecutar habilidades ON-PLAY de la leyenda (ej: CP-002 Adam Smasher)
@@ -2341,6 +2396,7 @@ export function executeStartPhase(state, playerKey) {
     // En Turno 1 del Jugador 1: las dos de la izquierda no se enderezan
     if (p.legends[2] && !p.legends[2].isOnField && !p.legends[2].isRemovedFromGame) {
       p.legends[2].isSpent = false;
+      (p.legends[2].gear || []).forEach((g) => (g.isSpent = false));
     }
     p.legendsDoNotReadyTurn1 = false; // Se libera para su próximo turno
     state.actionLog.unshift(
@@ -2350,6 +2406,7 @@ export function executeStartPhase(state, playerKey) {
     p.legends.forEach((l) => {
       if (!l.isOnField && !l.isRemovedFromGame) {
         l.isSpent = false;
+        (l.gear || []).forEach((g) => (g.isSpent = false));
       }
     });
   }
@@ -2385,6 +2442,7 @@ export function executeStartPhase(state, playerKey) {
       );
     } else {
       u.isSpent = false;
+      (u.gear || []).forEach((g) => (g.isSpent = false));
     }
     u.isLagging = false;
     delete u.canAttackSpentUnitsTurnPlayed;

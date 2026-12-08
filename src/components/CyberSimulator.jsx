@@ -135,6 +135,8 @@ import {
   toggleEddieSpent,
   toggleLegendSpent,
   playLegendToField,
+  getGoSoloEffectiveCost,
+  getRivalRiotShieldCount,
   canLegendDeployToField,
   canUnitAttack,
   canUnitBeBlocked,
@@ -2071,7 +2073,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       return;
     }
 
-    if (res.requiresModal) {
+    if (res.requiresModal || gameState.pendingTargetSelection || gameState.pendingCardChoice || gameState.pendingModalChoice) {
+      pushHistory();
       setGameState({ ...gameState });
       return;
     }
@@ -2114,7 +2117,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       return;
     }
     pushHistory();
-    if (res.requiresModal || gameState.pendingTargetSelection || gameState.pendingCardChoice) {
+    if (res.requiresModal || gameState.pendingTargetSelection || gameState.pendingCardChoice || gameState.pendingModalChoice) {
       setGameState({ ...gameState });
       return;
     }
@@ -2215,7 +2218,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       return;
     }
 
-    const cost = leg.parsedCost || parseCardCost(leg.cost) || leg.costNum || 0;
+    const riotShieldCount = isGoSolo ? getRivalRiotShieldCount(gameState, 'player') : 0;
+    const cost = getGoSoloEffectiveCost(gameState, 'player', leg, isGoSolo);
     const floating = getAvailableEddies(p);
     const totalCap = getTotalAvailableEddies(p);
 
@@ -2237,7 +2241,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const missing = cost - totalCap;
         setHolocall({
           title: 'EDDIES INSUFICIENTES',
-          message: `¡Atención, Netrunner! "${leg.name}" cuesta ${cost} €$, pero tu capacidad total máxima actual es de ${totalCap} €$. Te faltan ${missing} €$ para poder desplegarla.`,
+          message: `¡Atención, Netrunner! "${leg.name}" cuesta ${cost} €$${riotShieldCount > 0 ? ` (incluye +${riotShieldCount * 2} €$ por Riot Shield rival)` : ''}, pero tu capacidad total máxima actual es de ${totalCap} €$. Te faltan ${missing} €$ para poder desplegarla.`,
           characterName: 'VIKTOR // RIPPERDOC',
           type: 'warning'
         });
@@ -3070,6 +3074,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     const p = gameState.player;
     const opp = gameState.bot;
 
+    const clearOrAdvanceModalChoice = () => {
+      if (Array.isArray(gameState.pendingModalChoiceQueue) && gameState.pendingModalChoiceQueue.length > 0) {
+        gameState.pendingModalChoice = gameState.pendingModalChoiceQueue.shift();
+      } else {
+        delete gameState.pendingModalChoice;
+      }
+    };
+
     const enqueueModalTargetSelection = (selection) => {
       if (!gameState.pendingTargetSelection) {
         gameState.pendingTargetSelection = selection;
@@ -3441,7 +3453,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       const leg = (p.legends || []).find(
         (l) => l.instanceId === choice.peekLegendId && !l.isFaceUp && !l.isOnField && !l.isRemovedFromGame
       );
-      delete gameState.pendingModalChoice;
+      clearOrAdvanceModalChoice();
       if (leg && !p.hasCalledLegendThisTurn) {
         leg.isFaceUp = true;
         p.hasCalledLegendThisTurn = true;
@@ -3485,7 +3497,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
 
     const pendingAttack = gameState.pendingAttackContinuation;
-    delete gameState.pendingModalChoice;
+    clearOrAdvanceModalChoice();
 
     if (
       pendingAttack &&
@@ -8147,7 +8159,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   {p.legends.map((leg, i) => {
                     const isTurn1Penalty = leg.isSpent && gameState.turnNumber === 1 && i < 2;
                     const isMenuOpen = legendMenuId === leg.instanceId;
-                    const legCost = leg.parsedCost || parseCardCost(leg.cost) || leg.costNum || 0;
+                    const legRiotTax = getRivalRiotShieldCount(gameState, 'player') * 2;
+                    const legCost = getGoSoloEffectiveCost(gameState, 'player', leg, true);
                     const hasGoSoloKw = hasKeyword(leg, 'Go Solo');
                     const canDeploy = canLegendDeployToField(leg);
 
@@ -8353,9 +8366,33 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                                     </span>
                                   </div>
                                   <span className="text-[8px] font-sans text-black/90 font-bold lowercase tracking-tight">
-                                    entra lista y sin lag • ataca ya
+                                    {legRiotTax > 0 ? `entra lista y sin lag • +${legRiotTax}€$ por Riot Shield rival` : 'entra lista y sin lag • ataca ya'}
                                   </span>
                                 </button>
+                              </div>
+                            )}
+
+                            {/* Resumen visual de Gears equipados en esta Leyenda */}
+                            {leg.isFaceUp && Array.isArray(leg.gear) && leg.gear.length > 0 && (
+                              <div className="mb-1.5 p-1.5 rounded bg-black/70 border border-[#FCEE0A]/40 space-y-1">
+                                <div className="text-[8px] font-black uppercase tracking-wider text-[#FCEE0A]">
+                                  🔧 EQUIPO EN LEYENDA ({leg.gear.length})
+                                </div>
+                                {leg.gear.map((g, gi) => (
+                                  <button
+                                    key={g.instanceId || `leg-menu-gear-${gi}`}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setLegendMenuId(null);
+                                      setInspectedCard(g);
+                                    }}
+                                    className="w-full text-left px-1.5 py-0.5 rounded bg-[#0c1220] hover:bg-[#162033] border border-[#FCEE0A]/30 text-[9px] text-white flex items-center justify-between gap-1 cursor-pointer"
+                                  >
+                                    <span className="truncate">{g.name}</span>
+                                    <span className="text-[8px] text-[#0dfceb] shrink-0">VER</span>
+                                  </button>
+                                ))}
                               </div>
                             )}
 
@@ -8583,11 +8620,17 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                                 }}
                                 onClick={(e) => {
                                   e.stopPropagation();
+                                  const inReact = Boolean(gameState?.pendingReaction?.attackerPlayerKey === 'bot');
+                                  const hasGearAct = getCardActivatedAbilities(g, 'player', gameState).length > 0;
+                                  if (hasGearAct && leg.isFaceUp && (isMyTurn || inReact)) {
+                                    setLegendMenuId((prev) => (prev === leg.instanceId ? null : leg.instanceId));
+                                    return;
+                                  }
                                   setInspectedCard(g);
                                 }}
                                 onContextMenu={(e) => handleCardRightClick(e, g)}
                                 className="absolute inset-0 rounded-md overflow-hidden border border-[#FCEE0A]/85 hover:border-[#0dfceb] bg-black shadow-lg cursor-pointer transition-all"
-                                title={`Gear equipado en Leyenda: ${g.name} — Clic para inspeccionar`}
+                                title={`Gear equipado en Leyenda: ${g.name} — Clic para usar o inspeccionar`}
                               >
                                 {g.image && (
                                   <img src={g.image} alt={g.name} className="w-full h-full object-cover opacity-90 hover:opacity-100" />
@@ -11262,14 +11305,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             );
         const currentBlocker = (p.field || []).find((u) => u.instanceId === reaction.blockerUnitId);
         const uncalledLegends = (p.legends || []).filter((l) => !l.isFaceUp);
-        const faceUpLegends = (p.legends || []).filter((l) => l.isFaceUp);
+        const faceUpLegends = (p.legends || []).filter((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
         const totalEddies = getTotalAvailableEddies(p);
         const quickCards = (p.hand || []).filter(
           (c) => hasKeyword(c, 'Quick') && (c.parsedCost || 0) <= totalEddies
         );
         const canCallInReaction = !p.hasCalledLegendThisTurn && uncalledLegends.length > 0 && totalEddies >= 1;
         const hasAnyQuickAbilityInReaction =
-          faceUpLegends.some((l) => getCardActivatedAbilities(l, 'player', gameState).some((ab) => ab.isQuick && ab.canActivateNow)) ||
+          faceUpLegends.some(
+            (l) =>
+              getCardActivatedAbilities(l, 'player', gameState).some((ab) => ab.isQuick && ab.canActivateNow) ||
+              (l.gear || []).some((g) => getCardActivatedAbilities(g, 'player', gameState).some((ab) => ab.isQuick && ab.canActivateNow))
+          ) ||
           (p.field || []).some(
             (u) =>
               getCardActivatedAbilities(u, 'player', gameState).some((ab) => ab.isQuick && ab.canActivateNow) ||

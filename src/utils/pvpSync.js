@@ -133,6 +133,9 @@ function mapPendingFields(state, mapKeyFn, shouldFlipAnchors = false) {
   if (state.pendingModalChoice) {
     mapModalChoiceKeys(state.pendingModalChoice, mapKeyFn);
   }
+  if (Array.isArray(state.pendingModalChoiceQueue)) {
+    state.pendingModalChoiceQueue.forEach((m) => mapModalChoiceKeys(m, mapKeyFn));
+  }
 
   if (state.pendingTargetSelection) {
     mapTargetSelectionKeys(state.pendingTargetSelection, mapKeyFn);
@@ -227,6 +230,11 @@ export function unprojectStateFromSeat(localState, mySeat = 'p1') {
   }
   if (s.pendingModalChoice && !s.pendingModalChoice.playerKey) {
     s.pendingModalChoice.playerKey = 'player';
+  }
+  if (Array.isArray(s.pendingModalChoiceQueue)) {
+    s.pendingModalChoiceQueue.forEach((m) => {
+      if (m && !m.playerKey) m.playerKey = 'player';
+    });
   }
   if (s.pendingTargetSelection && !s.pendingTargetSelection.playerKey) {
     s.pendingTargetSelection.playerKey = 'player';

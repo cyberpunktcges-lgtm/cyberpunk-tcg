@@ -23,6 +23,7 @@ import {
   playGearCard,
   callLegendFaceUp,
   playLegendToField,
+  getGoSoloEffectiveCost,
   attackRivalGigs,
   fightRivalUnit,
   resolveFight,
@@ -133,9 +134,12 @@ function evaluateProgramScore(card, bot, player, gameState) {
   // --- PROGRAMAS QUICK: reservar para Fase de Reacción (salvo Detonate si hay Gear rival) ---
   if (hasKeyword(card, 'Quick') || ['CP-021', 'CP-025', 'CP-036', 'CP-100', 'CP-112', 'CP-123', 'CP-125'].includes(cid)) {
     if (cid === 'CP-025') {
-      // Detonate: destruir Gear rival con poder <= 2
-      const hasRivalGear = oppUnits.some((u) => (u.gear || []).some((g) => (parseCardPower(g.power) || 0) <= 2));
-      return hasRivalGear ? 62 : 0;
+      // Detonate: destruir Gear rival con poder <= 2 (en Unidades o en Leyendas boca arriba)
+      const hasUnitGear = oppUnits.some((u) => (u.gear || []).some((g) => (parseCardPower(g.powerVal || g.power) || 0) <= 2));
+      const hasLegendGear = (player.legends || []).some(
+        (l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame && (l.gear || []).some((g) => (parseCardPower(g.powerVal || g.power) || 0) <= 2)
+      );
+      return hasUnitGear || hasLegendGear ? 62 : 0;
     }
     return 0; // Guardar el resto de Quick para Fase de Reacción
   }
@@ -282,7 +286,7 @@ function evaluateProgramScore(card, bot, player, gameState) {
 function chooseBestGearTarget(gear, bot, player, gameState) {
   const cid = resolveCardId(gear);
   const myUnits = bot.field || [];
-  const isSpendTriggerGear = ['CP-011', 'CP-084', 'CP-126', 'CP-151'].includes(cid);
+  const isLegendFriendlyGear = ['CP-011', 'CP-084', 'CP-089', 'CP-102', 'CP-114', 'CP-126', 'CP-151'].includes(cid);
   const grantsBlocker = hasKeyword(gear, 'Blocker');
 
   if (myUnits.length > 0) {
@@ -309,8 +313,8 @@ function chooseBestGearTarget(gear, bot, player, gameState) {
     return best;
   }
 
-  // Solo equipar en Leyenda boca arriba si es un Gear con habilidad al girar (Zetatech Faceplate, NetWatch, Rippler, Radioport)
-  if (isSpendTriggerGear) {
+  // Equipar en Leyenda boca arriba si es un Gear con efecto activo en la Zona de Leyendas
+  if (isLegendFriendlyGear) {
     return (bot.legends || []).find((l) => l.isFaceUp && !l.isRemovedFromGame && !l.isOnField) || null;
   }
   return null;
@@ -1290,10 +1294,10 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         }
       }
 
-      // Evaluar Leyendas boca arriba con Go Solo
+      // Evaluar Leyendas boca arriba con Go Solo (respetando impuesto +2 €$ de Riot Shield rival)
       for (const leg of bot.legends || []) {
         if (leg.isOnField || leg.isRemovedFromGame || !leg.isFaceUp || !hasKeyword(leg, 'Go Solo')) continue;
-        const cost = getEffectiveCardCost(leg, bot, gameState);
+        const cost = getGoSoloEffectiveCost(gameState, 'bot', leg, true);
         if (cost <= 0 || cost > rawMaxCapacity) continue;
         const power = leg.parsedPower || parseCardPower(leg.power) || 0;
         let score = 66 + power * 4;
