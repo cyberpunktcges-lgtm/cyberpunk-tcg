@@ -78,7 +78,10 @@ function mapSideInternalKeys(side, mapKeyFn) {
   if (!side || typeof side !== 'object') return side;
   if (Array.isArray(side.gigs)) {
     side.gigs.forEach((g) => {
-      if (g && g.stolenFrom) g.stolenFrom = mapKeyFn(g.stolenFrom);
+      if (!g) return;
+      if (g.stolenFrom) g.stolenFrom = mapKeyFn(g.stolenFrom);
+      if (g.originalOwner) g.originalOwner = mapKeyFn(g.originalOwner);
+      if (g.rolledBy) g.rolledBy = mapKeyFn(g.rolledBy);
     });
   }
   if (Array.isArray(side.field)) {

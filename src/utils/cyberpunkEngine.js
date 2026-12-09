@@ -1796,7 +1796,8 @@ export function attackRivalGigs(
 
     if (chosenIdx === -1) break;
     const [stolenDie] = defender.gigs.splice(chosenIdx, 1);
-    stolenDie.stolenFrom = defenderKey;
+    const origOwner = stolenDie.originalOwner || stolenDie.rolledBy || null;
+    stolenDie.stolenFrom = origOwner && origOwner === attackerPlayerKey ? null : defenderKey;
     attacker.gigs.push(stolenDie);
     stolenDice.push(stolenDie);
   }
@@ -2351,6 +2352,7 @@ export function rollInGig(state, playerKey, dieType, specificRollValue = null) {
     value: rollValue,
     rolledAtTurn: state.turnNumber,
     rolledBy: playerKey,
+    originalOwner: playerKey,
     stolenFrom: null,
     id: `${playerKey}-gig-${normDie}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   };

@@ -241,7 +241,7 @@ function PolyhedralDie({
       : isWaiting
       ? '#6b7280'
       : isStolen
-      ? '#FF003C'
+      ? '#c084fc'
       : '#0dfceb';
 
   return (
@@ -257,7 +257,7 @@ function PolyhedralDie({
         value={value}
         size={size}
         color={color}
-        selected={colorScheme === 'yellow' || colorScheme === 'red'}
+        selected={Boolean(colorScheme === 'yellow' || colorScheme === 'red' || isStolen)}
         dimmed={isWaiting}
       />
       <span
@@ -269,7 +269,7 @@ function PolyhedralDie({
             : isWaiting
             ? 'text-gray-600'
             : isStolen
-            ? 'text-[#FF003C]'
+            ? 'text-[#c084fc]'
             : 'text-[#0dfceb]'
         }`}
       >
@@ -3936,8 +3936,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           // REGLA OFICIAL: Intercambia los DADOS DE GIG completos entre ambos jugadores
           p.gigs[fIdx] = rivalGig;
           opp.gigs[rIdx] = friendlyGig;
-          rivalGig.stolenFrom = 'bot';
-          friendlyGig.stolenFrom = 'player';
+          rivalGig.stolenFrom = rivalGig.originalOwner && rivalGig.originalOwner === 'player' ? null : 'bot';
+          friendlyGig.stolenFrom = friendlyGig.originalOwner && friendlyGig.originalOwner === 'bot' ? null : 'player';
           const icon = sel.sourceCardId === 'CP-045' ? '🏯' : '🚁';
           gameState.actionLog.unshift(
             `${icon} [${sel.sourceCardName}] Intercambió tu Gig ${friendlyGig.die.toUpperCase()} (valor ${friendlyGig.value}) por el Gig ${rivalGig.die.toUpperCase()} del rival (valor ${rivalGig.value}).`
@@ -3950,7 +3950,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       const { index: rIdx } = findGigByInfo(opp, targetData);
       if (rIdx !== -1) {
         const [stolenDie] = opp.gigs.splice(rIdx, 1);
-        stolenDie.stolenFrom = 'bot';
+        stolenDie.stolenFrom = stolenDie.originalOwner && stolenDie.originalOwner === 'player' ? null : 'bot';
         p.gigs.push(stolenDie);
         gameState.actionLog.unshift(
           `🦾 [${sel.sourceCardName}] ¡Robo extra! Arrebatas el Gig ${String(stolenDie.die).toUpperCase()} (Valor ${stolenDie.value}) al rival.`
@@ -7358,6 +7358,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                               ? 'cursor-pointer hover:scale-120 ring-2 ring-[#0dfceb] bg-[#0dfceb]/15 animate-pulse rounded p-0.5'
                               : canAttackGigs
                               ? 'cursor-pointer hover:scale-120 ring-1 ring-[#FCEE0A]/80 rounded p-0.5'
+                              : gig.stolenFrom
+                              ? 'ring-2 ring-[#a855f7] bg-[#a855f7]/15 rounded p-0.5 shadow-[0_0_12px_rgba(168,85,247,0.7)]'
                               : ''
                           }`}
                           title={
@@ -7365,15 +7367,15 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                               ? `¡Haz clic para seleccionar Gig Rival ${gig.die.toUpperCase()} (Valor: ${gig.value})!`
                               : canAttackGigs
                               ? `¡Haz clic para robar este dado ${gig.die.toUpperCase()} (Valor: ${gig.value})!`
-                              : `Dado ${gig.die.toUpperCase()} del Rival (Valor: ${gig.value})`
+                              : `Dado ${gig.die.toUpperCase()} del Rival (Valor: ${gig.value})${gig.stolenFrom ? ' - ¡Robado!' : ''}`
                           }
                         >
                           <CyberDieShape
                             dieType={gig.die}
                             value={gig.value}
                             size={canAttackGigs || isMobGigEligible ? 38 : 34}
-                            color={isMobGigSelected ? '#FCEE0A' : isMobGigEligible ? '#0dfceb' : gig.rolledAtTurn === gameState.turnNumber ? '#FCEE0A' : gig.stolenFrom ? '#0dfceb' : '#FF003C'}
-                            selected={Boolean(canAttackGigs || isMobGigEligible || isMobGigSelected || gig.rolledAtTurn === gameState.turnNumber)}
+                            color={isMobGigSelected ? '#FCEE0A' : isMobGigEligible ? '#0dfceb' : gig.stolenFrom ? '#c084fc' : gig.rolledAtTurn === gameState.turnNumber ? '#FCEE0A' : '#FF003C'}
+                            selected={Boolean(canAttackGigs || isMobGigEligible || isMobGigSelected || gig.rolledAtTurn === gameState.turnNumber || gig.stolenFrom)}
                             showProgressBar
                           />
                         </div>
@@ -8505,15 +8507,15 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     p.gigs.map((gig, idx) => (
                       <div
                         key={idx}
-                        className="transition-transform hover:scale-110"
+                        className={`transition-transform hover:scale-110 ${gig.stolenFrom ? 'ring-2 ring-[#a855f7] bg-[#a855f7]/15 rounded p-0.5 shadow-[0_0_12px_rgba(168,85,247,0.7)]' : ''}`}
                         title={`Dado ${gig.die.toUpperCase()} (Valor: ${gig.value})${gig.stolenFrom ? ' - ¡Robado al Rival!' : ''}`}
                       >
                         <CyberDieShape
                           dieType={gig.die}
                           value={gig.value}
                           size={34}
-                          color={gig.rolledAtTurn === gameState.turnNumber ? '#FCEE0A' : gig.stolenFrom ? '#FCEE0A' : '#0dfceb'}
-                          selected={gig.rolledAtTurn === gameState.turnNumber}
+                          color={gig.stolenFrom ? '#c084fc' : gig.rolledAtTurn === gameState.turnNumber ? '#FCEE0A' : '#0dfceb'}
+                          selected={Boolean(gig.rolledAtTurn === gameState.turnNumber || gig.stolenFrom)}
                           showProgressBar
                         />
                       </div>

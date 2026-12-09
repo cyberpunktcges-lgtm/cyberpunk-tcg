@@ -353,6 +353,8 @@ export function CyberRightGigsRail({
                           ? 'ring-2 ring-[#FCEE0A] bg-[#FCEE0A]/15 scale-110'
                           : isTargetEligible
                           ? 'ring-2 ring-[#0dfceb] bg-[#0dfceb]/15 animate-pulse'
+                          : gig.stolenFrom
+                          ? 'ring-2 ring-[#a855f7] bg-[#a855f7]/15 shadow-[0_0_18px_rgba(168,85,247,0.7)]'
                           : isRolledThisTurn
                           ? 'ring-2 ring-[#FCEE0A]/90 bg-[#FCEE0A]/12 shadow-[0_0_20px_rgba(252,238,10,0.65)]'
                           : ''
@@ -360,16 +362,22 @@ export function CyberRightGigsRail({
                       title={
                         isTargetEligible
                           ? `Clic para seleccionar Gig Rival ${gig.die.toUpperCase()} (Valor ${gig.value})`
+                          : gig.stolenFrom
+                          ? `⚡ Dado robado: ${gig.die.toUpperCase()} (Valor ${gig.value})`
                           : isRolledThisTurn
                           ? `🎲 Recién lanzado este turno: ${gig.die.toUpperCase()} (Valor ${gig.value})`
                           : `Gig Rival ${gig.die.toUpperCase()} (Valor ${gig.value})`
                       }
                     >
-                      {isRolledThisTurn && !isTargetSelected && (
+                      {gig.stolenFrom && !isTargetSelected ? (
+                        <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-20 px-1 py-0.2 bg-[#a855f7] text-white font-mono font-black text-[7px] uppercase tracking-wider rounded-sm shadow-[0_0_10px_#a855f7] whitespace-nowrap">
+                          ROBADO
+                        </span>
+                      ) : isRolledThisTurn && !isTargetSelected ? (
                         <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-20 px-1 py-0.2 bg-[#FCEE0A] text-[#070a10] font-mono font-black text-[7px] uppercase tracking-wider rounded-sm shadow-[0_0_10px_#FCEE0A] whitespace-nowrap animate-pulse">
                           ★ T{turnNumber}
                         </span>
-                      )}
+                      ) : null}
                       <CyberDieShape
                         dieType={gig.die}
                         value={gig.value}
@@ -380,10 +388,10 @@ export function CyberRightGigsRail({
                             : isTargetEligible
                             ? '#0dfceb'
                             : gig.stolenFrom
-                            ? '#0dfceb'
+                            ? '#c084fc'
                             : '#FF003C'
                         }
-                        selected={canAttackGigs || isTargetEligible || isTargetSelected || isRolledThisTurn}
+                        selected={Boolean(canAttackGigs || isTargetEligible || isTargetSelected || isRolledThisTurn || gig.stolenFrom)}
                         showProgressBar
                       />
                     </button>
@@ -561,6 +569,8 @@ export function CyberRightGigsRail({
                           ? 'ring-2 ring-[#FCEE0A] bg-[#FCEE0A]/15 scale-110'
                           : isTargetEligible
                           ? 'ring-2 ring-[#0dfceb] bg-[#0dfceb]/15 animate-pulse'
+                          : gig.stolenFrom
+                          ? 'ring-2 ring-[#a855f7] bg-[#a855f7]/15 shadow-[0_0_18px_rgba(168,85,247,0.7)]'
                           : isRolledThisTurn
                           ? 'ring-2 ring-[#FCEE0A]/90 bg-[#FCEE0A]/12 shadow-[0_0_20px_rgba(252,238,10,0.65)]'
                           : ''
@@ -568,16 +578,22 @@ export function CyberRightGigsRail({
                       title={
                         isTargetEligible
                           ? `Clic para seleccionar tu Gig ${gig.die.toUpperCase()} (Valor ${gig.value})`
+                          : gig.stolenFrom
+                          ? `⚡ Dado robado al rival: ${gig.die.toUpperCase()} (Valor ${gig.value})`
                           : isRolledThisTurn
                           ? `🎲 Recién lanzado este turno: ${gig.die.toUpperCase()} (Valor ${gig.value})`
                           : `Tu Gig ${gig.die.toUpperCase()} (Valor ${gig.value})`
                       }
                     >
-                      {isRolledThisTurn && !isTargetSelected && (
+                      {gig.stolenFrom && !isTargetSelected ? (
+                        <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-20 px-1 py-0.2 bg-[#a855f7] text-white font-mono font-black text-[7px] uppercase tracking-wider rounded-sm shadow-[0_0_10px_#a855f7] whitespace-nowrap">
+                          ROBADO
+                        </span>
+                      ) : isRolledThisTurn && !isTargetSelected ? (
                         <span className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-20 px-1 py-0.2 bg-[#FCEE0A] text-[#070a10] font-mono font-black text-[7px] uppercase tracking-wider rounded-sm shadow-[0_0_10px_#FCEE0A] whitespace-nowrap animate-pulse">
                           ★ T{turnNumber}
                         </span>
-                      )}
+                      ) : null}
                       <CyberDieShape
                         dieType={gig.die}
                         value={gig.value}
@@ -588,10 +604,10 @@ export function CyberRightGigsRail({
                             : isTargetEligible
                             ? '#0dfceb'
                             : gig.stolenFrom
-                            ? '#FF003C'
+                            ? '#c084fc'
                             : '#0dfceb'
                         }
-                        selected={isTargetEligible || isTargetSelected || isRolledThisTurn}
+                        selected={Boolean(isTargetEligible || isTargetSelected || isRolledThisTurn || gig.stolenFrom)}
                         showProgressBar
                       />
                     </button>
