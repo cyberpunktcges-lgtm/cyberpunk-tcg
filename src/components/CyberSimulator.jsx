@@ -135,6 +135,7 @@ import {
   getNumericUnitPower,
   parseCardCost,
   getUnitPowerBreakdown,
+  getAttackPowerBonus,
   syncRoyceTurnPassiveBonus,
   isCardVendible,
   toggleEddieSpent,
@@ -2461,11 +2462,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         targetType === 'UNIT' && targetUnitId
           ? (gameState[defenderSideKey]?.field || []).find((u) => u.instanceId === targetUnitId)
           : null;
+      const pvpAtkBonus = getAttackPowerBonus(attackerUnit, gameState[attackerSideKey]);
+      const pvpEffectiveAtkPower = Math.max(0, (attackerUnit.currentPower || 0) + pvpAtkBonus.bonus);
       gameState.pendingReaction = {
         attackerPlayerKey: attackerSideKey,
         attackerUnitId: attackerUnit.instanceId,
         attackerName: attackerUnit.name,
-        attackerPower: attackerUnit.currentPower,
+        attackerPower: pvpEffectiveAtkPower,
+        attackerBonusNotes: pvpAtkBonus.notes,
         attackerImage: attackerUnit.image,
         targetType,
         targetUnitId: targetUnitId || null,
@@ -2520,14 +2524,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         }
       } else {
         const botGigs = gameState.bot?.gigs || [];
-        const liveGigsToSteal = calculateGigsToSteal(attackerUnit.currentPower || 0);
+        const aiAtkBonus = getAttackPowerBonus(attackerUnit, gameState[attackerSideKey]);
+        const effectiveAtkPower = Math.max(0, (attackerUnit.currentPower || 0) + aiAtkBonus.bonus);
+        const liveGigsToSteal = calculateGigsToSteal(effectiveAtkPower);
         const isAttackerLegend =
           attackerUnit.officialType === 'LEGEND' ||
           attackerUnit.isLegendUnit ||
           Boolean(attackerUnit.isLegend);
         const isGigStealable = (g) => {
-          if (gameState.bot?.chromeFangProtectionActive && (g.value || 0) > (attackerUnit.currentPower || 0)) return false;
-          if (gameState.bot?.westbrookProtectionActive && isAttackerLegend && (g.value || 0) < (attackerUnit.currentPower || 0)) return false;
+          if (gameState.bot?.chromeFangProtectionActive && (g.value || 0) > effectiveAtkPower) return false;
+          if (gameState.bot?.westbrookProtectionActive && isAttackerLegend && (g.value || 0) < effectiveAtkPower) return false;
           return true;
         };
         const stealableEntries = botGigs
@@ -2675,8 +2681,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     executeCardSpentTriggers(gameState, 'player', selectedFieldUnit);
     executeUnitAttackTrigger(gameState, 'player', selectedFieldUnit);
 
+    const declAtkBonus = getAttackPowerBonus(selectedFieldUnit, gameState.player);
+    const declEffPower = Math.max(0, (selectedFieldUnit.currentPower || 0) + declAtkBonus.bonus);
+    const declBonusTxt = declAtkBonus.notes.length > 0 ? ` (${declAtkBonus.notes.join(', ')})` : '';
     gameState.actionLog.unshift(
-      `⚔️ [FASE 1: DECLARACIÓN DE ATAQUE] ${gameState.player.name} gira a "${selectedFieldUnit.name}" [Fuerza: ${selectedFieldUnit.currentPower}] y ataca a ${targetDesc}. (Trigger ATTACK ejecutado).`
+      `⚔️ [FASE 1: DECLARACIÓN DE ATAQUE] ${gameState.player.name} gira a "${selectedFieldUnit.name}" [Fuerza: ${declEffPower}${declBonusTxt}] y ataca a ${targetDesc}. (Trigger ATTACK ejecutado).`
     );
 
     // Si el trigger de ataque disparó una elección interactiva (cartas, modal o selección de objetivo), pausar combate
@@ -4448,14 +4457,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             delete attackerUnit.hasTriggeredAttackThisDeclaration;
           } else {
             const defenderGigs = gameState.player?.gigs || [];
-            const liveGigsToSteal = calculateGigsToSteal(attackerUnit.currentPower || 0);
+            const pvpPassBonus = getAttackPowerBonus(attackerUnit, gameState.bot);
+            const effectiveAtkPower = Math.max(0, (attackerUnit.currentPower || 0) + pvpPassBonus.bonus);
+            const liveGigsToSteal = calculateGigsToSteal(effectiveAtkPower);
             const isAttackerLegend =
               attackerUnit.officialType === 'LEGEND' ||
               attackerUnit.isLegendUnit ||
               Boolean(attackerUnit.isLegend);
             const isGigStealable = (g) => {
-              if (gameState.player?.chromeFangProtectionActive && (g.value || 0) > (attackerUnit.currentPower || 0)) return false;
-              if (gameState.player?.westbrookProtectionActive && isAttackerLegend && (g.value || 0) < (attackerUnit.currentPower || 0)) return false;
+              if (gameState.player?.chromeFangProtectionActive && (g.value || 0) > effectiveAtkPower) return false;
+              if (gameState.player?.westbrookProtectionActive && isAttackerLegend && (g.value || 0) < effectiveAtkPower) return false;
               return true;
             };
             const stealableEntries = defenderGigs
@@ -5601,7 +5612,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     canUnitAttack(selectedFieldUnit, p, gameState, 'GIGS') &&
     bot.gigs &&
     bot.gigs.length > 0;
-  const gigsToSteal = canAttackGigs ? calculateGigsToSteal(selectedFieldUnit.currentPower) : 0;
+  const gigsToSteal = canAttackGigs ? calculateGigsToSteal((selectedFieldUnit.currentPower || 0) + getAttackPowerBonus(selectedFieldUnit, p).bonus) : 0;
 
   // Resolver imagen y texto oficial completo de la carta origen del trigger/habilidad
   const resolveSourceCardMeta = (cardId, cardName, fallbackImage = '') => {
@@ -7699,21 +7710,35 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                             </div>
                           )}
 
-                          {/* Insignia de Poder en vivo (solo cuando tiene Buff verde o Debuff rojo para no tapar el número impreso) */}
+                          {/* Insignia de Poder en vivo (Buff/Debuff + bono pasivo al atacar ej. Saburo +1 / Saul +2) */}
                           {(() => {
                             const pb = getUnitPowerBreakdown(unit);
-                            if (pb.status === 'base') return null;
+                            const atkPassive = getAttackPowerBonus(unit, bot);
+                            const hasAtkBonus = atkPassive.bonus > 0;
+                            if (pb.status === 'base' && !hasAtkBonus) return null;
                             const badgeClass =
                               pb.status === 'debuffed'
                                 ? 'bg-[#FF003C] text-white border border-white shadow-[0_0_12px_#FF003C]'
                                 : 'bg-[#00FF9C] text-[#070a10] border border-white shadow-[0_0_12px_rgba(0,255,156,0.8)]';
                             return (
-                              <div
-                                title={pb.tooltip}
-                                className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded-sm font-mono font-black text-xs z-20 ${badgeClass}`}
-                              >
-                                {String(pb.currentPower).padStart(2, "0")}
-                              </div>
+                              <>
+                                {hasAtkBonus && (
+                                  <div
+                                    title={`Al atacar: ${atkPassive.notes.join(', ')} (Fuerza atacando: ${pb.currentPower + atkPassive.bonus})`}
+                                    className="absolute top-1 right-1 px-1 py-0.5 rounded-sm bg-[#FF003C] text-[#FCEE0A] border border-[#FCEE0A] font-mono font-black text-[8px] leading-none z-20 shadow-[0_0_10px_rgba(255,0,60,0.85)] pointer-events-none"
+                                  >
+                                    +{atkPassive.bonus} ATK
+                                  </div>
+                                )}
+                                {pb.status !== 'base' && (
+                                  <div
+                                    title={pb.tooltip}
+                                    className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded-sm font-mono font-black text-xs z-20 ${badgeClass}`}
+                                  >
+                                    {String(pb.currentPower).padStart(2, "0")}
+                                  </div>
+                                )}
+                              </>
                             );
                           })()}
 
@@ -7896,7 +7921,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   })()}
 
                   {canUnitAttack(selectedFieldUnit, p, gameState, 'GIGS') && (() => {
-                    const gigsToStealNow = calculateGigsToSteal(selectedFieldUnit.currentPower);
+                    const atkBonusNow = getAttackPowerBonus(selectedFieldUnit, p);
+                    const gigsToStealNow = calculateGigsToSteal((selectedFieldUnit.currentPower || 0) + atkBonusNow.bonus);
                     const hasGigs = bot.gigs.length > 0;
                     return (
                       <button
@@ -8251,21 +8277,35 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                             );
                           })()}
 
-                          {/* Insignia de Poder en vivo (solo cuando hay Buff verde o Debuff rojo) */}
+                          {/* Insignia de Poder en vivo (Buff/Debuff + bono pasivo al atacar ej. Saburo +1 / Saul +2) */}
                           {(() => {
                             const pb = getUnitPowerBreakdown(unit);
-                            if (pb.status === 'base') return null;
+                            const atkPassive = getAttackPowerBonus(unit, p);
+                            const hasAtkBonus = atkPassive.bonus > 0;
+                            if (pb.status === 'base' && !hasAtkBonus) return null;
                             const badgeClass =
                               pb.status === 'debuffed'
                                 ? 'bg-[#FF003C] text-white border border-white shadow-[0_0_12px_#FF003C]'
                                 : 'bg-[#00FF9C] text-[#070a10] border border-white shadow-[0_0_12px_rgba(0,255,156,0.8)]';
                             return (
-                              <div
-                                title={pb.tooltip}
-                                className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded-sm font-mono font-black text-xs z-20 ${badgeClass}`}
-                              >
-                                {String(pb.currentPower).padStart(2, "0")}
-                              </div>
+                              <>
+                                {hasAtkBonus && (
+                                  <div
+                                    title={`Al atacar: ${atkPassive.notes.join(', ')} (Fuerza atacando: ${pb.currentPower + atkPassive.bonus})`}
+                                    className="absolute top-1 right-1 px-1 py-0.5 rounded-sm bg-[#FF003C] text-[#FCEE0A] border border-[#FCEE0A] font-mono font-black text-[8px] leading-none z-20 shadow-[0_0_10px_rgba(255,0,60,0.85)] pointer-events-none"
+                                  >
+                                    +{atkPassive.bonus} ATK
+                                  </div>
+                                )}
+                                {pb.status !== 'base' && (
+                                  <div
+                                    title={pb.tooltip}
+                                    className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded-sm font-mono font-black text-xs z-20 ${badgeClass}`}
+                                  >
+                                    {String(pb.currentPower).padStart(2, "0")}
+                                  </div>
+                                )}
+                              </>
                             );
                           })()}
 
@@ -11775,7 +11815,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         !gameState.pendingCardChoice && (() => {
         const reaction = gameState.pendingReaction;
         const liveAttacker = (bot.field || []).find((u) => u.instanceId === reaction.attackerUnitId);
-        const liveAttackerPower = liveAttacker?.currentPower ?? reaction.attackerPower ?? 0;
+        const liveAttackerBonus = liveAttacker ? getAttackPowerBonus(liveAttacker, bot) : { bonus: 0, notes: [] };
+        const liveAttackerPower = liveAttacker ? Math.max(0, (liveAttacker.currentPower || 0) + liveAttackerBonus.bonus) : (reaction.attackerPower ?? 0);
         // REGLA OFICIAL: Las unidades con Blocker pueden bloquear aunque tengan Lag (solo deben estar Ready/no giradas),
         // salvo que el atacante sea imbloqueable (ej: CP-081 MT0D12 Flathead con menor Street Cred).
         const attackerIsUnblockable = Boolean(liveAttacker && !canUnitBeBlocked(liveAttacker, 'bot', gameState));

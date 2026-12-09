@@ -1802,8 +1802,9 @@ export function attackRivalGigs(
   }
 
   const diceNames = stolenDice.map((d) => `${d.die.toUpperCase()} (Valor: ${d.value})`).join(', ');
+  const atkBonusLabel = atkBonusInfo.notes.length > 0 ? ` (${atkBonusInfo.notes.join(', ')})` : '';
   state.actionLog.unshift(
-    `💎 [FASE 4: ROBO DE GIGS] ¡ASALTO EXITOSO! "${unit.name}" [Fuerza: ${unit.currentPower}] asalta los Gigs de ${defender.name} y ROBA ${countToSteal} Gig(s): ${diceNames}.`
+    `💎 [FASE 4: ROBO DE GIGS] ¡ASALTO EXITOSO! "${unit.name}" [Fuerza: ${effectiveAttackPower}${atkBonusLabel}] asalta los Gigs de ${defender.name} y ROBA ${countToSteal} Gig(s): ${diceNames}.`
   );
 
   // Trigger pasivo CP-033 Evelyn Parker // Beautiful Enigma:
@@ -1976,8 +1977,14 @@ export function getAttackPowerBonus(unit, ownerSide) {
   let bonus = 0;
   const notes = [];
 
-  const unitMeta = `${unit.traits || ''} ${unit.cardType || ''} ${unit.faction || ''} ${unit.name || ''}`;
-  if (/\bARASAKA\b/i.test(unitMeta)) {
+  const clsStr = Array.isArray(unit.classification) ? unit.classification.join(' ') : String(unit.classification || '');
+  const unitMeta = `${unit.traits || ''} ${unit.cardType || ''} ${unit.faction || ''} ${clsStr} ${unit.name || ''}`;
+  const isArasakaUnit =
+    /\bARASAKA\b/i.test(unitMeta) ||
+    ['CP-002', 'CP-003', 'CP-012', 'CP-035', 'CP-040', 'CP-041', 'CP-042', 'CP-045', 'CP-046', 'CP-076', 'CP-111', 'CP-113', 'CP-148', 'CP-149'].includes(
+      String(unit.id || '').toUpperCase()
+    );
+  if (isArasakaUnit) {
     const saburoCount = (ownerSide.legends || []).filter(
       (l) =>
         l.isFaceUp &&
