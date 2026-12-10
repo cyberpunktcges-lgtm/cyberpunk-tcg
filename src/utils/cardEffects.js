@@ -457,9 +457,9 @@ function _executeCardSpentTriggers(state, playerKey, spentCard) {
       return;
     }
     const topCard = p.deck[0];
-    if (playerKey === 'player') {
+    if (isHumanSide(state, playerKey)) {
       queueModalChoice(state, {
-        playerKey: 'player',
+        playerKey,
         sourceCardId: 'CP-126',
         sourceCardName: 'Tetratronic Rippler',
         sourceCardImage: gearCard.image || spentCard.image,
@@ -511,8 +511,9 @@ function _executeCardSpentTriggers(state, playerKey, spentCard) {
       );
       return;
     }
-    if (playerKey === 'player') {
+    if (isHumanSide(state, playerKey)) {
       queueTargetSelection(state, {
+        playerKey,
         actionType: 'CALL_LEGEND_FREE',
         radioportMode: true,
         sourceCardId: 'CP-011',
@@ -554,8 +555,9 @@ function _executeCardSpentTriggers(state, playerKey, spentCard) {
       );
       return;
     }
-    if (playerKey === 'player') {
+    if (isHumanSide(state, playerKey)) {
       queueTargetSelection(state, {
+        playerKey,
         actionType: 'ADJUST_GIG',
         sourceCardId: 'CP-151',
         sourceCardName: 'Zetatech Faceplate',
@@ -607,8 +609,9 @@ export function executeOnGigsStolenTriggers(state, attackerPlayerKey, attackerUn
       const gigIdx = (attacker.gigs || []).indexOf(stolenDie);
       if (gigIdx === -1) return;
       const maxFace = getGigMaxFace(stolenDie);
-      if (attackerPlayerKey === 'player') {
+      if (isHumanSide(state, attackerPlayerKey)) {
         queueTargetSelection(state, {
+          playerKey: attackerPlayerKey,
           actionType: 'ADJUST_GIG',
           sourceCardId: 'CP-136',
           sourceCardName: 'V // Roamer of the Badlands',
@@ -621,7 +624,7 @@ export function executeOnGigsStolenTriggers(state, attackerPlayerKey, attackerUn
           maxDelta: 5,
           allowZero: true,
           targetScope: 'SPECIFIC_GIG',
-          onlyGig: { owner: 'player', gigIndex: gigIdx, die: String(stolenDie.die).toLowerCase() }
+          onlyGig: { owner: attackerPlayerKey, gigIndex: gigIdx, die: String(stolenDie.die).toLowerCase() }
         });
       } else {
         const oldVal = stolenDie.value;
@@ -641,8 +644,9 @@ export function executeOnGigsStolenTriggers(state, attackerPlayerKey, attackerUn
       for (let k = 0; k < stolenD6Count; k++) {
         const totalGigs = (attacker.gigs || []).length + (defender.gigs || []).length;
         if (totalGigs === 0) break;
-        if (attackerPlayerKey === 'player') {
+        if (isHumanSide(state, attackerPlayerKey)) {
           queueTargetSelection(state, {
+            playerKey: attackerPlayerKey,
             actionType: 'ADJUST_GIG',
             sourceCardId: 'CP-001',
             sourceCardName: '6th Street Recruits',
@@ -670,6 +674,13 @@ export function executeOnGigsStolenTriggers(state, attackerPlayerKey, attackerUn
     });
   }
 
+  // 2b. CP-065 Maelstrom Goons: "When this Unit steals a Gig, if it's equipped, a Rival discards 1."
+  if (attackerId === 'CP-065' && Array.isArray(attackerUnit.gear) && attackerUnit.gear.length > 0) {
+    stolenDice.forEach(() => {
+      discardCards(defender, 1, state, 'Maelstrom Goons', attackerUnit.image);
+    });
+  }
+
   // 3. CP-039 Gorilla Arms: "The first time this Unit steals 1 or more Gigs each turn, steal a rival Gig with a value not shared by a friendly Gig."
   if (!options.isGorillaBonus && !attackerUnit.usedGorillaArmsThisTurn) {
     const gorillaGear = (attackerUnit.gear || []).find((g) => resolveCardId(g) === 'CP-039');
@@ -685,8 +696,9 @@ export function executeOnGigsStolenTriggers(state, attackerPlayerKey, attackerUn
         state.actionLog.unshift(
           `🦾 [Gorilla Arms] "${attackerUnit.name}" robó Gig(s), pero el rival no tiene ningún Gig adicional cuyo valor no compartas ya.`
         );
-      } else if (attackerPlayerKey === 'player') {
+      } else if (isHumanSide(state, attackerPlayerKey)) {
         queueTargetSelection(state, {
+          playerKey: attackerPlayerKey,
           actionType: 'STEAL_RIVAL_GIG',
           sourceCardId: 'CP-039',
           sourceCardName: 'Gorilla Arms',
@@ -705,7 +717,8 @@ export function executeOnGigsStolenTriggers(state, attackerPlayerKey, attackerUn
         });
         const [bonusDie] = defender.gigs.splice(bestIdx, 1);
         if (bonusDie) {
-          bonusDie.stolenFrom = defenderKey;
+          const origOwner = bonusDie.originalOwner || bonusDie.rolledBy || null;
+          bonusDie.stolenFrom = origOwner && origOwner === attackerPlayerKey ? null : defenderKey;
           attacker.gigs.push(bonusDie);
           state.actionLog.unshift(
             `🦾 [Gorilla Arms Rival] ¡Robo extra! "${attackerUnit.name}" roba además tu Gig ${String(bonusDie.die).toUpperCase()} (Valor ${bonusDie.value}).`
@@ -4609,8 +4622,9 @@ function _executeBlockerUsedTrigger(state, defenderKey, blockerUnit) {
   if (blockerId === 'CP-061') {
     const totalGigs = (def.gigs || []).length + (opp.gigs || []).length;
     if (totalGigs > 0) {
-      if (defenderKey === 'player') {
+      if (isHumanSide(state, defenderKey)) {
         queueTargetSelection(state, {
+          playerKey: defenderKey,
           actionType: 'ADJUST_GIG',
           sourceCardId: 'CP-061',
           sourceCardName: 'La Llorona // Ghost of the Past',
