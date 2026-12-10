@@ -389,6 +389,10 @@ export default function CyberPvpSideboardModal({
                         <button
                           type="button"
                           onClick={() => onInspectCard && onInspectCard(full)}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            if (onInspectCard) onInspectCard(full);
+                          }}
                           className="flex items-center gap-2 min-w-0 text-left cursor-pointer flex-1"
                         >
                           {full.image && (

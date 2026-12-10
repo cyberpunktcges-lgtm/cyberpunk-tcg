@@ -10643,14 +10643,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         </div>
       )}
 
-      {/* 2. MODAL FLOTANTE DE INSPECCIÓN HD CON VOLTEO ANVERSO / REVERSO */}
+      {/* 2. MODAL FLOTANTE DE INSPECCIÓN HD CON VOLTEO ANVERSO / REVERSO (SIEMPRE POR ENCIMA DE CUALQUIER MODAL INTERACTIVO) */}
       {inspectedCard && (() => {
         const isLeg = isLegendCard(inspectedCard);
         const backSrc = isLeg ? '/images/back_leyenda.jpg' : '/images/back_normal.png';
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-[#000000]/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 font-mono select-none"
+            className="fixed inset-0 z-[95] bg-[#000000]/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 font-mono select-none"
             onClick={() => {
               setInspectedCard(null);
               setIsInspectedFlipped(false);
@@ -10726,6 +10726,39 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           </div>
         );
       })()}
+
+      {/* 2.1. VISOR FLOTANTE DE HOVER EN GRANDE POR ENCIMA DE MODALES INTERACTIVOS (ELECCIONES, TRASH, RIVER WARD, ETC.) */}
+      {!inspectedCard &&
+        hoveredCard?.image &&
+        (hasOwnPendingCardChoice ||
+          hasOwnPendingModalChoice ||
+          Boolean(pendingLegendGearModal) ||
+          Boolean(viewingTrashModal) ||
+          Boolean(pendingGigTheft)) && (
+          <div className="fixed left-3 xl:left-6 top-1/2 -translate-y-1/2 z-[85] pointer-events-none hidden lg:flex flex-col w-64 xl:w-72 bg-[#070a10]/96 border-2 border-[#0dfceb] p-2.5 shadow-[0_0_45px_rgba(13,252,235,0.45)] backdrop-blur-md font-mono select-none rounded-sm">
+            <div className="flex items-center justify-between gap-2 border-b border-[#0dfceb]/35 pb-1.5 mb-2">
+              <span className="text-[11px] font-black text-[#0dfceb] uppercase truncate">
+                {hoveredCard.name || 'Carta'}
+              </span>
+              <span className="text-[8px] font-black text-[#FCEE0A] uppercase shrink-0">
+                KIROSHI ZOOM
+              </span>
+            </div>
+            <div className="w-full aspect-[7/10] bg-black rounded overflow-hidden border border-white/15">
+              <img
+                src={hoveredCard.image}
+                alt={hoveredCard.name || 'Carta'}
+                className="w-full h-full object-contain"
+              />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between text-[9px] text-gray-400">
+              <span className="uppercase truncate">
+                {hoveredCard.officialType || hoveredCard.cardType || 'CARTA'}
+              </span>
+              <span className="text-[#FCEE0A] font-bold shrink-0">Clic der: HD</span>
+            </div>
+          </div>
+        )}
 
       {/* 3. MODAL FLOTANTE DE REGISTRO DE COMBATE (TERMINAL NETWATCH) */}
       {showLogModal && (
@@ -12331,6 +12364,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               <div className="bg-[#000000] border border-[#0dfceb]/40 p-3 rounded flex items-center gap-3">
                 {choice.sourceCardImage && (
                   <div
+                    onMouseEnter={() => setHoveredCard({ name: choice.sourceCardName, image: choice.sourceCardImage })}
+                    onMouseLeave={() => setHoveredCard(null)}
                     onClick={() => handleCardRightClick(null, { name: choice.sourceCardName, image: choice.sourceCardImage })}
                     onContextMenu={(e) => handleCardRightClick(e, { name: choice.sourceCardName, image: choice.sourceCardImage })}
                     className="w-12 h-16 rounded border border-[#0dfceb] overflow-hidden shrink-0 bg-black cursor-pointer hover:scale-105 transition-transform"
@@ -12583,6 +12618,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               <div className="bg-[#000000] border border-[#0dfceb]/40 p-3 rounded flex items-center gap-3">
                 {choice.sourceCardImage && (
                   <div
+                    onMouseEnter={() => setHoveredCard({ name: choice.sourceCardName, image: choice.sourceCardImage })}
+                    onMouseLeave={() => setHoveredCard(null)}
                     onClick={() => handleCardRightClick(null, { name: choice.sourceCardName, image: choice.sourceCardImage })}
                     onContextMenu={(e) => handleCardRightClick(e, { name: choice.sourceCardName, image: choice.sourceCardImage })}
                     className="w-14 h-20 rounded border border-[#0dfceb] overflow-hidden shrink-0 bg-black cursor-pointer hover:scale-105 transition-transform"
@@ -12618,6 +12655,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         }}
                         onMouseLeave={() => setHoveredCard(null)}
                         onClick={() => setInspectedCard(rc)}
+                        onContextMenu={(e) => handleCardRightClick(e, rc)}
                         className="flex flex-col items-center gap-1 cursor-pointer group w-24 sm:w-28"
                         title="Clic para ampliar carta"
                       >
@@ -13034,6 +13072,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                             selectedGearId: g.instanceId
                           }))
                         }
+                        onMouseEnter={() => {
+                          setHoveredCard(g);
+                          setPreviewCard(g);
+                        }}
+                        onMouseLeave={() => setHoveredCard(null)}
                         onContextMenu={(e) => handleCardRightClick(e, g)}
                         className={`p-2 rounded border-2 transition-all cursor-pointer flex flex-col justify-between ${
                           isSelected
@@ -13076,6 +13119,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                                 selectedTargetUnitId: u.instanceId
                               }))
                             }
+                            onMouseEnter={() => {
+                              setHoveredCard(u);
+                              setPreviewCard(u);
+                            }}
+                            onMouseLeave={() => setHoveredCard(null)}
                             onContextMenu={(e) => handleCardRightClick(e, u)}
                             className={`p-2 rounded border-2 transition-all cursor-pointer flex items-center gap-2 ${
                               isSelected
@@ -13112,6 +13160,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                                 selectedTargetUnitId: legCard.instanceId
                               }))
                             }
+                            onMouseEnter={() => {
+                              setHoveredCard(legCard);
+                              setPreviewCard(legCard);
+                            }}
+                            onMouseLeave={() => setHoveredCard(null)}
                             onContextMenu={(e) => handleCardRightClick(e, legCard)}
                             className={`p-2 rounded border-2 transition-all cursor-pointer flex items-center gap-2 ${
                               isSelected
