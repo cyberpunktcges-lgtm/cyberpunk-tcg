@@ -384,12 +384,12 @@ export default function CyberDeckSelectorModal({
         })()}
 
         {/* Contenido dividido en 2 columnas: Tu Personaje & Mazo (Izquierda) / Rival & Mazo (Derecha) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-3 overflow-y-auto cyber-scrollbar flex-1 pr-1 my-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-3 overflow-y-auto cyber-scrollbar flex-1 min-h-0 pr-1 my-1">
           
           {/* =========================================================
               COLUMNA 1: TÚ (JUGADOR)
              ========================================================= */}
-          <div className="flex flex-col gap-3 bg-[#000000]/80 border border-[#0dfceb]/40 p-3 sm:p-4 rounded">
+          <div className="flex flex-col gap-3 bg-[#000000]/80 border border-[#0dfceb]/40 p-3 sm:p-4 rounded min-h-0">
             {/* Cabecera Columna 1 */}
             <div className="flex items-center justify-between border-b border-gray-800 pb-2">
               <span className="text-xs font-black uppercase text-[#0dfceb] flex items-center gap-1.5">
@@ -466,8 +466,8 @@ export default function CyberDeckSelectorModal({
             </div>
 
             {/* SELECCIÓN DE MAZO DEL JUGADOR */}
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between">
+            <div className="flex-1 min-h-0 flex flex-col gap-2 pt-1">
+              <div className="flex items-center justify-between shrink-0">
                 <span className="text-xs font-black uppercase text-[#0dfceb] flex items-center gap-1">
                   <Layers className="w-3.5 h-3.5 text-[#0dfceb]" />
                   <span>TU MAZO DE COMBATE:</span>
@@ -478,7 +478,7 @@ export default function CyberDeckSelectorModal({
               </div>
 
               {/* Pestañas: Mis Mazos (Nube) | Mazos del Meta | Borrador */}
-              <div className="flex items-center gap-1 bg-[#070a10] p-1 border border-gray-800 text-[10px]">
+              <div className="flex items-center gap-1 bg-[#070a10] p-1 border border-gray-800 text-[10px] shrink-0">
                 <button
                   type="button"
                   onClick={() => setActiveTab('cloud')}
@@ -522,7 +522,7 @@ export default function CyberDeckSelectorModal({
               </div>
 
               {/* Lista de Mazos Disponibles para el Jugador */}
-              <div className="space-y-1.5 max-h-48 overflow-y-auto cyber-scrollbar pr-1">
+              <div className="space-y-1.5 flex-1 min-h-[260px] max-h-[420px] overflow-y-auto cyber-scrollbar pr-1">
                 {activeTab === 'cloud' && (
                   <>
                     {!currentUser ? (
@@ -689,7 +689,7 @@ export default function CyberDeckSelectorModal({
           {/* =========================================================
               COLUMNA 2: RIVAL (IA)
              ========================================================= */}
-          <div className="flex flex-col gap-3 bg-[#000000]/80 border border-[#FF003C]/40 p-3 sm:p-4 rounded">
+          <div className="flex flex-col gap-3 bg-[#000000]/80 border border-[#FF003C]/40 p-3 sm:p-4 rounded min-h-0">
             {/* Cabecera Columna 2 */}
             <div className="flex items-center justify-between border-b border-gray-800 pb-2">
               <span className="text-xs font-black uppercase text-[#FF003C] flex items-center gap-1.5">
@@ -861,8 +861,8 @@ export default function CyberDeckSelectorModal({
                 </div>
               </div>
             ) : (
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between">
+            <div className="flex-1 min-h-0 flex flex-col gap-2 pt-1">
+              <div className="flex items-center justify-between shrink-0">
                 <span className="text-xs font-black uppercase text-[#FF003C] flex items-center gap-1">
                   <Layers className="w-3.5 h-3.5 text-[#FF003C]" />
                   <span>MAZO DEL RIVAL (DEL META):</span>
@@ -872,12 +872,12 @@ export default function CyberDeckSelectorModal({
                 </span>
               </div>
 
-              <span className="text-[10px] text-gray-400 block font-mono">
+              <span className="text-[10px] text-gray-400 block font-mono shrink-0">
                 Elige la estrategia del meta con la que jugará la IA:
               </span>
 
               {/* Lista de Mazos Meta para el Bot */}
-              <div className="space-y-1.5 max-h-56 overflow-y-auto cyber-scrollbar pr-1">
+              <div className="space-y-1.5 flex-1 min-h-[260px] max-h-[420px] overflow-y-auto cyber-scrollbar pr-1">
                 {metaDecks.map((deck, idx) => {
                   const isSelected =
                     selectedBotDeck?.id === deck.id ||
