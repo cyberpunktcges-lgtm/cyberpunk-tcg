@@ -2294,6 +2294,18 @@
   ],
   "tournaments": [
     {
+      "name": "Edgerunner Open Regional Chicago",
+      "date": "11-13 DIC",
+      "dateIso": "",
+      "location": "Chicago (USA)",
+      "format": "Constructed Estándar (BO3)",
+      "prizePool": "",
+      "players": "",
+      "status": "ÚLTIMAS PLAZAS",
+      "image": "/images/uploads/1796931467436-hq720.jpg",
+      "id": "TOURNAMENT-1796931550675"
+    },
+    {
       "name": "WIN-A-BETA CYBERPUNK TCG - JÚPITER ALCOBENDAS",
       "date": "07 DIC",
       "location": "JÚPITER ALCOBENDAS",
