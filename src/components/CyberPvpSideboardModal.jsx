@@ -84,6 +84,7 @@ export default function CyberPvpSideboardModal({
   };
 
   const initialDeckSnap = myPlayer?.deckSnapshot || { legends: [], cards: [], sideboard: [] };
+  const baseOriginalSnap = myPlayer?.initialDeckSnapshot || initialDeckSnap;
   const [mainCards, setMainCards] = useState(() => cloneList(initialDeckSnap.cards));
   const [sideCards, setSideCards] = useState(() => cloneList(initialDeckSnap.sideboard));
   const [busy, setBusy] = useState(false);
@@ -97,9 +98,11 @@ export default function CyberPvpSideboardModal({
     setErrorMsg('');
   }, [series.currentGame, room?.roomCode]);
 
-  const originalMainCount = useMemo(() => totalQty(initialDeckSnap.cards), [initialDeckSnap]);
+  const originalMainCount = useMemo(() => totalQty(baseOriginalSnap.cards), [baseOriginalSnap]);
+  const originalSideCount = useMemo(() => totalQty(baseOriginalSnap.sideboard), [baseOriginalSnap]);
   const mainCount = useMemo(() => totalQty(mainCards), [mainCards]);
   const sideCount = useMemo(() => totalQty(sideCards), [sideCards]);
+  const deltaMain = mainCount - originalMainCount; // >0: metiste de más al mazo; <0: sacaste de más al banquillo
   const isSideboardConfirmed = Boolean(myPlayer?.sideboardReady);
   const oppSideboardReady = Boolean(oppPlayer?.sideboardReady);
   const iChooseStarter = !isSpectator && series.starterChooser === mySeat;
@@ -108,17 +111,48 @@ export default function CyberPvpSideboardModal({
   const lastWinnerName = room?.players?.[series.lastGameWinner]?.name || 'Jugador';
   const iWonLastGame = !isSpectator && series.lastGameWinner === mySeat;
 
-  const isDeckValid = mainCount >= 40 && sideCount <= 7;
+  // Mapa de cantidades originales (de la partida anterior) para marcar qué cartas entran (+IN) y cuáles salen (OUT)
+  const prevMainQtyMap = useMemo(() => {
+    const m = new Map();
+    (initialDeckSnap.cards || []).forEach((c) => {
+      const k = String(c.id || c.slug || c.name || '').toUpperCase();
+      m.set(k, (m.get(k) || 0) + Number(c.qty || 1));
+    });
+    return m;
+  }, [initialDeckSnap]);
+
+  const prevSideQtyMap = useMemo(() => {
+    const m = new Map();
+    (initialDeckSnap.sideboard || []).forEach((c) => {
+      const k = String(c.id || c.slug || c.name || '').toUpperCase();
+      m.set(k, (m.get(k) || 0) + Number(c.qty || 1));
+    });
+    return m;
+  }, [initialDeckSnap]);
+
+  const swappedCopiesCount = useMemo(() => {
+    let addedToMain = 0;
+    mainCards.forEach((c) => {
+      const k = String(c.id || c.slug || c.name || '').toUpperCase();
+      const prev = prevMainQtyMap.get(k) || 0;
+      if (Number(c.qty || 1) > prev) addedToMain += Number(c.qty || 1) - prev;
+    });
+    return addedToMain;
+  }, [mainCards, prevMainQtyMap]);
+
+  // Regla oficial: intercambio 1 a 1 estricto. El banquillo siempre mantiene su tamaño exacto (7 cartas reglamentarias)
+  // y el mazo principal no puede ni ganar ni perder cartas respecto a su tamaño original.
+  const isDeckValid = mainCount === originalMainCount && sideCount === originalSideCount;
 
   const handleMoveToSideboard = (cardKey) => {
-    if (isSideboardConfirmed || sideCount >= 7) return;
+    if (isSideboardConfirmed || originalSideCount === 0) return;
     const { from, to } = moveOneCard(mainCards, sideCards, cardKey);
     setMainCards(from);
     setSideCards(to);
   };
 
   const handleMoveToMain = (cardKey) => {
-    if (isSideboardConfirmed) return;
+    if (isSideboardConfirmed || originalSideCount === 0) return;
     const { from, to } = moveOneCard(sideCards, mainCards, cardKey);
     setSideCards(from);
     setMainCards(to);
@@ -126,9 +160,8 @@ export default function CyberPvpSideboardModal({
 
   const handleRestoreOriginal = () => {
     if (isSideboardConfirmed) return;
-    const orig = myPlayer?.initialDeckSnapshot || initialDeckSnap;
-    setMainCards(cloneList(orig.cards));
-    setSideCards(cloneList(orig.sideboard));
+    setMainCards(cloneList(baseOriginalSnap.cards));
+    setSideCards(cloneList(baseOriginalSnap.sideboard));
   };
 
   const handleConfirmSideboard = async () => {
@@ -277,93 +310,81 @@ export default function CyberPvpSideboardModal({
             </p>
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4 cyber-scrollbar">
-            {/* Columna 1: Mazo Principal */}
-            <div className="bg-[#090e1a] border border-[#0dfceb]/35 rounded-lg p-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                <span className="text-xs font-black text-[#0dfceb] uppercase">
-                  📚 MAZO PRINCIPAL ({mainCount} cartas)
-                </span>
-                <span className={`text-[10px] font-bold ${mainCount >= 40 ? 'text-[#00FF9C]' : 'text-[#FF003C]'}`}>
-                  {mainCount >= 40 ? '✓ Válido (≥40)' : `Faltan ${40 - mainCount}`}
-                </span>
-              </div>
-              <p className="text-[10px] text-gray-400 font-sans">
-                Pulsa <strong className="text-white">→ BANQ</strong> para sacar una copia al banquillo (máx. 7 en banquillo).
-              </p>
-              <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1 cyber-scrollbar">
-                {mainCards.map((c) => {
-                  const full = enrich(c);
-                  const key = String(c.id || c.slug || c.name || '').toUpperCase();
-                  return (
-                    <div
-                      key={`main-${key}`}
-                      className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-black/70 border border-white/10 hover:border-[#0dfceb]/50"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onInspectCard && onInspectCard(full)}
-                        className="flex items-center gap-2 min-w-0 text-left cursor-pointer flex-1"
-                      >
-                        {full.image && (
-                          <img src={full.image} alt={full.name} className="w-7 h-10 object-cover rounded shrink-0 border border-white/20" />
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-bold text-white truncate">
-                            <span className="text-[#FCEE0A] font-black mr-1">{c.qty}x</span>
-                            {full.name}
-                          </div>
-                          <div className="text-[9px] text-gray-400 uppercase">{full.officialType || 'CARTA'}</div>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isSideboardConfirmed || sideCount >= 7}
-                        onClick={() => handleMoveToSideboard(key)}
-                        className="px-2 py-1 rounded bg-[#141e33] hover:bg-[#FCEE0A] hover:text-black disabled:opacity-30 text-[#FCEE0A] text-[9px] font-black uppercase cursor-pointer shrink-0 transition-colors"
-                      >
-                        → BANQ
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Columna 2: Banquillo / Sideboard */}
-            <div className="bg-[#090e1a] border border-[#FCEE0A]/45 rounded-lg p-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                <span className="text-xs font-black text-[#FCEE0A] uppercase flex items-center gap-1.5">
-                  <ArrowLeftRight className="w-3.5 h-3.5" />
-                  <span>BANQUILLO / SIDEBOARD ({sideCount}/7)</span>
-                </span>
-                <button
-                  type="button"
-                  disabled={isSideboardConfirmed}
-                  onClick={handleRestoreOriginal}
-                  className="text-[9px] font-bold text-gray-400 hover:text-white disabled:opacity-30 flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" /> RESTAURAR
-                </button>
-              </div>
-              <p className="text-[10px] text-gray-400 font-sans">
-                {sideCount === 0
-                  ? 'Este mazo no tiene cartas en el banquillo. Puedes confirmar directamente sin cambios.'
-                  : 'Pulsa ← MAZO para meter una carta tech del banquillo a tu Mazo Principal.'}
-              </p>
-              <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1 cyber-scrollbar">
-                {sideCards.length === 0 ? (
-                  <div className="py-12 text-center text-[11px] text-gray-500 italic border border-dashed border-white/10 rounded">
-                    Sin cartas en el banquillo (0/7).
-                  </div>
+          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 flex flex-col gap-3 cyber-scrollbar">
+            {/* Barra de regla oficial: intercambio 1 a 1 estricto (banquillo siempre exacto) */}
+            {originalSideCount > 0 && (
+              <div
+                className={`px-3 py-2 rounded border text-[11px] font-bold flex flex-wrap items-center justify-between gap-2 ${
+                  isDeckValid
+                    ? 'bg-[#00FF9C]/10 border-[#00FF9C]/50 text-[#00FF9C]'
+                    : 'bg-[#FF003C]/15 border-[#FF003C]/70 text-[#ff8da6]'
+                }`}
+              >
+                {deltaMain === 0 ? (
+                  <span>
+                    ✓ Intercambio 1 a 1 correcto — Mazo: <strong className="text-white">{mainCount}</strong> · Banquillo:{' '}
+                    <strong className="text-white">
+                      {sideCount}/{originalSideCount}
+                    </strong>
+                    {swappedCopiesCount > 0 && (
+                      <span className="ml-2 text-[#0dfceb]">
+                        ({swappedCopiesCount} carta{swappedCopiesCount > 1 ? 's' : ''} intercambiada{swappedCopiesCount > 1 ? 's' : ''})
+                      </span>
+                    )}
+                  </span>
+                ) : deltaMain > 0 ? (
+                  <span>
+                    ⚠️ Has metido <strong className="text-[#FCEE0A]">{deltaMain}</strong> carta(s) de más al mazo. Saca{' '}
+                    <strong className="text-[#FCEE0A]">{deltaMain}</strong> con <strong className="text-white">→ BANQ</strong> para dejar tu banquillo en{' '}
+                    <strong className="text-white">{originalSideCount} cartas exactas</strong>.
+                  </span>
                 ) : (
-                  sideCards.map((c) => {
+                  <span>
+                    ⚠️ Has sacado <strong className="text-[#FCEE0A]">{Math.abs(deltaMain)}</strong> carta(s) de más del mazo. Mete{' '}
+                    <strong className="text-[#FCEE0A]">{Math.abs(deltaMain)}</strong> con <strong className="text-white">← MAZO</strong> para dejar tu banquillo en{' '}
+                    <strong className="text-white">{originalSideCount} cartas exactas</strong>.
+                  </span>
+                )}
+                <span className="text-[10px] text-gray-300 font-normal">
+                  Regla: el banquillo siempre mantiene exactamente {originalSideCount} cartas (sin añadir ni quitar cartas al mazo).
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Columna 1: Mazo Principal */}
+              <div className="bg-[#090e1a] border border-[#0dfceb]/35 rounded-lg p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                  <span className="text-xs font-black text-[#0dfceb] uppercase">
+                    📚 MAZO PRINCIPAL ({mainCount}/{originalMainCount})
+                  </span>
+                  <span className={`text-[10px] font-bold ${mainCount === originalMainCount ? 'text-[#00FF9C]' : 'text-[#FF003C]'}`}>
+                    {mainCount === originalMainCount
+                      ? `✓ Exacto (${originalMainCount})`
+                      : deltaMain > 0
+                      ? `+${deltaMain} sobran`
+                      : `Faltan ${Math.abs(deltaMain)}`}
+                  </span>
+                </div>
+                <p className="text-[10px] text-gray-400 font-sans">
+                  {originalSideCount === 0
+                    ? 'Sin cartas en el banquillo para intercambiar.'
+                    : 'Pulsa → BANQ para sacar una copia al banquillo e intercambiarla 1 a 1 con otra carta.'}
+                </p>
+                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1 cyber-scrollbar">
+                  {mainCards.map((c) => {
                     const full = enrich(c);
                     const key = String(c.id || c.slug || c.name || '').toUpperCase();
+                    const prevQty = prevMainQtyMap.get(key) || 0;
+                    const addedFromSide = Math.max(0, Number(c.qty || 1) - prevQty);
                     return (
                       <div
-                        key={`side-${key}`}
-                        className="flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-black/70 border border-[#FCEE0A]/25 hover:border-[#FCEE0A]"
+                        key={`main-${key}`}
+                        className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-black/70 border ${
+                          addedFromSide > 0
+                            ? 'border-[#00FF9C]/60 bg-[#00FF9C]/5'
+                            : 'border-white/10 hover:border-[#0dfceb]/50'
+                        }`}
                       >
                         <button
                           type="button"
@@ -371,34 +392,115 @@ export default function CyberPvpSideboardModal({
                           className="flex items-center gap-2 min-w-0 text-left cursor-pointer flex-1"
                         >
                           {full.image && (
-                            <img src={full.image} alt={full.name} className="w-7 h-10 object-cover rounded shrink-0 border border-[#FCEE0A]/40" />
+                            <img src={full.image} alt={full.name} className="w-7 h-10 object-cover rounded shrink-0 border border-white/20" />
                           )}
                           <div className="min-w-0">
-                            <div className="text-[11px] font-bold text-white truncate">
-                              <span className="text-[#0dfceb] font-black mr-1">{c.qty}x</span>
-                              {full.name}
+                            <div className="text-[11px] font-bold text-white truncate flex items-center gap-1">
+                              <span className="text-[#FCEE0A] font-black">{c.qty}x</span>
+                              <span className="truncate">{full.name}</span>
+                              {addedFromSide > 0 && (
+                                <span className="px-1 py-0.2 rounded bg-[#00FF9C]/20 border border-[#00FF9C]/60 text-[#00FF9C] text-[8px] font-black shrink-0">
+                                  +{addedFromSide} IN
+                                </span>
+                              )}
                             </div>
-                            <div className="text-[9px] text-gray-400 uppercase">{full.officialType || 'TECH'}</div>
+                            <div className="text-[9px] text-gray-400 uppercase">{full.officialType || full.cardType || 'CARTA'}</div>
                           </div>
                         </button>
                         <button
                           type="button"
-                          disabled={isSideboardConfirmed}
-                          onClick={() => handleMoveToMain(key)}
-                          className="px-2 py-1 rounded bg-[#0dfceb]/20 hover:bg-[#0dfceb] hover:text-black disabled:opacity-30 text-[#0dfceb] text-[9px] font-black uppercase cursor-pointer shrink-0 transition-colors"
+                          disabled={isSideboardConfirmed || originalSideCount === 0}
+                          onClick={() => handleMoveToSideboard(key)}
+                          className="px-2 py-1 rounded bg-[#141e33] hover:bg-[#FCEE0A] hover:text-black disabled:opacity-30 text-[#FCEE0A] text-[9px] font-black uppercase cursor-pointer shrink-0 transition-colors"
                         >
-                          ← MAZO
+                          → BANQ
                         </button>
                       </div>
                     );
-                  })
-                )}
-              </div>
-              {originalMainCount > 0 && mainCount !== originalMainCount && (
-                <div className="text-[10px] text-[#FCEE0A] bg-[#FCEE0A]/10 border border-[#FCEE0A]/30 rounded px-2 py-1">
-                  Tamaño original: {originalMainCount} cartas · Actual: {mainCount} cartas
+                  })}
                 </div>
-              )}
+              </div>
+
+              {/* Columna 2: Banquillo / Sideboard */}
+              <div className="bg-[#090e1a] border border-[#FCEE0A]/45 rounded-lg p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                  <span className="text-xs font-black text-[#FCEE0A] uppercase flex items-center gap-1.5">
+                    <ArrowLeftRight className="w-3.5 h-3.5" />
+                    <span>
+                      BANQUILLO / SIDEBOARD ({sideCount}/{originalSideCount || 7})
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isSideboardConfirmed}
+                    onClick={handleRestoreOriginal}
+                    className="text-[9px] font-bold text-gray-400 hover:text-white disabled:opacity-30 flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" /> RESTAURAR
+                  </button>
+                </div>
+                <p className="text-[10px] text-gray-400 font-sans">
+                  {originalSideCount === 0
+                    ? 'Este mazo no tiene cartas en el banquillo. Puedes confirmar directamente sin cambios.'
+                    : 'Pulsa ← MAZO para meter una carta tech a tu Mazo Principal (recuerda sacar la misma cantidad con → BANQ).'}
+                </p>
+                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1 cyber-scrollbar">
+                  {sideCards.length === 0 ? (
+                    <div className="py-12 text-center text-[11px] text-gray-500 italic border border-dashed border-white/10 rounded">
+                      {originalSideCount === 0
+                        ? 'Sin cartas en el banquillo (0/7).'
+                        : `Banquillo temporalmente vacío — saca ${originalSideCount} carta(s) del Mazo Principal con → BANQ.`}
+                    </div>
+                  ) : (
+                    sideCards.map((c) => {
+                      const full = enrich(c);
+                      const key = String(c.id || c.slug || c.name || '').toUpperCase();
+                      const prevSideQty = prevSideQtyMap.get(key) || 0;
+                      const movedOutFromMain = Math.max(0, Number(c.qty || 1) - prevSideQty);
+                      return (
+                        <div
+                          key={`side-${key}`}
+                          className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded bg-black/70 border ${
+                            movedOutFromMain > 0
+                              ? 'border-[#FCEE0A] bg-[#FCEE0A]/10'
+                              : 'border-[#FCEE0A]/25 hover:border-[#FCEE0A]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => onInspectCard && onInspectCard(full)}
+                            className="flex items-center gap-2 min-w-0 text-left cursor-pointer flex-1"
+                          >
+                            {full.image && (
+                              <img src={full.image} alt={full.name} className="w-7 h-10 object-cover rounded shrink-0 border border-[#FCEE0A]/40" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-bold text-white truncate flex items-center gap-1">
+                                <span className="text-[#0dfceb] font-black">{c.qty}x</span>
+                                <span className="truncate">{full.name}</span>
+                                {movedOutFromMain > 0 && (
+                                  <span className="px-1 py-0.2 rounded bg-[#FCEE0A]/20 border border-[#FCEE0A]/70 text-[#FCEE0A] text-[8px] font-black shrink-0">
+                                    +{movedOutFromMain} OUT
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[9px] text-gray-400 uppercase">{full.officialType || full.cardType || 'TECH'}</div>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSideboardConfirmed}
+                            onClick={() => handleMoveToMain(key)}
+                            className="px-2 py-1 rounded bg-[#0dfceb]/20 hover:bg-[#0dfceb] hover:text-black disabled:opacity-30 text-[#0dfceb] text-[9px] font-black uppercase cursor-pointer shrink-0 transition-colors"
+                          >
+                            ← MAZO
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -443,7 +545,9 @@ export default function CyberPvpSideboardModal({
               >
                 {isSideboardConfirmed
                   ? '✓ BANQUILLO LISTO (ESPERANDO...)'
-                  : sideCount > 0
+                  : !isDeckValid
+                  ? `⚠️ CUADRA BANQUILLO (${sideCount}/${originalSideCount})`
+                  : originalSideCount > 0
                   ? '✓ CONFIRMAR BANQUILLO'
                   : '✓ LISTO PARA PARTIDA ' + series.currentGame}
               </button>

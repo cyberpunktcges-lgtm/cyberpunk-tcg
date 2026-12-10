@@ -4664,21 +4664,40 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
   }, []);
 
-  // Normalizar y clasificar cualquier mazo (sea de CMS o de usuario/Deckbuilder)
+  // Normalizar y clasificar cualquier mazo (sea de CMS o de usuario/Deckbuilder), preservando siempre su banquillo (sideboard)
   const normalizeDeckInput = (deck) => {
-    if (!deck) return { name: 'Mazo', legends: [], deckList: [] };
+    if (!deck) return { name: 'Mazo', legends: [], deckList: [], sideboard: [] };
     let legends = deck.legends || [];
     let cards = deck.deckList || deck.cards || [];
     if (legends.length === 0) {
       legends = cards.filter((c) => isLegendCard(c));
       cards = cards.filter((c) => !isLegendCard(c));
     }
+    let rawSideboard = Array.isArray(deck.sideboard) ? deck.sideboard : [];
+    // Si el mazo proviene de caché/localStorage antigua sin sideboard, hidratarlo desde userCloudDecks o availableDecks
+    if (rawSideboard.length === 0 && (deck.id || deck.name)) {
+      const matchCloud = (userCloudDecks || []).find(
+        (d) => (deck.id && String(d.id) === String(deck.id)) || (deck.name && d.name === deck.name)
+      );
+      const matchMeta = (availableDecks || []).find(
+        (d) => (deck.id && String(d.id) === String(deck.id)) || (deck.name && d.name === deck.name)
+      );
+      const sourceWithSide =
+        (Array.isArray(matchCloud?.sideboard) && matchCloud.sideboard.length > 0 && matchCloud) ||
+        (Array.isArray(matchMeta?.sideboard) && matchMeta.sideboard.length > 0 && matchMeta) ||
+        null;
+      if (sourceWithSide) {
+        rawSideboard = sourceWithSide.sideboard;
+      }
+    }
+    const sideboard = rawSideboard.filter((c) => !isLegendCard(c));
     return {
       id: deck.id,
       name: deck.name || 'Mazo',
       faction: deck.faction || 'Neutral',
       legends: legends.slice(0, 3),
-      deckList: cards
+      deckList: cards,
+      sideboard
     };
   };
 

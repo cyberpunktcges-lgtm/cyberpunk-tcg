@@ -359,6 +359,9 @@ export default function CyberPvpLobbyModal({
 
   const activeDeckIsCustom = currentCompositeDeckId.startsWith('user:');
   const activeDeckLegends = Array.isArray(selectedDeckObj?.legends) ? selectedDeckObj.legends.slice(0, 3) : [];
+  const activeDeckSideCount = Array.isArray(selectedDeckObj?.sideboard)
+    ? selectedDeckObj.sideboard.reduce((acc, c) => acc + Number(c?.qty || 1), 0)
+    : 0;
 
   const handleSelectAnyDeck = async (compositeKey, syncToRoom = false) => {
     const entry = resolveDeckEntry(compositeKey);
@@ -386,15 +389,29 @@ export default function CyberPvpLobbyModal({
         <label className="text-[10px] font-black uppercase text-gray-300 tracking-wider">
           {labelText}
         </label>
-        <span
-          className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
-            activeDeckIsCustom
-              ? 'bg-[#FCEE0A]/15 border border-[#FCEE0A]/60 text-[#FCEE0A]'
-              : 'bg-[#0dfceb]/15 border border-[#0dfceb]/50 text-[#0dfceb]'
-          }`}
-        >
-          {activeDeckIsCustom ? '★ TU MAZO PERSONALIZADO' : '🏆 MAZO DEL META'}
-        </span>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span
+            className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
+              activeDeckSideCount === 7
+                ? 'bg-[#00FF9C]/15 border border-[#00FF9C]/50 text-[#00FF9C]'
+                : activeDeckSideCount > 0
+                ? 'bg-[#FCEE0A]/15 border border-[#FCEE0A]/50 text-[#FCEE0A]'
+                : 'bg-white/5 border border-white/15 text-gray-400'
+            }`}
+            title="Cartas en el banquillo (Sideboard) listas para partidas BO3"
+          >
+            ⚙️ {activeDeckSideCount}/7 BANQ
+          </span>
+          <span
+            className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
+              activeDeckIsCustom
+                ? 'bg-[#FCEE0A]/15 border border-[#FCEE0A]/60 text-[#FCEE0A]'
+                : 'bg-[#0dfceb]/15 border border-[#0dfceb]/50 text-[#0dfceb]'
+            }`}
+          >
+            {activeDeckIsCustom ? '★ TU MAZO PERSONALIZADO' : '🏆 MAZO DEL META'}
+          </span>
+        </div>
       </div>
 
       <select

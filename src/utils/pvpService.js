@@ -811,6 +811,20 @@ export async function submitPvpSideboard(roomCode, seat, updatedDeckSnapshot, al
     const data = snap.data();
     if (data.status !== 'SIDEBOARD') return;
 
+    const baseSnap = data.players?.[seat]?.initialDeckSnapshot || data.players?.[seat]?.deckSnapshot || null;
+    if (baseSnap) {
+      const sumQty = (arr) => (Array.isArray(arr) ? arr.reduce((acc, c) => acc + Number(c?.qty || 1), 0) : 0);
+      const origMain = sumQty(baseSnap.cards);
+      const origSide = sumQty(baseSnap.sideboard);
+      const nextMain = sumQty(compactDeck.cards);
+      const nextSide = sumQty(compactDeck.sideboard);
+      if (nextMain !== origMain || nextSide !== origSide) {
+        throw new Error(
+          `El intercambio debe ser 1 a 1: tu mazo debe mantener exactamente ${origMain} cartas y tu banquillo exactamente ${origSide} cartas.`
+        );
+      }
+    }
+
     const other = otherSeat(seat);
     const otherReady = Boolean(data.players?.[other]?.sideboardReady);
     const chosenStarter = data.series?.nextStarter || null;
