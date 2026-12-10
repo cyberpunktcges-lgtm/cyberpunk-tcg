@@ -79,6 +79,7 @@ import {
   pickTowerAdventureRival,
   recordTowerFloorWin,
   resetTowerRun,
+  syncTowerProgressWithCloud,
   TOTAL_TOWER_STAGES
 } from '../data/rankedTower.js';
 import { installGlobalErrorBuffer } from '../utils/betaDiagnostics.js';
@@ -95,7 +96,8 @@ import {
   getUserProfile,
   getUserRankingStats,
   recordLeaderboardMatch,
-  recordLeaderboardTowerConquest
+  recordLeaderboardTowerConquest,
+  saveUserTowerProgress
 } from '../utils/firebase.js';
 import {
   ARASAKA_TOWER_CONQUEST_POINTS,
@@ -1591,6 +1593,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 const found = AVATARS.find((a) => a.id === p.avatarId);
                 if (found) setPlayerAvatar(found);
               }
+            }
+            const { merged, needsCloudUpload } = syncTowerProgressWithCloud(user.uid, p?.arasakaTowerProgress || null);
+            setTowerProgressVersion((v) => v + 1);
+            if (needsCloudUpload) {
+              saveUserTowerProgress(user.uid, merged).catch(() => {});
             }
           })
           .catch(() => {});
@@ -5076,8 +5083,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         Number(seriesState.towerStage || 1) === TOTAL_TOWER_STAGES;
 
       if (playerWonFloor) {
-        recordTowerFloorWin(currentUser?.uid || null, seriesState.towerStage || 1);
+        const updatedTower = recordTowerFloorWin(currentUser?.uid || null, seriesState.towerStage || 1);
         setTowerProgressVersion((v) => v + 1);
+        if (currentUser?.uid && updatedTower?.saveData) {
+          saveUserTowerProgress(currentUser.uid, updatedTower.saveData).catch(() => {});
+        }
       }
       setSeriesState({
         ...seriesState,
@@ -10694,7 +10704,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       <button
                         type="button"
                         onClick={() => {
-                          resetTowerRun(currentUser?.uid || null);
+                          const resetTower = resetTowerRun(currentUser?.uid || null);
+                          if (currentUser?.uid && resetTower?.saveData) {
+                            saveUserTowerProgress(currentUser.uid, resetTower.saveData).catch(() => {});
+                          }
                           setTowerProgressVersion((v) => v + 1);
                           handleResetGame('arasaka_tower');
                         }}
@@ -14026,6 +14039,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   const av = AVATARS.find((a) => a.id === p.avatarId);
                   if (av) setPlayerAvatar(av);
                 }
+              }
+              const { merged, needsCloudUpload } = syncTowerProgressWithCloud(user.uid, p?.arasakaTowerProgress || null);
+              setTowerProgressVersion((v) => v + 1);
+              if (needsCloudUpload) {
+                saveUserTowerProgress(user.uid, merged).catch(() => {});
               }
             });
           }

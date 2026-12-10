@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
 import { AvatarDisplay } from './CyberDeckSelectorModal.jsx';
-import { getLeaderboardTop } from '../utils/firebase.js';
+import { getLeaderboardTop, saveUserTowerProgress } from '../utils/firebase.js';
 import {
   CURRENT_RANKING_SEASON,
   BOT_DIFFICULTY_LEVELS,
@@ -108,7 +108,10 @@ export default function CyberSimulatorLobby({
     if (!window.confirm('¿Reiniciar tu escalada en «Conquista la Torre Arasaka» desde el Piso 1 (Pepe Najarro)? Tu historial de conquistas se conservará.')) {
       return;
     }
-    resetTowerRun(currentUser?.uid || null);
+    const resetRes = resetTowerRun(currentUser?.uid || null);
+    if (currentUser?.uid && resetRes?.saveData) {
+      saveUserTowerProgress(currentUser.uid, resetRes.saveData);
+    }
     setLocalTowerTick((v) => v + 1);
     if (onTowerProgressReset) onTowerProgressReset();
   };

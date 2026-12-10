@@ -5,7 +5,7 @@
  * Cada rival tiene asignado su propio mazo exclusivo en `towerDecks.json`.
  */
 
-import TOWER_DECKS from './towerDecks.json';
+import TOWER_DECKS from './towerDecks.json' with { type: 'json' };
 
 export const ARASAKA_TOWER_STORAGE_PREFIX = 'cp_sim_arasaka_tower_v2_';
 const LEGACY_TOWER_STORAGE_KEY = 'cp_sim_arasaka_tower_wins';
@@ -200,14 +200,16 @@ function getStorageKey(uid = null) {
 }
 
 export function loadTowerSave(uid = null) {
-  if (typeof window === 'undefined') return { defeatedCount: 0, completions: 0 };
+  if (typeof window === 'undefined') return { defeatedCount: 0, completions: 0, updatedAt: 0, isReset: false };
   try {
     const raw = localStorage.getItem(getStorageKey(uid));
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
         defeatedCount: Math.max(0, Math.min(TOTAL_TOWER_STAGES, Number(parsed.defeatedCount) || 0)),
-        completions: Math.max(0, Number(parsed.completions) || 0)
+        completions: Math.max(0, Number(parsed.completions) || 0),
+        updatedAt: Math.max(0, Number(parsed.updatedAt) || 0),
+        isReset: Boolean(parsed.isReset)
       };
     }
     // Migración suave si había progreso previo en la clave antigua
@@ -215,25 +217,89 @@ export function loadTowerSave(uid = null) {
     if (legacy > 0) {
       return {
         defeatedCount: Math.min(TOTAL_TOWER_STAGES, legacy),
-        completions: legacy >= TOTAL_TOWER_STAGES ? 1 : 0
+        completions: legacy >= TOTAL_TOWER_STAGES ? 1 : 0,
+        updatedAt: 1,
+        isReset: false
       };
     }
   } catch {}
-  return { defeatedCount: 0, completions: 0 };
+  return { defeatedCount: 0, completions: 0, updatedAt: 0, isReset: false };
 }
 
 export function saveTowerSave(uid = null, data = { defeatedCount: 0, completions: 0 }) {
-  if (typeof window === 'undefined') return;
+  const normalized = {
+    defeatedCount: Math.max(0, Math.min(TOTAL_TOWER_STAGES, Number(data.defeatedCount) || 0)),
+    completions: Math.max(0, Number(data.completions) || 0),
+    updatedAt: Number(data.updatedAt) > 0 ? Number(data.updatedAt) : Date.now(),
+    isReset: Boolean(data.isReset)
+  };
+  if (typeof window === 'undefined') return normalized;
   try {
-    localStorage.setItem(
-      getStorageKey(uid),
-      JSON.stringify({
-        defeatedCount: Math.max(0, Math.min(TOTAL_TOWER_STAGES, Number(data.defeatedCount) || 0)),
-        completions: Math.max(0, Number(data.completions) || 0),
-        updatedAt: Date.now()
-      })
-    );
+    localStorage.setItem(getStorageKey(uid), JSON.stringify(normalized));
   } catch {}
+  return normalized;
+}
+
+/**
+ * Fusiona progreso local y en la nube de la Torre Arasaka sin perder avances entre PC y portátil:
+ * - Respeta un reinicio explícito (`isReset: true`) solo si es más reciente que el otro dispositivo.
+ * - En el resto de casos conserva siempre el mayor número de conquistas y el piso más alto alcanzado.
+ */
+export function mergeTowerSaves(localRaw = null, cloudRaw = null) {
+  const norm = (s) => ({
+    defeatedCount: Math.max(0, Math.min(TOTAL_TOWER_STAGES, Number(s?.defeatedCount) || 0)),
+    completions: Math.max(0, Number(s?.completions) || 0),
+    updatedAt: Math.max(0, Number(s?.updatedAt ?? s?.updatedAtMs) || 0),
+    isReset: Boolean(s?.isReset)
+  });
+
+  const loc = norm(localRaw);
+  const cld = norm(cloudRaw);
+  const locEmpty = loc.defeatedCount === 0 && loc.completions === 0 && loc.updatedAt === 0;
+  const cldEmpty = cld.defeatedCount === 0 && cld.completions === 0 && cld.updatedAt === 0;
+
+  if (locEmpty && cldEmpty) {
+    return { merged: loc, needsCloudUpload: false };
+  }
+  if (cldEmpty) {
+    return { merged: { ...loc, updatedAt: loc.updatedAt || Date.now() }, needsCloudUpload: true };
+  }
+  if (locEmpty) {
+    return { merged: cld, needsCloudUpload: false };
+  }
+
+  const maxCompletions = Math.max(loc.completions, cld.completions);
+
+  // Si uno de los dos dispositivos reinició explícitamente más tarde que el último avance del otro
+  if (cld.isReset && cld.updatedAt > loc.updatedAt) {
+    const merged = { defeatedCount: cld.defeatedCount, completions: maxCompletions, updatedAt: cld.updatedAt, isReset: true };
+    return { merged, needsCloudUpload: maxCompletions !== cld.completions };
+  }
+  if (loc.isReset && loc.updatedAt > cld.updatedAt) {
+    const merged = { defeatedCount: loc.defeatedCount, completions: maxCompletions, updatedAt: loc.updatedAt, isReset: true };
+    return { merged, needsCloudUpload: true };
+  }
+
+  const maxDefeated = Math.max(loc.defeatedCount, cld.defeatedCount);
+  const merged = {
+    defeatedCount: maxDefeated,
+    completions: maxCompletions,
+    updatedAt: Math.max(loc.updatedAt, cld.updatedAt, Date.now()),
+    isReset: false
+  };
+  const needsCloudUpload =
+    merged.defeatedCount !== cld.defeatedCount ||
+    merged.completions !== cld.completions ||
+    Boolean(cld.isReset && maxDefeated > 0);
+  return { merged, needsCloudUpload };
+}
+
+export function syncTowerProgressWithCloud(uid, cloudRaw = null) {
+  if (!uid) return { merged: loadTowerSave(null), needsCloudUpload: false };
+  const localSave = loadTowerSave(uid);
+  const { merged, needsCloudUpload } = mergeTowerSaves(localSave, cloudRaw);
+  saveTowerSave(uid, merged);
+  return { merged, needsCloudUpload };
 }
 
 /**
@@ -252,9 +318,13 @@ export function recordTowerFloorWin(uid = null, stageWon = 1) {
     }
   }
 
-  const nextData = { defeatedCount: nextDefeated, completions: nextCompletions };
-  saveTowerSave(uid, nextData);
-  return getTowerProgress(uid, nextData);
+  const nextData = saveTowerSave(uid, {
+    defeatedCount: nextDefeated,
+    completions: nextCompletions,
+    updatedAt: Date.now(),
+    isReset: false
+  });
+  return { ...getTowerProgress(uid, nextData), saveData: nextData };
 }
 
 /**
@@ -262,14 +332,18 @@ export function recordTowerFloorWin(uid = null, stageWon = 1) {
  */
 export function resetTowerRun(uid = null) {
   const prev = loadTowerSave(uid);
-  const nextData = { defeatedCount: 0, completions: prev.completions };
-  saveTowerSave(uid, nextData);
+  const nextData = saveTowerSave(uid, {
+    defeatedCount: 0,
+    completions: prev.completions,
+    updatedAt: Date.now(),
+    isReset: true
+  });
   try {
     if (typeof window !== 'undefined') {
       localStorage.removeItem(LEGACY_TOWER_STORAGE_KEY);
     }
   } catch {}
-  return getTowerProgress(uid, nextData);
+  return { ...getTowerProgress(uid, nextData), saveData: nextData };
 }
 
 /**

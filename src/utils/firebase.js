@@ -247,6 +247,43 @@ export async function getUserProfile(userId) {
   return null;
 }
 
+/**
+ * Sincroniza el progreso de la Torre Arasaka (piso actual y conquistas) en Firestore (`users/{uid}/profile/info`)
+ * para que se comparta automáticamente entre PC, portátil y móvil al iniciar sesión.
+ */
+export async function saveUserTowerProgress(userId, towerSave = {}) {
+  if (!userId) return null;
+  const payload = {
+    defeatedCount: Math.max(0, Number(towerSave?.defeatedCount) || 0),
+    completions: Math.max(0, Number(towerSave?.completions) || 0),
+    updatedAt: Number(towerSave?.updatedAt) > 0 ? Number(towerSave.updatedAt) : Date.now(),
+    isReset: Boolean(towerSave?.isReset)
+  };
+  try {
+    const profileRef = doc(db, 'users', userId, 'profile', 'info');
+    await setDoc(
+      profileRef,
+      {
+        arasakaTowerProgress: payload,
+        updatedAt: serverTimestamp()
+      },
+      { merge: true }
+    );
+    try {
+      const cachedRaw = localStorage.getItem(`cp_profile_${userId}`);
+      const cached = cachedRaw ? JSON.parse(cachedRaw) : {};
+      localStorage.setItem(
+        `cp_profile_${userId}`,
+        JSON.stringify({ ...cached, arasakaTowerProgress: payload })
+      );
+    } catch {}
+    return payload;
+  } catch (err) {
+    console.warn('No se pudo sincronizar progreso de Torre Arasaka en Firestore:', err);
+    return null;
+  }
+}
+
 // =========================================================================
 // REPORTES DE BUGS BETA DEL SIMULADOR EN FIRESTORE
 // =========================================================================
