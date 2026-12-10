@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Globe,
@@ -11,7 +11,9 @@ import {
   Copy,
   Check,
   LogOut,
-  ShieldAlert
+  ShieldAlert,
+  Minus,
+  Maximize2
 } from 'lucide-react';
 import CyberPvpChat from './CyberPvpChat.jsx';
 import {
@@ -39,6 +41,10 @@ const CYBER_BTN =
 
 export default function CyberPvpLobbyModal({
   isOpen,
+  isMinimized = false,
+  onMinimize,
+  onRestore,
+  onPlayAlert,
   onClose,
   currentUser,
   userProfile,
@@ -66,6 +72,10 @@ export default function CyberPvpLobbyModal({
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
+  const prevOppJoinedRef = useRef(false);
+  const prevChallengeKeyRef = useRef(null);
+  const chatCountWhenMinimizedRef = useRef(0);
+  const [unreadChatWhileMinimized, setUnreadChatWhileMinimized] = useState(0);
 
   // Crear sala
   const defaultDisplayName =
@@ -135,6 +145,33 @@ export default function CyberPvpLobbyModal({
       }
     };
   }, [isOpen, currentUser?.uid, activeRoom?.roomCode, defaultDisplayName]);
+
+  // Avisos en tiempo real cuando el Lobby Online está minimizado (rival entra en sala, reto directo o chat)
+  useEffect(() => {
+    const oppPresent = Boolean(activeRoom?.players?.p1 && activeRoom?.players?.p2);
+    if (isOpen && isMinimized && oppPresent && !prevOppJoinedRef.current) {
+      if (onPlayAlert) onPlayAlert();
+    }
+    prevOppJoinedRef.current = oppPresent;
+  }, [isOpen, isMinimized, activeRoom?.players?.p1?.uid, activeRoom?.players?.p2?.uid]);
+
+  useEffect(() => {
+    const chKey = incomingChallenge?.roomCode ? `${incomingChallenge.roomCode}_${incomingChallenge.createdAt}` : null;
+    if (isOpen && isMinimized && chKey && chKey !== prevChallengeKeyRef.current) {
+      if (onPlayAlert) onPlayAlert();
+    }
+    prevChallengeKeyRef.current = chKey;
+  }, [isOpen, isMinimized, incomingChallenge?.roomCode, incomingChallenge?.createdAt]);
+
+  useEffect(() => {
+    if (!isMinimized) {
+      chatCountWhenMinimizedRef.current = (chatMessages || []).length;
+      setUnreadChatWhileMinimized(0);
+    } else {
+      const diff = Math.max(0, (chatMessages || []).length - chatCountWhenMinimizedRef.current);
+      if (diff > 0) setUnreadChatWhileMinimized(diff);
+    }
+  }, [isMinimized, (chatMessages || []).length]);
 
   if (!isOpen) return null;
 
@@ -261,6 +298,7 @@ export default function CyberPvpLobbyModal({
     const code = incomingChallenge.roomCode;
     await clearIncomingChallenge(currentUser.uid);
     setIncomingChallenge(null);
+    if (isMinimized && onRestore) onRestore();
     await handleJoinRoom(code, '');
   };
 
@@ -427,7 +465,159 @@ export default function CyberPvpLobbyModal({
   const p1 = activeRoom?.players?.p1 || null;
   const p2 = activeRoom?.players?.p2 || null;
   const myPlayerObj = mySeat === 'p1' ? p1 : mySeat === 'p2' ? p2 : null;
+  const oppPlayerObj = mySeat === 'p1' ? p2 : mySeat === 'p2' ? p1 : null;
   const bothReady = Boolean(p1?.ready && p2?.ready);
+
+  // MODO MINIMIZADO: Dock flotante en esquina inferior izquierda que mantiene viva la presencia online / sala LOBBY
+  if (isMinimized && currentUser?.uid) {
+    const oppJoinedRoom = Boolean(activeRoom && p1 && p2);
+    const playersInRoomCount = (p1 ? 1 : 0) + (p2 ? 1 : 0);
+    return (
+      <div className="fixed bottom-3 left-3 z-[74] flex flex-col items-start gap-2 font-mono select-none max-w-[calc(100vw-24px)] pointer-events-none">
+        {/* Aviso flotante de RETO DIRECTO entrante */}
+        {incomingChallenge && !activeRoom && (
+          <motion.div
+            initial={{ opacity: 0, y: 14, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            style={{ clipPath: CYBER_BTN }}
+            className="pointer-events-auto w-[300px] sm:w-[330px] p-3 bg-[#15081e]/95 border-2 border-[#f472b6] shadow-[0_0_28px_rgba(244,114,182,0.55)] backdrop-blur-md"
+          >
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#FCEE0A] animate-ping shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-[#FCEE0A]">
+                ⚔️ ¡TE RETAN A DUELO ONLINE!
+              </span>
+            </div>
+            <p className="text-xs text-white leading-snug">
+              <strong className="text-[#f472b6]">{incomingChallenge.fromName}</strong> te espera en la sala{' '}
+              <span className="text-[#0dfceb] font-black">{incomingChallenge.roomCode}</span>.
+            </p>
+            <p className="text-[10px] text-gray-400 mt-0.5">
+              Si estás en partida vs IA, tu progreso queda guardado automáticamente.
+            </p>
+            <div className="flex items-center gap-1.5 mt-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleAcceptChallenge}
+                style={{ clipPath: CYBER_BTN }}
+                className="flex-1 py-1.5 px-2.5 bg-[#0dfceb] hover:bg-white text-black font-black text-[11px] uppercase tracking-wider cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                ⚡ ACEPTAR RETO
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleDeclineChallenge}
+                className="px-2.5 py-1.5 bg-white/10 hover:bg-[#FF003C]/30 text-gray-200 hover:text-white border border-white/20 text-[10px] font-bold uppercase rounded cursor-pointer transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Aviso flotante cuando un RIVAL entra en tu sala de espera */}
+        {oppJoinedRoom && (
+          <motion.div
+            initial={{ opacity: 0, y: 14, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            style={{ clipPath: CYBER_BTN }}
+            className="pointer-events-auto w-[300px] sm:w-[340px] p-3 bg-[#051a14]/95 border-2 border-[#39ff14] shadow-[0_0_28px_rgba(57,255,20,0.45)] backdrop-blur-md"
+          >
+            <div className="flex items-center gap-2 mb-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#39ff14] animate-ping shrink-0" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-[#39ff14]">
+                ⚔️ ¡RIVAL EN TU SALA ({activeRoom.roomCode})!
+              </span>
+            </div>
+            <p className="text-xs text-white leading-snug">
+              <strong className="text-[#0dfceb]">{oppPlayerObj?.name || 'Un Netrunner'}</strong> ha entrado en tu sala.
+              {oppPlayerObj?.ready ? ' ¡Ya está LISTO!' : ' Esperando confirmación.'}
+            </p>
+            <button
+              type="button"
+              onClick={onRestore}
+              style={{ clipPath: CYBER_BTN }}
+              className="mt-2.5 w-full py-1.5 px-3 bg-[#39ff14] hover:bg-white text-black font-black text-[11px] uppercase tracking-wider cursor-pointer transition-colors"
+            >
+              ▶ ABRIR SALA Y EMPEZAR DUELO
+            </button>
+          </motion.div>
+        )}
+
+        {/* Pill compacto permanente del Lobby Online minimizado */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          style={{ clipPath: CYBER_BTN }}
+          className={`pointer-events-auto flex items-center gap-2 px-3 py-2 bg-[#070d1c]/95 backdrop-blur-md border-2 shadow-[0_0_22px_rgba(13,252,235,0.3)] ${
+            oppJoinedRoom
+              ? 'border-[#39ff14] shadow-[0_0_24px_rgba(57,255,20,0.45)]'
+              : incomingChallenge
+              ? 'border-[#f472b6] shadow-[0_0_24px_rgba(244,114,182,0.45)]'
+              : 'border-[#0dfceb]/80'
+          }`}
+        >
+          <span
+            className={`w-2.5 h-2.5 rounded-full animate-pulse shrink-0 ${
+              oppJoinedRoom ? 'bg-[#39ff14]' : incomingChallenge ? 'bg-[#f472b6]' : 'bg-[#0dfceb]'
+            }`}
+          />
+          <button
+            type="button"
+            onClick={onRestore}
+            className="flex flex-col items-start text-left min-w-0 cursor-pointer group"
+            title="Abrir Lobby Online PvP"
+          >
+            <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-white group-hover:text-[#0dfceb] transition-colors flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5 text-[#0dfceb] shrink-0" />
+              {activeRoom
+                ? `SALA ${activeRoom.roomCode} (${playersInRoomCount}/2)`
+                : `LOBBY ONLINE · ${onlinePlayers.length} ACTIVO(S)`}
+              {unreadChatWhileMinimized > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#FCEE0A] text-black text-[9px] font-black">
+                  💬 {unreadChatWhileMinimized}
+                </span>
+              )}
+            </span>
+            <span className="text-[9px] text-gray-400 truncate max-w-[200px] sm:max-w-[240px]">
+              {activeRoom
+                ? oppJoinedRoom
+                  ? `¡${oppPlayerObj?.name || 'Rival'} listo! Pulsa ABRIR`
+                  : 'Esperando rival · Puedes jugar vs IA'
+                : `${rooms.length} sala(s) · Visible para retos directos`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onRestore}
+            style={{ clipPath: CYBER_BTN }}
+            className="ml-1 px-2 py-1 bg-[#0dfceb]/20 hover:bg-[#0dfceb] text-[#0dfceb] hover:text-black border border-[#0dfceb]/60 text-[10px] font-black uppercase flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+            title="Restaurar ventana del Lobby Online"
+          >
+            <Maximize2 className="w-3 h-3" />
+            <span>ABRIR</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              if (activeRoom) {
+                await handleLeaveCurrentRoom();
+              }
+              if (onClose) onClose();
+            }}
+            className="px-1.5 py-1 text-[10px] font-black text-gray-400 hover:text-[#FF003C] border border-white/15 hover:border-[#FF003C]/60 rounded cursor-pointer transition-colors shrink-0"
+            title={activeRoom ? 'Salir de la sala y desconectar del Lobby Online' : 'Desconectar y cerrar Lobby Online'}
+          >
+            ✕
+          </button>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 font-mono select-none">
@@ -456,13 +646,28 @@ export default function CyberPvpLobbyModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={activeRoom ? handleLeaveCurrentRoom : onClose}
-            className="px-2.5 py-1 text-xs font-black uppercase text-gray-400 hover:text-[#FF003C] border border-white/15 hover:border-[#FF003C]/60 rounded cursor-pointer transition-colors"
-          >
-            {activeRoom ? '🚪 SALIR SALA' : '✕ CERRAR'}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {currentUser?.uid && onMinimize && (
+              <button
+                type="button"
+                onClick={onMinimize}
+                style={{ clipPath: CYBER_BTN }}
+                className="px-2.5 py-1 text-[10px] sm:text-xs font-black uppercase bg-[#0dfceb]/15 hover:bg-[#0dfceb] text-[#0dfceb] hover:text-black border border-[#0dfceb]/60 flex items-center gap-1 cursor-pointer transition-colors"
+                title="Minimiza el Lobby Online sin desconectarte ni cerrar tu sala para jugar a Torre Arasaka, Ranked o Práctica mientras esperas"
+              >
+                <Minus className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">MINIMIZAR (JUGAR)</span>
+                <span className="sm:hidden">MINIMIZAR</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={activeRoom ? handleLeaveCurrentRoom : onClose}
+              className="px-2.5 py-1 text-xs font-black uppercase text-gray-400 hover:text-[#FF003C] border border-white/15 hover:border-[#FF003C]/60 rounded cursor-pointer transition-colors"
+            >
+              {activeRoom ? '🚪 SALIR SALA' : '✕ CERRAR'}
+            </button>
+          </div>
         </div>
 
         {/* Banner de Reto Directo Entrante */}

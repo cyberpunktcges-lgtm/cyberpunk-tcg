@@ -1070,6 +1070,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   }, [gameState?.isGameOver, gameState?.winner, gameState?.matchId]);
 
   const [showPvpLobby, setShowPvpLobby] = useState(false);
+  const [pvpLobbyMinimized, setPvpLobbyMinimized] = useState(false);
+  const pvpLobbyMinimizedRef = useRef(false);
+  useEffect(() => {
+    pvpLobbyMinimizedRef.current = pvpLobbyMinimized;
+  }, [pvpLobbyMinimized]);
   const [pvpInitialUrlCode, setPvpInitialUrlCode] = useState('');
   const [pvpRoomCode, setPvpRoomCode] = useState(null);
   const [pvpSeat, setPvpSeat] = useState(null); // 'p1' | 'p2' | 'spectator' | null
@@ -1092,7 +1097,13 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const lastPvpShowcaseIdRef = useRef(null);
   const lastIncomingRematchRef = useRef(false);
 
-  const isPvpMode = Boolean(pvpRoomCode && pvpSeat);
+  const hasPvpRoom = Boolean(pvpRoomCode && pvpSeat);
+  // Mientras la sala está en LOBBY (esperando rival), isPvpMode es false para poder jugar Torre Arasaka / Ranked / Práctica con el lobby minimizado sin interferencias
+  const isPvpMode = Boolean(
+    hasPvpRoom &&
+    pvpRoom &&
+    ['D20', 'SIDEBOARD', 'MULLIGAN', 'PLAYING', 'FINISHED'].includes(pvpRoom.status)
+  );
   const isPvpSpectator = isPvpMode && pvpSeat === 'spectator';
   const hasPvpAuthority = Boolean(
     isPvpMode &&
@@ -1193,19 +1204,30 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       pvpRoomCode,
       (room) => {
         if (!room || room.status === 'CLOSED' || room.status === 'ABANDONED') {
+          const prevStatus = pvpRoomRef.current?.status;
+          const wasInActivePvpMatch = Boolean(prevStatus && prevStatus !== 'LOBBY');
+          const wasMinimized = pvpLobbyMinimizedRef.current;
           try { sessionStorage.removeItem('cp_sim_pvp_session'); } catch {}
           setPvpRoom(null);
           pvpRoomRef.current = null;
           setPvpRoomCode(null);
           setPvpSeat(null);
-          setShowLobby(true);
-          setShowPvpLobby(true);
+          setPvpLobbyMinimized(false);
+          if (wasInActivePvpMatch) {
+            setShowLobby(true);
+            setShowPvpLobby(true);
+          } else if (wasMinimized) {
+            setShowPvpLobby(false);
+          } else {
+            setShowPvpLobby(true);
+          }
           return;
         }
         pvpRoomRef.current = room;
         setPvpRoom(room);
 
         if (room.status === 'D20' || room.status === 'SIDEBOARD' || room.status === 'MULLIGAN' || room.status === 'PLAYING' || room.status === 'FINISHED') {
+          setPvpLobbyMinimized(false);
           setShowPvpLobby(false);
           setShowLobby(false);
           setSeriesState(null);
@@ -1409,6 +1431,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     setPvpRoom(null);
     setPendingGigTheft(null);
     setActiveCardShowcase(null);
+    setPvpLobbyMinimized(false);
     setShowPvpLobby(false);
     setShowLobby(true);
     try {
@@ -5918,8 +5941,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   return (
     <>
       <CyberPvpLobbyModal
-        isOpen={Boolean(showPvpLobby || (isPvpMode && pvpRoom?.status === 'LOBBY'))}
-        onClose={() => setShowPvpLobby(false)}
+        isOpen={Boolean((showPvpLobby || (hasPvpRoom && (!pvpRoom || pvpRoom.status === 'LOBBY'))) && !isPvpMode)}
+        isMinimized={pvpLobbyMinimized}
+        onMinimize={() => setPvpLobbyMinimized(true)}
+        onRestore={() => {
+          setPvpLobbyMinimized(false);
+          setShowPvpLobby(true);
+        }}
+        onPlayAlert={() => playUiConfirm()}
+        onClose={() => {
+          setPvpLobbyMinimized(false);
+          setShowPvpLobby(false);
+        }}
         currentUser={currentUser}
         userProfile={userProfile}
         playerAvatar={playerAvatar}
@@ -5976,6 +6009,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           setPvpRoomCode(null);
           setPvpSeat(null);
           setPvpRoom(null);
+          setPvpLobbyMinimized(false);
           try {
             if (typeof window !== 'undefined' && window.location.search.includes('room=')) {
               window.history.replaceState({}, '', window.location.pathname);
@@ -6015,7 +6049,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           onResumeMatch={() => setShowLobby(false)}
           onDiscardSavedMatch={handleDiscardSavedMatch}
           onOpenDeckSelector={(mode) => handleResetGame(mode)}
-          onOpenPvpLobby={() => setShowPvpLobby(true)}
+          onOpenPvpLobby={() => {
+            setPvpLobbyMinimized(false);
+            setShowPvpLobby(true);
+          }}
           towerProgressVersion={towerProgressVersion}
           onTowerProgressReset={() => setTowerProgressVersion((v) => v + 1)}
           onOpenLeaderboard={() => setShowLeaderboardModal(true)}
