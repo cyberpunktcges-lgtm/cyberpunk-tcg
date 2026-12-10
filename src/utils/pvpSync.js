@@ -124,6 +124,9 @@ function mapPendingFields(state, mapKeyFn, viewerPerspectiveSeat = null) {
     if (state.pendingReaction.attackerPlayerKey) {
       state.pendingReaction.attackerPlayerKey = mapKeyFn(state.pendingReaction.attackerPlayerKey);
     }
+    if (state.pendingReaction.responderKey) {
+      state.pendingReaction.responderKey = mapKeyFn(state.pendingReaction.responderKey);
+    }
   }
 
   if (state.pendingCardChoice) {
@@ -329,6 +332,9 @@ export function computeTurnAuthority(canonicalState) {
   }
   if (canonicalState.pendingGigTheftState?.playerKey) {
     return canonicalState.pendingGigTheftState.playerKey;
+  }
+  if (canonicalState.pendingReaction?.responderKey) {
+    return canonicalState.pendingReaction.responderKey;
   }
   if (canonicalState.pendingReaction?.attackerPlayerKey) {
     return otherSeat(canonicalState.pendingReaction.attackerPlayerKey);
