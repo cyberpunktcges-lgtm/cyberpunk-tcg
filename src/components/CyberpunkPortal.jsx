@@ -3832,10 +3832,6 @@ export default function CyberpunkPortal({
                           >
                             {heroArticle.tag}
                           </span>
-
-                          <span className="text-xs font-mono text-[#00F0FF] ml-auto bg-[#000000]/75 px-2.5 py-1 border border-gray-800">
-                            ID // {heroArticle.id}
-                          </span>
                         </div>
 
                         <h1
