@@ -16,7 +16,7 @@
     "extraLabel": "FORMATO / SET",
     "extraValue": "SET 01 // NIGHT CITY",
     "wallpaper": "/images/uploads/1797013588476-header.jpg",
-    "featuredCardImg": "/images/uploads/1795200598004-converter.webp",
+    "featuredCardImg": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/johnny-silverhand-never-stop-fighting.webp",
     "stats": [
       {
         "label": "CATEGORÍA",
@@ -35,7 +35,9 @@
       }
     ],
     "source": "CyberpunkTCG blog",
-    "image": "/images/uploads/1797013588476-header.jpg"
+    "image": "/images/uploads/1797013588476-header.jpg",
+    "featuredCardName": "Johnny Silverhand // Never Stop Fighting",
+    "featuredCardTier": "TIER S+"
   },
   "news": [
     {
