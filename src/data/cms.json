@@ -39,6 +39,19 @@
   },
   "news": [
     {
+      "title": "Las nuevas mecánicas de Edgerunners: Burn Bright",
+      "category": "NOTICIA OFICIAL",
+      "source": "CyberpunkTCG blog",
+      "excerpt": "Este fin de semana, se celebra el primer torneo regional Edgerunner Open en Chicago , los espectadores podrán ver algunas de las primeras cartas reveladas para la segunda expansión del juego de cartas coleccionables Cyberpunk , Edgerunners: Burn Bright . Así que, antes de mostrarles esas cartas, queremos presentarles dos nuevas mecánicas de juego que se introducirán en la expansión: Breach y Chrome.",
+      "content": "<p>Este fin de semana, se celebra el primer torneo regional Edgerunner Open en Chicago , los espectadores podrán ver algunas de las primeras cartas reveladas para la segunda expansión del juego de cartas coleccionables Cyberpunk , Edgerunners: Burn Bright . Así que, antes de mostrarles esas cartas, queremos presentarles dos nuevas mecánicas de juego que se introducirán en la expansión: Breach y Chrome.\n</p>\n<h2>MECÁNICA DEL SET 2: PALABARA CLAVE \"BREACH\"</h2>\n\n<p>Puedes girar la unidad para hacer Breach, que te permite robar 1 dado del rival que tenga el mismo valor que el poder de la unidad. Ignora blockers, el rival no puede responder con quicks/calls, y aunque las unidades tengan lag, puede usarse con ADRENALYNE según el artículo.</p>\n\n<img src=\"/images/uploads/1797013489859-breach.jpg\" alt=\"breach.jpg\" />\n\n<h2>MECÁNICA DEL SET 2: PALABRA CLAVE \"CHROME:X\".</h2>\n\n<p>Ahora, el equipamiento puede tener la palabra clave CHROME: X. Esto significa que hasta que la unidad no tenga tanto equipo como indique el número en CHROME, no consigue el efecto.</p>\n\n<p>En este ejemplo, con otro gear+Zhuo - Maine's Answer ya se activaría el efecto ya que cumple el CHROME: 2.</p>\n\n\n<img src=\"/images/uploads/1797013548058-chrome.jpg\" alt=\"chrome.jpg\" />\n",
+      "author": "Mon",
+      "date": "HOY",
+      "readTime": "2 MIN",
+      "views": "1.0K",
+      "image": "/images/uploads/1797013588476-header.jpg",
+      "id": "NEWS-1797013595075"
+    },
+    {
       "title": "REVELADO ¡EL SISTEMA DE BANS DE CYBERPUNK TCG!",
       "category": "RULES",
       "source": "cyberpunktcg",
