@@ -497,6 +497,9 @@ export default function AdminPanel({ initialAuth = false, initialCms = {}, initi
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [firebaseUser, setFirebaseUser] = useState(null);
   const [isSyncingLiveCms, setIsSyncingLiveCms] = useState(false);
+  const [mvpSearchQuery, setMvpSearchQuery] = useState('');
+  const [mvpTierInput, setMvpTierInput] = useState(initialCms?.heroArticle?.featuredCardTier || 'TIER S+');
+  const [isSavingMvp, setIsSavingMvp] = useState(false);
   const [activeTab, setActiveTab] = useState('news');
   const [statusMessage, setStatusMessage] = useState('');
   const [openBetaBugsCount, setOpenBetaBugsCount] = useState(0);
@@ -600,6 +603,8 @@ excerpt: '',
       wallpaper: article?.image || prevHero?.wallpaper || '/images/wallpapers/Japantown.png',
       image: article?.image || prevHero?.wallpaper || '/images/wallpapers/Japantown.png',
       featuredCardImg: prevHero?.featuredCardImg || '',
+      featuredCardName: prevHero?.featuredCardName || '',
+      featuredCardTier: prevHero?.featuredCardTier || 'TIER S+',
       stats: [
         { label: 'CATEGORÍA', value: cat, color: 'text-[#00F0FF]' },
         { label: 'PALABRAS CLAVE', value: keywords, color: 'text-[#FCEE0A]' },
@@ -923,6 +928,30 @@ score: '6 - 0',
       views: h.views || '1.0K',
       image: h.wallpaper || h.image || '/images/wallpapers/Japantown.png'
     });
+  };
+
+  const handleSelectMvpCard = async (card) => {
+    if (!card?.image || isSavingMvp) return;
+    setIsSavingMvp(true);
+    try {
+      const updatedHero = {
+        ...(cms.heroArticle || {}),
+        featuredCardImg: card.image,
+        featuredCardName: card.name || 'Carta MVP',
+        featuredCardTier: (mvpTierInput || 'TIER S+').trim() || 'TIER S+'
+      };
+      const ok = await apiCall({
+        action: 'update_hero',
+        heroArticle: updatedHero,
+        archiveOldHero: false
+      });
+      if (ok) {
+        setHeroForm(updatedHero);
+        setMvpSearchQuery('');
+      }
+    } finally {
+      setIsSavingMvp(false);
+    }
   };
 
   const handleDelete = async (section, id, label) => {
@@ -2140,6 +2169,85 @@ score: '6 - 0',
                   </div>
                 </div>
               )}
+
+              {/* Selector rápido de CARTA MVP de Portada */}
+              <div
+                style={{ clipPath: CYBER_CLIP }}
+                className="bg-[#0a0c12] border border-[#00F0FF]/55 p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-mono font-black uppercase text-[#00F0FF] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#FCEE0A]" />
+                    <span>CARTA MVP DE PORTADA</span>
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-mono text-gray-400 uppercase">Etiqueta:</span>
+                    <input
+                      type="text"
+                      value={mvpTierInput}
+                      onChange={(e) => setMvpTierInput(e.target.value)}
+                      placeholder="TIER S+"
+                      className="w-24 bg-[#000000] border border-gray-800 focus:border-[#00F0FF] px-2 py-1 text-[10px] font-mono font-bold text-[#00F0FF] uppercase"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  {cms.heroArticle?.featuredCardImg && (
+                    <img
+                      src={resolveAdminPreviewUrl(cms.heroArticle.featuredCardImg)}
+                      onError={(e) => handleAdminImgError(e, cms.heroArticle.featuredCardImg)}
+                      alt={cms.heroArticle.featuredCardName || 'Carta MVP'}
+                      className="w-16 h-24 object-contain bg-black border border-[#00F0FF]/60 shrink-0"
+                    />
+                  )}
+                  <div className="flex-1 w-full space-y-2 min-w-0">
+                    <div className="text-xs font-mono text-white font-black uppercase truncate">
+                      Actual:{' '}
+                      <span className="text-[#FCEE0A]">
+                        {cms.heroArticle?.featuredCardName || 'Alt Cunningham // Soulkiller Architect'}
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      value={mvpSearchQuery}
+                      onChange={(e) => setMvpSearchQuery(e.target.value)}
+                      placeholder="Buscar carta por nombre para poner como MVP (ej: Johnny, Adam Smasher, Satori)..."
+                      className="w-full bg-[#000000] border border-gray-800 focus:border-[#FCEE0A] px-3 py-2 text-xs font-mono text-white"
+                    />
+                    {mvpSearchQuery.trim().length >= 2 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 max-h-52 overflow-y-auto pt-1 pr-1">
+                        {(cards || [])
+                          .filter((c) =>
+                            String(c.name || '')
+                              .toLowerCase()
+                              .includes(mvpSearchQuery.trim().toLowerCase())
+                          )
+                          .slice(0, 12)
+                          .map((c) => (
+                            <button
+                              key={c.id || c.name}
+                              type="button"
+                              disabled={isSavingMvp}
+                              onClick={() => handleSelectMvpCard(c)}
+                              className="p-1.5 bg-[#070a10] border border-gray-800 hover:border-[#FCEE0A] text-left flex flex-col items-center gap-1 cursor-pointer transition-all disabled:opacity-50"
+                              title={`Establecer "${c.name}" como Carta MVP de Portada`}
+                            >
+                              <img
+                                src={c.image}
+                                alt={c.name}
+                                className="w-full h-24 object-contain bg-black"
+                              />
+                              <span className="text-[9px] font-mono font-bold text-white uppercase line-clamp-2 text-center leading-tight">
+                                {c.name}
+                              </span>
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
 
               <h3 className="text-sm font-mono font-bold uppercase text-[#00F0FF]">
                 NOTICIAS PUBLICADAS ACTUALMENTE ({cms.news?.length || 0})

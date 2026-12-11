@@ -3951,7 +3951,7 @@ export default function CyberpunkPortal({
                           style={{ clipPath: CYBER_CLIP }}
                           className="px-2 py-0.5 text-[10px] font-mono font-black bg-[#00F0FF] text-[#070a10] rounded-none"
                         >
-                          TIER S+
+                          {heroArticle.featuredCardTier || 'TIER S+'}
                         </span>
                       </div>
 
@@ -3959,8 +3959,8 @@ export default function CyberpunkPortal({
                         onClick={() =>
                           setModalCard({
                             id: 'MVP-01',
-                            name: 'Alt Cunningham // Soulkiller Architect',
-                            faction: 'NETRUNNER',
+                            name: heroArticle.featuredCardName || 'Alt Cunningham // Soulkiller Architect',
+                            faction: 'MVP PORTADA',
                             image: heroArticle.featuredCardImg
                           })
                         }
@@ -3969,7 +3969,8 @@ export default function CyberpunkPortal({
                       >
                         <img
                           src={heroArticle.featuredCardImg}
-                          alt="Alt Cunningham Soulkiller Architect"
+                          onError={(e) => handleCmsImgError(e, heroArticle.featuredCardImg)}
+                          alt={heroArticle.featuredCardName || 'Carta MVP Portada'}
                           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
                         />
                       </div>
