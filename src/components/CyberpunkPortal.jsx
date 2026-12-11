@@ -14,7 +14,8 @@ import {
   saveUserDeck,
   getUserDecks,
   deleteUserDeck,
-  getUserProfile
+  getUserProfile,
+  getLiveCmsFromCloud
 } from '../utils/firebase.js';
 import {
   Terminal,
@@ -181,6 +182,38 @@ export default function CyberpunkPortal({
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cmsState, setCmsState] = useState(initialCms);
+
+  // Fallback de imágenes recién subidas desde /admin (disponibles al instante en GitHub raw antes del rebuild de Cloudflare)
+  const GITHUB_RAW_PUBLIC_BASE = 'https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg/main/public';
+  const handleCmsImgError = (e, originalUrl) => {
+    const img = e.currentTarget;
+    if (!originalUrl || img.dataset.ghFallbackApplied === '1') return;
+    if (typeof originalUrl === 'string' && originalUrl.startsWith('/images/')) {
+      img.dataset.ghFallbackApplied = '1';
+      img.src = `${GITHUB_RAW_PUBLIC_BASE}${originalUrl}`;
+    }
+  };
+
+  // Hidratación instantánea en vivo desde Firestore (`site_cms/public`, ~200 ms) sin esperar a Cloudflare Pages
+  useEffect(() => {
+    let active = true;
+    getLiveCmsFromCloud().then((liveCms) => {
+      if (!active || !liveCms) return;
+      setCmsState((prev) => ({
+        ...prev,
+        ...(liveCms.heroArticle ? { heroArticle: liveCms.heroArticle } : {}),
+        ...(Array.isArray(liveCms.news) ? { news: liveCms.news } : {}),
+        ...(Array.isArray(liveCms.decks) && liveCms.decks.length > 0 ? { decks: liveCms.decks } : {}),
+        ...(Array.isArray(liveCms.tournaments) ? { tournaments: liveCms.tournaments } : {}),
+        ...(Array.isArray(liveCms.pastTournaments) ? { pastTournaments: liveCms.pastTournaments } : {}),
+        ...(Array.isArray(liveCms.altArtCards) && liveCms.altArtCards.length > 0 ? { altArtCards: liveCms.altArtCards } : {}),
+        ...(liveCms.forumUrl ? { forumUrl: liveCms.forumUrl } : {})
+      }));
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Telemetría diaria agregada (sin cookies) para /admin -> ESTADÍSTICAS
   useEffect(() => {
@@ -3025,6 +3058,7 @@ export default function CyberpunkPortal({
                 <div className="relative h-64 sm:h-80 w-full overflow-hidden border-b border-gray-800">
                   <img
                     src={readingArticle.image || readingArticle.wallpaper || '/images/wallpapers/Japantown.png'}
+                    onError={(e) => handleCmsImgError(e, readingArticle.image || readingArticle.wallpaper)}
                     alt={readingArticle.title}
                     className="w-full h-full object-cover"
                   />
@@ -3763,6 +3797,7 @@ export default function CyberpunkPortal({
                 {/* Fondo ambiental de la sección */}
                 <img
                   src={heroArticle.wallpaper || heroArticle.image || '/images/wallpapers/cyberpunk-hero.jpg'}
+                  onError={(e) => handleCmsImgError(e, heroArticle.wallpaper || heroArticle.image)}
                   alt={heroArticle.title || 'Imagen Destacada'}
                   className="absolute inset-0 w-full h-full object-cover object-center scale-105 opacity-35 blur-[2px]"
                 />
@@ -3781,6 +3816,7 @@ export default function CyberpunkPortal({
                       {/* IMAGEN DESTACADA DE FONDO (ESTILO WORDPRESS FEATURED IMAGE) */}
                       <img
                         src={heroArticle.wallpaper || heroArticle.image || '/images/wallpapers/cyberpunk-hero.jpg'}
+                        onError={(e) => handleCmsImgError(e, heroArticle.wallpaper || heroArticle.image)}
                         alt={heroArticle.title || 'Imagen Destacada'}
                         className="absolute inset-0 w-full h-full object-cover object-center opacity-55 group-hover:scale-105 group-hover:opacity-65 transition-all duration-700"
                       />
@@ -3991,6 +4027,7 @@ export default function CyberpunkPortal({
                         <div className="relative h-44 w-full overflow-hidden border-b border-gray-800">
                           <img
                             src={article.image}
+                            onError={(e) => handleCmsImgError(e, article.image)}
                             alt={article.title}
                             className="w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
                           />
@@ -4135,6 +4172,7 @@ export default function CyberpunkPortal({
                       <div className="relative h-48 w-full overflow-hidden border-b border-gray-800">
                         <img
                           src={article.image}
+                          onError={(e) => handleCmsImgError(e, article.image)}
                           alt={article.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />

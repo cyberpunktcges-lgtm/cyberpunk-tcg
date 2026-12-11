@@ -31,7 +31,12 @@ import {
 } from 'lucide-react';
 import AdminBetaBugsTab from './AdminBetaBugsTab.jsx';
 import AdminAnalyticsTab from './AdminAnalyticsTab.jsx';
-import { getBetaBugReports } from '../utils/firebase.js';
+import {
+  getBetaBugReports,
+  saveLiveCmsToCloud,
+  subscribeToAuth,
+  loginWithGoogle
+} from '../utils/firebase.js';
 import { resolveCardFromGithubUrl, enrichCardObject } from '../utils/cardMetadata.js';
 import {
   getStoredToken,
@@ -490,9 +495,16 @@ export default function AdminPanel({ initialAuth = false, initialCms = {}, initi
   const [cms, setCms] = useState(initialCms);
   const [cards, setCards] = useState(initialCards || []);
   const [uploadedFiles, setUploadedFiles] = useState([]);
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [isSyncingLiveCms, setIsSyncingLiveCms] = useState(false);
   const [activeTab, setActiveTab] = useState('news');
   const [statusMessage, setStatusMessage] = useState('');
   const [openBetaBugsCount, setOpenBetaBugsCount] = useState(0);
+
+  useEffect(() => {
+    const unsub = subscribeToAuth((u) => setFirebaseUser(u || null));
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     getBetaBugReports()
@@ -821,14 +833,26 @@ score: '6 - 0',
         newCms[section] = items;
       }
 
-      showToast('Guardando en GitHub...');
+      showToast('Publicando al instante...');
+      let livePublished = false;
+      try {
+        await saveLiveCmsToCloud(newCms);
+        livePublished = true;
+      } catch (cloudErr) {
+        console.warn('Publicación instantánea en Firestore omitida:', cloudErr?.message || cloudErr);
+      }
+
       await commitFileToGithub(
         'src/data/cms.json',
         JSON.stringify(newCms, null, 2),
         `[CMS] ${action} en ${section || 'contenido'}`
       );
       setCms(newCms);
-      showToast('¡Guardado en GitHub! Cloudflare está desplegando los cambios (~25s)');
+      showToast(
+        livePublished
+          ? '⚡ ¡Publicado AL INSTANTE en la web! (y respaldado en GitHub)'
+          : 'Guardado en GitHub (~2 min). Conecta Google arriba y activa la regla site_cms para publicación instantánea.'
+      );
       return true;
     } catch (err) {
       console.error('Error en apiCall:', err);
@@ -1803,7 +1827,49 @@ score: '6 - 0',
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
+            {firebaseUser?.email ? (
+              <button
+                type="button"
+                disabled={isSyncingLiveCms}
+                onClick={async () => {
+                  setIsSyncingLiveCms(true);
+                  try {
+                    await saveLiveCmsToCloud(cms);
+                    showToast('⚡ CMS sincronizado al instante con la web pública');
+                  } catch (err) {
+                    showToast(`Regla Firestore site_cms pendiente: ${err?.message || 'sin permiso'}`);
+                  } finally {
+                    setIsSyncingLiveCms(false);
+                  }
+                }}
+                style={{ clipPath: CYBER_CLIP }}
+                className="px-3 py-2 bg-[#071a14] border border-[#00FF9C]/70 text-[#00FF9C] hover:bg-[#00FF9C] hover:text-[#070a10] font-mono font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all rounded-none disabled:opacity-50"
+                title={`Sync instantáneo activo como ${firebaseUser.email} — Clic para forzar sincronización ahora`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">{isSyncingLiveCms ? 'SINCRONIZANDO...' : '⚡ SYNC INSTANTÁNEO'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await loginWithGoogle();
+                    showToast('⚡ Google conectado: la publicación instantánea ya está lista');
+                  } catch (err) {
+                    showToast(`No se pudo conectar Google: ${err?.message || 'cancelado'}`);
+                  }
+                }}
+                style={{ clipPath: CYBER_CLIP }}
+                className="px-3 py-2 bg-[#1a1605] border border-[#FCEE0A]/70 text-[#FCEE0A] hover:bg-[#FCEE0A] hover:text-[#070a10] font-mono font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all rounded-none"
+                title="Inicia sesión con tu cuenta admin de Google para publicar noticias al instante sin esperar a Cloudflare"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">⚡ ACTIVAR INSTANTÁNEO</span>
+              </button>
+            )}
+
             <a
               href="/"
               style={{ clipPath: CYBER_CLIP }}

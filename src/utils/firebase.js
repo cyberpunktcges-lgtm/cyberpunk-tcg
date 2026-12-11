@@ -583,3 +583,54 @@ export async function getLeaderboardTop(limitCount = 25) {
 
   return rows.map((row, idx) => ({ ...row, rank: idx + 1 })).slice(0, limitCount);
 }
+
+// =========================================================================
+// CMS EN VIVO (PUBLICACIÓN INSTANTÁNEA DE NOTICIAS, MAZOS Y TORNEOS)
+// =========================================================================
+
+/**
+ * Publica una copia en vivo del CMS en Firestore (`site_cms/public`) para que
+ * noticias, portada, torneos y mazos se reflejen al instante (< 1s) sin esperar al rebuild de Cloudflare.
+ */
+export async function saveLiveCmsToCloud(cmsData) {
+  if (!cmsData || typeof cmsData !== 'object') return false;
+  const ref = doc(db, 'site_cms', 'public');
+  const cleanPayload = JSON.parse(
+    JSON.stringify({
+      heroArticle: cmsData.heroArticle || {},
+      news: Array.isArray(cmsData.news) ? cmsData.news : [],
+      decks: Array.isArray(cmsData.decks) ? cmsData.decks : [],
+      tournaments: Array.isArray(cmsData.tournaments) ? cmsData.tournaments : [],
+      pastTournaments: Array.isArray(cmsData.pastTournaments) ? cmsData.pastTournaments : [],
+      altArtCards: Array.isArray(cmsData.altArtCards) ? cmsData.altArtCards : [],
+      forumUrl: cmsData.forumUrl || 'https://foro.cyberpunktcg.es',
+      updatedAtMs: Date.now()
+    })
+  );
+  await setDoc(
+    ref,
+    {
+      ...cleanPayload,
+      updatedAt: serverTimestamp()
+    },
+    { merge: true }
+  );
+  return true;
+}
+
+/**
+ * Lee el documento público en vivo del CMS desde Firestore (`site_cms/public`).
+ * Si aún no existe o no tiene permisos, devuelve null silenciosamente para usar `cms.json` del build.
+ */
+export async function getLiveCmsFromCloud() {
+  try {
+    const ref = doc(db, 'site_cms', 'public');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    if (!data || (!Array.isArray(data.news) && !data.heroArticle)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}

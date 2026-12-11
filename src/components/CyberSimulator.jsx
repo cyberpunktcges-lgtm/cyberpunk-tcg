@@ -93,6 +93,7 @@ import {
   subscribeToAuth,
   logoutUser,
   getUserDecks,
+  getLiveCmsFromCloud,
   getUserProfile,
   getUserRankingStats,
   recordLeaderboardMatch,
@@ -805,8 +806,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState(false);
 
-  // Mazo seleccionado para Jugador y Bot
-  const availableDecks = initialCms.decks || [];
+  // Mazo seleccionado para Jugador y Bot (hidratado en vivo desde Firestore si hay cambios recientes en /admin)
+  const [availableDecks, setAvailableDecks] = useState(() => initialCms.decks || []);
+  useEffect(() => {
+    let active = true;
+    getLiveCmsFromCloud().then((liveCms) => {
+      if (!active || !Array.isArray(liveCms?.decks) || liveCms.decks.length === 0) return;
+      setAvailableDecks(liveCms.decks);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [selectedPlayerDeckIdx, setSelectedPlayerDeckIdx] = useState(0);
   const [selectedBotDeckIdx, setSelectedBotDeckIdx] = useState(1);
 
