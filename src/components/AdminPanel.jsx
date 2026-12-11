@@ -544,6 +544,7 @@ export default function AdminPanel({ initialAuth = false, initialCms = {}, initi
     category: 'NOTICIA OFICIAL',
     source: '',
     keywords: '',
+    extraValue: 'SET 01 // NIGHT CITY',
     excerpt: '',
     content: '',
     author: 'Admin_ES',
@@ -565,6 +566,7 @@ export default function AdminPanel({ initialAuth = false, initialCms = {}, initi
       category: hero?.category || hero?.stats?.[0]?.value || 'NOTICIA OFICIAL',
       source: hero?.source || '',
       keywords: hero?.keywords || hero?.stats?.[1]?.value || '',
+      extraValue: hero?.extraValue || hero?.stats?.[2]?.value || 'SET 01 // NIGHT CITY',
       excerpt: hero?.excerpt || '',
       content: hero?.content || '',
       author: hero?.author || 'Admin_ES',
@@ -581,7 +583,7 @@ export default function AdminPanel({ initialAuth = false, initialCms = {}, initi
     const cat = article?.category || 'NOTICIA OFICIAL';
     const keywords = String(article?.keywords || '').trim() || prevHero?.keywords || '#CyberpunkTCG #NightCity';
     const extraLabel = prevHero?.extraLabel || 'FORMATO / SET';
-    const extraValue = prevHero?.extraValue || 'SET 01 // NIGHT CITY';
+    const extraValue = String(article?.extraValue || '').trim() || prevHero?.extraValue || 'SET 01 // NIGHT CITY';
     const rawReadTime = String(article?.readTime || '3 MIN').trim();
     const heroReadTime = /LECTURA/i.test(rawReadTime) ? rawReadTime : `${rawReadTime} LECTURA`;
     return {
@@ -899,6 +901,7 @@ score: '6 - 0',
         category: 'NOTICIA OFICIAL',
         source: '',
         keywords: '',
+        extraValue: 'SET 01 // NIGHT CITY',
         excerpt: '',
         content: '',
         author: 'Admin_ES',
@@ -912,7 +915,7 @@ score: '6 - 0',
 
   const handleEditNews = (article) => {
     setEditingNewsId(article.id);
-    setNewsForm({ keywords: '', ...article });
+    setNewsForm({ keywords: '', extraValue: 'SET 01 // NIGHT CITY', ...article });
   };
 
   const handleEditCurrentHeroInNews = () => {
@@ -924,6 +927,7 @@ score: '6 - 0',
       category: h.category || h.stats?.[0]?.value || 'NOTICIA OFICIAL',
       source: h.source || '',
       keywords: h.keywords || h.stats?.[1]?.value || '',
+      extraValue: h.extraValue || h.stats?.[2]?.value || 'SET 01 // NIGHT CITY',
       excerpt: h.excerpt || '',
       content: h.content || '',
       author: h.author || 'Admin_ES',
@@ -2043,15 +2047,27 @@ score: '6 - 0',
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[#FCEE0A] mb-1">PALABRAS CLAVE / TAGS (OPCIONAL)</label>
-                  <input
-                    type="text"
-                    value={newsForm.keywords || ''}
-                    onChange={(e) => setNewsForm({ ...newsForm, keywords: e.target.value })}
-                    placeholder="Ej: #Torneos #Meta #Set01 #NightCity"
-                    className="w-full bg-[#070a10] border border-gray-800 focus:border-[#FCEE0A] px-3 py-2 text-[#FCEE0A] font-bold focus:outline-none"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[#FCEE0A] mb-1">PALABRAS CLAVE / TAGS</label>
+                    <input
+                      type="text"
+                      value={newsForm.keywords || ''}
+                      onChange={(e) => setNewsForm({ ...newsForm, keywords: e.target.value })}
+                      placeholder="Ej: #Torneos #Meta #Set01"
+                      className="w-full bg-[#070a10] border border-gray-800 focus:border-[#FCEE0A] px-3 py-2 text-[#FCEE0A] font-bold focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[#FF003C] mb-1">FORMATO / SET</label>
+                    <input
+                      type="text"
+                      value={newsForm.extraValue || ''}
+                      onChange={(e) => setNewsForm({ ...newsForm, extraValue: e.target.value })}
+                      placeholder="Ej: SET 01 // NIGHT CITY"
+                      className="w-full bg-[#070a10] border border-gray-800 focus:border-[#FF003C] px-3 py-2 text-[#FF003C] font-bold focus:outline-none"
+                    />
+                  </div>
                 </div>
 
                 <HtmlArticleEditor

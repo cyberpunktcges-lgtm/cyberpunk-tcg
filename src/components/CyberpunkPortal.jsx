@@ -3083,6 +3083,11 @@ export default function CyberpunkPortal({
                         {readingArticle.keywords}
                       </span>
                     )}
+                    {readingArticle.extraValue && (
+                      <span className="px-2.5 py-1 bg-[#000000]/80 border border-[#FF003C]/50 text-[#FF003C] font-mono font-bold text-[11px] uppercase">
+                        {readingArticle.extraValue}
+                      </span>
+                    )}
                   </div>
                 </div>
 
