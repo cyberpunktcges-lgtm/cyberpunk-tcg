@@ -9898,6 +9898,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 const handEffCost = getEffectiveCardCost(card, p, gameState);
                 const canAfford = handPool >= handEffCost;
                 const isJustDrawn = Boolean(card.isJustDrawn);
+                const isTurnDraw = isJustDrawn && card.justDrawnKind === 'turn';
+                const isExtraDraw = isJustDrawn && card.justDrawnKind !== 'turn';
                 const handCardType = getCardType(card);
                 const isPlayableReactionQuick = Boolean(
                   inMyReactionWindow &&
@@ -9916,7 +9918,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     key={card.instanceId}
                     draggable={isMyTurn || isPlayableReactionQuick}
                     onDragStart={(e) => {
-                      if (card.isJustDrawn) delete card.isJustDrawn;
+                      if (card.isJustDrawn) {
+                        delete card.isJustDrawn;
+                        delete card.justDrawnKind;
+                      }
                       e.dataTransfer.setData('text/plain', card.instanceId);
                       setSelectedHandCard(card);
                     }}
@@ -9936,6 +9941,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       setPreviewCard(card);
                       if (card.isJustDrawn) {
                         delete card.isJustDrawn;
+                        delete card.justDrawnKind;
                         pvpLocalUiOnlyRef.current = true;
                         setGameState((prev) => ({ ...prev }));
                       }
@@ -9949,6 +9955,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       setPreviewCard(card);
                       if (card.isJustDrawn) {
                         delete card.isJustDrawn;
+                        delete card.justDrawnKind;
                         pvpLocalUiOnlyRef.current = true;
                         setGameState((prev) => ({ ...prev }));
                       }
@@ -9962,7 +9969,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     className={`w-16 sm:w-18 md:w-20 lg:w-24 xl:w-28 h-22 sm:h-25 md:h-28 lg:h-34 xl:h-39 bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
                       isSelected
                         ? 'border-2 border-[#FCEE0A] shadow-[0_0_28px_rgba(252,238,10,0.9)]'
-                        : isJustDrawn
+                        : isExtraDraw
+                        ? 'border-2 border-[#e879f9] shadow-[0_0_24px_rgba(232,121,249,0.95)] animate-pulse'
+                        : isTurnDraw
                         ? 'border-2 border-[#0dfceb] shadow-[0_0_22px_rgba(13,252,235,0.95)] animate-pulse'
                         : isPlayableReactionQuick
                         ? 'border-2 border-[#0dfceb] shadow-[0_0_24px_rgba(13,252,235,0.9)] hover:border-white'
@@ -9980,14 +9989,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       className="w-full h-full object-cover object-center"
                     />
 
-                    {/* Badge destacado de carta recién robada o Quick jugable en Fase de Reacción */}
+                    {/* Badge destacado de carta recién robada (Turno en Cian vs Extra en Magenta) o Quick jugable en Fase de Reacción */}
                     {isPlayableReactionQuick ? (
                       <div className="absolute top-0 inset-x-0 bg-[#0dfceb] text-[#070a10] text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_10px_#0dfceb]">
                         ⚡ QUICK ({handEffCost}€$)
                       </div>
-                    ) : isJustDrawn ? (
+                    ) : isExtraDraw ? (
+                      <div className="absolute top-0 inset-x-0 bg-[#d946ef] text-white text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_12px_#e879f9] animate-bounce">
+                        ✨ EXTRA
+                      </div>
+                    ) : isTurnDraw ? (
                       <div className="absolute top-0 inset-x-0 bg-[#0dfceb] text-[#070a10] text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_10px_#0dfceb] animate-bounce">
-                        ⚡ ROBADA
+                        📥 TURNO
                       </div>
                     ) : null}
 

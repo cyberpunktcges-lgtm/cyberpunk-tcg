@@ -39,6 +39,17 @@ function classifyLogEntry(entry = '') {
   if (s.includes('TURNO') || s.includes('═══') || s.includes('FASE DE INICIO')) {
     return { kind: 'turn', color: '#FCEE0A', icon: '↻' };
   }
+  if (s.startsWith('📥') || s.includes('roba 1 carta de su mazo')) {
+    return { kind: 'draw_turn', color: '#0dfceb', icon: '📥' };
+  }
+  if (
+    !s.includes('FASE 4: ROBO DE GIGS') &&
+    (s.startsWith('🃏') ||
+      /\b(roba|robas|robaste)\s+\d*\s*carta/i.test(s) ||
+      /a tu mano|a la mano|añadió a tu mano|añadir a la mano/i.test(s))
+  ) {
+    return { kind: 'draw_extra', color: '#e879f9', icon: '✨' };
+  }
   if (s.includes('ATAC') || s.includes('COMBATE') || s.includes('DERROT') || s.includes('BLOQUE') || s.includes('⚔️') || s.includes('💥')) {
     return { kind: 'combat', color: '#FF003C', icon: '⚔' };
   }
@@ -682,7 +693,13 @@ export default function CyberRightSidebar({
                   return (
                     <div
                       key={idx}
-                      className="px-2.5 py-1.5 rounded bg-white/[0.02] border border-white/[0.04] hover:border-white/15 text-[11px] text-gray-200 leading-snug flex items-start gap-2 transition-colors"
+                      className={`px-2.5 py-1.5 rounded border text-[11px] leading-snug flex items-start gap-2 transition-colors ${
+                        meta.kind === 'draw_extra'
+                          ? 'bg-[#e879f9]/[0.09] border-[#e879f9]/35 border-l-2 border-l-[#e879f9] text-[#f5d0fe]'
+                          : meta.kind === 'draw_turn'
+                          ? 'bg-[#0dfceb]/[0.07] border-[#0dfceb]/25 border-l-2 border-l-[#0dfceb] text-[#cffafe]'
+                          : 'bg-white/[0.02] border-white/[0.04] hover:border-white/15 text-gray-200'
+                      }`}
                     >
                       <span
                         className="font-black text-[11px] shrink-0 mt-0.5"

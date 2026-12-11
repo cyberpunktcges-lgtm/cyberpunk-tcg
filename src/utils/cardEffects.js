@@ -175,6 +175,7 @@ function drawCards(player, count, state, sourceName) {
   if (!player.hand) player.hand = [];
   drawn.forEach((c) => {
     c.isJustDrawn = true;
+    c.justDrawnKind = 'extra';
   });
   player.hand.push(...drawn);
   const hideDrawnNames = Boolean(state?.isPvp) || Boolean(state?.bot && player === state.bot);
@@ -1417,6 +1418,7 @@ export function executeProgramEffect(state, playerKey, card) {
         if (!p.hand) p.hand = [];
         top2.forEach((c) => {
           c.isJustDrawn = true;
+          c.justDrawnKind = 'extra';
         });
         p.hand.push(...top2);
         state.actionLog.unshift(

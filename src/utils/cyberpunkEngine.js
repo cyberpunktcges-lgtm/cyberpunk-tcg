@@ -2497,6 +2497,7 @@ export function executeStartPhase(state, playerKey) {
     const drawn = p.deck.shift();
     if (playerKey === 'player') {
       drawn.isJustDrawn = true;
+      drawn.justDrawnKind = 'turn';
     }
     p.hand.push(drawn);
     state.actionLog.unshift(
