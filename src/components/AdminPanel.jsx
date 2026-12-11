@@ -837,21 +837,37 @@ score: '6 - 0',
     }
   };
 
-  // Guardar Noticia (Crear o Editar)
+  // Guardar Noticia (Crear o Editar, incluyendo la Noticia Destacada en Portada)
   const handleSaveNews = async (e) => {
     e.preventDefault();
     if (!newsForm.title.trim()) return;
-    const action = editingNewsId ? 'update' : 'create';
-    const item = editingNewsId ? { ...newsForm, id: editingNewsId } : newsForm;
-    const ok = await apiCall({ action, section: 'news', item });
+    let ok = false;
+    if (editingNewsId === '__HERO__') {
+      const updatedHero = convertNewsItemToHero(newsForm, cms.heroArticle);
+      ok = await apiCall({
+        action: 'update_hero',
+        heroArticle: updatedHero,
+        archiveOldHero: false
+      });
+    } else {
+      const action = editingNewsId ? 'update' : 'create';
+      const item = editingNewsId ? { ...newsForm, id: editingNewsId } : newsForm;
+      ok = await apiCall({ action, section: 'news', item });
+    }
     if (ok) {
-      showToast(editingNewsId ? 'Noticia actualizada correctamente' : 'Noticia publicada en la web');
+      showToast(
+        editingNewsId === '__HERO__'
+          ? 'Noticia destacada actualizada correctamente'
+          : editingNewsId
+          ? 'Noticia actualizada correctamente'
+          : 'Noticia publicada en la web'
+      );
       setEditingNewsId(null);
       setNewsForm({
         title: '',
         category: 'NOTICIA OFICIAL',
         source: '',
-excerpt: '',
+        excerpt: '',
         content: '',
         author: 'Admin_ES',
         date: 'HOY',
@@ -865,6 +881,24 @@ excerpt: '',
   const handleEditNews = (article) => {
     setEditingNewsId(article.id);
     setNewsForm({ ...article });
+  };
+
+  const handleEditCurrentHeroInNews = () => {
+    if (!cms?.heroArticle) return;
+    const h = cms.heroArticle;
+    setEditingNewsId('__HERO__');
+    setNewsForm({
+      title: h.title || '',
+      category: h.category || h.stats?.[0]?.value || 'NOTICIA OFICIAL',
+      source: h.source || '',
+      excerpt: h.excerpt || '',
+      content: h.content || '',
+      author: h.author || 'Admin_ES',
+      date: h.date || 'HOY',
+      readTime: String(h.readTime || '5 MIN').replace(/\s*LECTURA\s*/i, '').trim() || '5 MIN',
+      views: h.views || '1.0K',
+      image: h.wallpaper || h.image || '/images/wallpapers/Japantown.png'
+    });
   };
 
   const handleDelete = async (section, id, label) => {
@@ -1808,7 +1842,6 @@ score: '6 - 0',
         <div className="flex flex-wrap gap-2 border-b border-gray-800 pb-5">
           {[
             { id: 'news', label: `NOTICIAS (${cms.news?.length || 0})`, icon: Newspaper },
-            { id: 'hero', label: 'NOTICIA DESTACADA (HERO)', icon: Sparkles },
             { id: 'altArt', label: 'MÁS VENDIDAS CARDMARKET (3)', icon: Sparkles },
             { id: 'decks', label: `MAZOS (${cms.decks?.length || 0})`, icon: Layers },
             { id: 'tournaments', label: `TORNEOS (${cms.tournaments?.length || 0})`, icon: Trophy },
@@ -1990,8 +2023,58 @@ score: '6 - 0',
               </button>
             </form>
 
-            {/* Listado de Noticias Actuales */}
+            {/* Listado de Noticias Actuales + Noticia Destacada en Portada */}
             <div className="lg:col-span-7 space-y-4">
+              {cms.heroArticle?.title && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-mono font-bold uppercase text-[#FCEE0A] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#FCEE0A]" />
+                    <span>NOTICIA DESTACADA ACTUAL EN PORTADA</span>
+                  </h3>
+                  <div
+                    style={{ clipPath: CYBER_CLIP }}
+                    className="bg-[#0a0c12] border-2 border-[#FCEE0A]/80 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[0_0_20px_rgba(252,238,10,0.18)]"
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <img
+                        src={resolveAdminPreviewUrl(cms.heroArticle.wallpaper || cms.heroArticle.image)}
+                        onError={(e) => handleAdminImgError(e, cms.heroArticle.wallpaper || cms.heroArticle.image)}
+                        alt={cms.heroArticle.title}
+                        className="w-20 h-16 object-cover border border-[#FCEE0A]/60 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 text-[10px] font-mono flex-wrap">
+                          <span className="px-2 py-0.5 bg-[#FCEE0A] text-[#070a10] font-black">
+                            ★ PORTADA
+                          </span>
+                          <span className="px-2 py-0.5 bg-[#00F0FF]/15 text-[#00F0FF] border border-[#00F0FF]/40 font-bold">
+                            {cms.heroArticle.category || cms.heroArticle.stats?.[0]?.value || 'NOTICIA OFICIAL'}
+                          </span>
+                          {cms.heroArticle.date && <span className="text-gray-400">• {cms.heroArticle.date}</span>}
+                        </div>
+                        <h4 className="text-sm font-black text-white uppercase mt-1 truncate">
+                          {cms.heroArticle.title}
+                        </h4>
+                        <p className="text-xs text-gray-400 line-clamp-1 mt-0.5">
+                          {cms.heroArticle.excerpt}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleEditCurrentHeroInNews}
+                        className="p-2 bg-[#070a10] border border-[#FCEE0A]/60 hover:border-[#00F0FF] text-[#00F0FF] cursor-pointer"
+                        title="Editar Noticia Destacada"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <h3 className="text-sm font-mono font-bold uppercase text-[#00F0FF]">
                 NOTICIAS PUBLICADAS ACTUALMENTE ({cms.news?.length || 0})
               </h3>
