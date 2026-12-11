@@ -543,7 +543,8 @@ export default function AdminPanel({ initialAuth = false, initialCms = {}, initi
     title: '',
     category: 'NOTICIA OFICIAL',
     source: '',
-excerpt: '',
+    keywords: '',
+    excerpt: '',
     content: '',
     author: 'Admin_ES',
     date: 'HOY',
@@ -563,6 +564,7 @@ excerpt: '',
       title: hero?.title || 'Noticia Destacada',
       category: hero?.category || hero?.stats?.[0]?.value || 'NOTICIA OFICIAL',
       source: hero?.source || '',
+      keywords: hero?.keywords || hero?.stats?.[1]?.value || '',
       excerpt: hero?.excerpt || '',
       content: hero?.content || '',
       author: hero?.author || 'Admin_ES',
@@ -577,7 +579,7 @@ excerpt: '',
   const convertNewsItemToHero = (article, prevHero = {}) => {
     const viewsNum = Number(article?.viewsCount) || 0;
     const cat = article?.category || 'NOTICIA OFICIAL';
-    const keywords = prevHero?.keywords || '#CyberpunkTCG #NightCity';
+    const keywords = String(article?.keywords || '').trim() || prevHero?.keywords || '#CyberpunkTCG #NightCity';
     const extraLabel = prevHero?.extraLabel || 'FORMATO / SET';
     const extraValue = prevHero?.extraValue || 'SET 01 // NIGHT CITY';
     const rawReadTime = String(article?.readTime || '3 MIN').trim();
@@ -896,6 +898,7 @@ score: '6 - 0',
         title: '',
         category: 'NOTICIA OFICIAL',
         source: '',
+        keywords: '',
         excerpt: '',
         content: '',
         author: 'Admin_ES',
@@ -909,7 +912,7 @@ score: '6 - 0',
 
   const handleEditNews = (article) => {
     setEditingNewsId(article.id);
-    setNewsForm({ ...article });
+    setNewsForm({ keywords: '', ...article });
   };
 
   const handleEditCurrentHeroInNews = () => {
@@ -920,6 +923,7 @@ score: '6 - 0',
       title: h.title || '',
       category: h.category || h.stats?.[0]?.value || 'NOTICIA OFICIAL',
       source: h.source || '',
+      keywords: h.keywords || h.stats?.[1]?.value || '',
       excerpt: h.excerpt || '',
       content: h.content || '',
       author: h.author || 'Admin_ES',
@@ -2037,6 +2041,17 @@ score: '6 - 0',
                       className="w-full bg-[#070a10] border border-gray-800 focus:border-[#00F0FF] px-3 py-2 text-white focus:outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-[#FCEE0A] mb-1">PALABRAS CLAVE / TAGS (OPCIONAL)</label>
+                  <input
+                    type="text"
+                    value={newsForm.keywords || ''}
+                    onChange={(e) => setNewsForm({ ...newsForm, keywords: e.target.value })}
+                    placeholder="Ej: #Torneos #Meta #Set01 #NightCity"
+                    className="w-full bg-[#070a10] border border-gray-800 focus:border-[#FCEE0A] px-3 py-2 text-[#FCEE0A] font-bold focus:outline-none"
+                  />
                 </div>
 
                 <HtmlArticleEditor
