@@ -44,6 +44,7 @@ import { CyberDieShape } from './CyberDiceSvg.jsx';
 import CyberRightSidebar from './CyberRightSidebar.jsx';
 import CyberPvpLobbyModal from './CyberPvpLobbyModal.jsx';
 import CyberPvpSideboardModal from './CyberPvpSideboardModal.jsx';
+import CyberLocalSideboardModal from './CyberLocalSideboardModal.jsx';
 import CyberCardPlayStage from './CyberCardPlayStage.jsx';
 import {
   projectStateForSeat,
@@ -1511,6 +1512,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const [selectedBotDifficulty, setSelectedBotDifficulty] = useState(1);
   const [lastMatchRankingResult, setLastMatchRankingResult] = useState(null);
   const [seriesState, setSeriesState] = useState(null); // null = Práctica | { mode: 'ranked_bo3', seriesId, playerScore, botScore, currentGame, isFinished, lastGameWinner, botChoseStarterForNext }
+  const [localSideboardModal, setLocalSideboardModal] = useState(null);
   const [deckSelectorInitialMode, setDeckSelectorInitialMode] = useState('practice');
   const recordedMatchIdRef = useRef(null);
 
@@ -5137,7 +5139,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     bDeckIdx = selectedBotDeckIdx,
     forceNew = false,
     startingPlayer = null,
-    isRematch = false
+    isRematch = false,
+    overridePlayerDeck = null
   ) => {
     handleCancelPendingBotAck();
     if (!forceNew) {
@@ -5189,6 +5192,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     };
 
     const pDeck =
+      (overridePlayerDeck ? normalizeDeckInput(overridePlayerDeck) : null) ||
       activePlayerDeck ||
       (isRematch ? reconstructDeckFromSide(gameState?.player, 'Tu Mazo') : null) ||
       availableDecks[pDeckIdx] ||
@@ -5304,8 +5308,29 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     setShowDeckSelectorModal(true);
   };
 
+  // Abrir modal local de Banquillo 1 a 1 (Ranked BO3, Torre Arasaka o Práctica)
+  const openLocalSideboardForCurrentDeck = ({
+    title,
+    subtitle,
+    badge,
+    confirmLabel,
+    onConfirm
+  }) => {
+    const baseDeck = normalizeDeckInput(
+      activePlayerDeck || availableDecks[selectedPlayerDeckIdx] || availableDecks[0] || { deckList: [], legends: [], sideboard: [] }
+    );
+    setLocalSideboardModal({
+      title,
+      subtitle,
+      badge,
+      confirmLabel,
+      deck: baseDeck,
+      onConfirm
+    });
+  };
+
   // Iniciar siguiente partida (Juego 2 o Juego 3) dentro de una serie Ranked BO3 con los mismos mazos
-  const handleStartNextBO3Game = (starterKey) => {
+  const handleStartNextBO3Game = (starterKey, overrideDeck = null) => {
     if (!seriesState || seriesState.mode !== 'ranked_bo3') return;
     const nextGameNum = Math.min(3, (seriesState.currentGame || 1) + 1);
     const updatedSeries = {
@@ -5314,7 +5339,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       botChoseStarterForNext: null
     };
     setSeriesState(updatedSeries);
-    handleStartGame(selectedPlayerDeckIdx, selectedBotDeckIdx, true, starterKey, true);
+    handleStartGame(selectedPlayerDeckIdx, selectedBotDeckIdx, true, starterKey, true, overrideDeck);
   };
 
   // Acción directa para llamar a una Leyenda boca arriba gastando 1 €$
@@ -11159,6 +11184,36 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                           : '🗼 NUEVO RETO EN LA TORRE ARASAKA ➔'}
                       </span>
                     </button>
+                    {!playerWonThisGame && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openLocalSideboardForCurrentDeck({
+                            title: `BANQUILLO CONTRA ${towerRival.name.toUpperCase()} (PISO ${towerRival.stage}/11)`,
+                            subtitle: 'Intercambia tus 7 cartas de banquillo 1 a 1 y vuelve a asaltar este piso al instante.',
+                            badge: '🗼 TORRE ARASAKA // BANQUILLO',
+                            confirmLabel: `⚔️ ASALTAR PISO ${towerRival.stage}/11`,
+                            onConfirm: (updatedDeck) => {
+                              const normUpdated = normalizeDeckInput(updatedDeck);
+                              setActivePlayerDeck(normUpdated);
+                              setLocalSideboardModal(null);
+                              handleStartWithDecks(
+                                normUpdated,
+                                activeBotDeck,
+                                playerAvatar,
+                                botAvatar,
+                                'arasaka_tower',
+                                towerRival
+                              );
+                            }
+                          });
+                        }}
+                        style={{ clipPath: CYBER_BUTTON }}
+                        className="w-full py-2.5 bg-[#FCEE0A]/15 hover:bg-[#FCEE0A] border border-[#FCEE0A] text-[#FCEE0A] hover:text-black font-black text-xs uppercase tracking-widest cursor-pointer transition-all"
+                      >
+                        ⚙️ AJUSTAR BANQUILLO Y REVANCHA CONTRA {towerRival.shortName.toUpperCase()}
+                      </button>
+                    )}
                     {justConqueredTower && (
                       <button
                         type="button"
@@ -11231,9 +11286,47 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 </div>
               )}
 
-              {/* CASO A: ENTRE PARTIDAS DE UNA SERIE BO3 (EL PERDEDOR ELIGE QUIÉN SALE PRIMERO) */}
+              {/* CASO A: ENTRE PARTIDAS DE UNA SERIE BO3 (BANQUILLO 1 A 1 + EL PERDEDOR ELIGE QUIÉN SALE PRIMERO) */}
               {isBO3InProgress && (
                 <div className="space-y-3 pt-1">
+                  <div className="bg-black/90 border border-[#FCEE0A]/60 p-3 rounded flex flex-wrap items-center justify-between gap-2 text-left">
+                    <div>
+                      <span className="text-[10px] font-black text-[#FCEE0A] uppercase block">
+                        ⚙️ BANQUILLO OFICIAL BO3 (PARTIDA {nextGameNumber}/3)
+                      </span>
+                      <span className="text-[10px] text-gray-300 font-sans">
+                        {seriesState?.sideboardAdjustedForGame === nextGameNumber
+                          ? `✓ Banquillo ajustado para la Partida ${nextGameNumber}/3.`
+                          : 'Puedes intercambiar cartas 1 a 1 con tus 7 cartas de banquillo antes de empezar.'}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openLocalSideboardForCurrentDeck({
+                          title: `BANQUILLO BO3 · PREPARACIÓN PARTIDA ${nextGameNumber}/3`,
+                          subtitle: 'Regla oficial: intercambia cartas 1 a 1 manteniendo exactamente el mismo tamaño de mazo y banquillo.',
+                          badge: `🏆 RANKED BO3 (${seriesState.playerScore}-${seriesState.botScore})`,
+                          confirmLabel: `✓ GUARDAR PARA PARTIDA ${nextGameNumber}/3`,
+                          onConfirm: (updatedDeck) => {
+                            const normUpdated = normalizeDeckInput(updatedDeck);
+                            setActivePlayerDeck(normUpdated);
+                            setSeriesState((prev) =>
+                              prev ? { ...prev, sideboardAdjustedForGame: nextGameNumber } : prev
+                            );
+                            setLocalSideboardModal(null);
+                          }
+                        });
+                      }}
+                      style={{ clipPath: CYBER_BUTTON }}
+                      className="px-3.5 py-2 bg-[#FCEE0A]/20 hover:bg-[#FCEE0A] border border-[#FCEE0A] text-[#FCEE0A] hover:text-black font-black text-[10px] uppercase cursor-pointer transition-all shrink-0"
+                    >
+                      {seriesState?.sideboardAdjustedForGame === nextGameNumber
+                        ? '✓ EDITAR BANQUILLO'
+                        : '⚙️ AJUSTAR BANQUILLO'}
+                    </button>
+                  </div>
+
                   {!playerWonThisGame ? (
                     <div className="bg-black/90 border border-[#0dfceb]/50 p-3.5 rounded space-y-2.5">
                       <span className="text-[10px] font-black text-[#0dfceb] uppercase block">
@@ -11507,6 +11600,29 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     >
                       <Swords className="w-4 h-4" />
                       <span>⚔️ SOLICITAR REVANCHA (MISMOS MAZOS)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openLocalSideboardForCurrentDeck({
+                          title: 'BANQUILLO DE PRÁCTICA // REVANCHA',
+                          subtitle: 'Intercambia cartas 1 a 1 con tus 7 cartas de banquillo y lanza la revancha inmediata.',
+                          badge: '🧪 MODO TESTEO // BANQUILLO',
+                          confirmLabel: '⚔️ GUARDAR Y EMPEZAR REVANCHA',
+                          onConfirm: (updatedDeck) => {
+                            const normUpdated = normalizeDeckInput(updatedDeck);
+                            setActivePlayerDeck(normUpdated);
+                            setLocalSideboardModal(null);
+                            const starter = Math.random() < 0.5 ? 'bot' : 'player';
+                            handleStartGame(selectedPlayerDeckIdx, selectedBotDeckIdx, true, starter, true, normUpdated);
+                          }
+                        });
+                      }}
+                      style={{ clipPath: CYBER_BUTTON }}
+                      className="w-full py-2.5 bg-[#0dfceb]/15 hover:bg-[#0dfceb] border border-[#0dfceb] text-[#0dfceb] hover:text-black font-black text-xs uppercase tracking-widest cursor-pointer transition-all flex items-center justify-center gap-2"
+                    >
+                      <span>⚙️ REVANCHA CON BANQUILLO (7 CARTAS)</span>
                     </button>
 
                     <button
@@ -14469,8 +14585,34 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         initialMatchMode={deckSelectorInitialMode}
         botDifficulty={selectedBotDifficulty}
         towerProgressVersion={towerProgressVersion}
+        initialCards={initialCards}
+        onInspectCard={(c) => setInspectedCard(c)}
         onSelectDecks={({ playerDeck, botDeck, playerAvatar: pAv, botAvatar: bAv, matchMode, towerRival }) => {
           handleStartWithDecks(playerDeck, botDeck, pAv, bAv, matchMode, towerRival);
+        }}
+      />
+
+      {/* Modal de Banquillo Local 1 a 1 (Ranked BO3, Torre Arasaka y Modo Práctica) */}
+      <CyberLocalSideboardModal
+        isOpen={Boolean(localSideboardModal)}
+        title={localSideboardModal?.title}
+        subtitle={localSideboardModal?.subtitle}
+        badge={localSideboardModal?.badge}
+        confirmLabel={localSideboardModal?.confirmLabel}
+        deck={localSideboardModal?.deck}
+        initialCards={initialCards}
+        onInspectCard={(c) => setInspectedCard(c)}
+        onHoverCard={(c) => {
+          setHoveredCard(c);
+          if (c) setPreviewCard(c);
+        }}
+        onCancel={() => setLocalSideboardModal(null)}
+        onConfirm={(updatedDeck) => {
+          if (localSideboardModal?.onConfirm) {
+            localSideboardModal.onConfirm(updatedDeck);
+          } else {
+            setLocalSideboardModal(null);
+          }
         }}
       />
 

@@ -37,6 +37,7 @@ import {
   getTowerRivalDeck,
   TOTAL_TOWER_STAGES
 } from '../data/rankedTower.js';
+import CyberLocalSideboardModal from './CyberLocalSideboardModal.jsx';
 
 const CYBER_CLIP =
   'polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px))';
@@ -92,9 +93,12 @@ export default function CyberDeckSelectorModal({
   currentSelectedBotAvatar = null,
   initialMatchMode = 'practice',
   botDifficulty = 1,
-  towerProgressVersion = 0
+  towerProgressVersion = 0,
+  initialCards = [],
+  onInspectCard = null
 }) {
   const [matchMode, setMatchMode] = useState(initialMatchMode || 'practice'); // 'arasaka_tower' | 'ranked_bo3' | 'practice'
+  const [showPreSideboardModal, setShowPreSideboardModal] = useState(false);
   const [activeTowerMatchup, setActiveTowerMatchup] = useState(() =>
     pickTowerAdventureRival(currentUser?.uid || null)
   );
@@ -467,14 +471,49 @@ export default function CyberDeckSelectorModal({
 
             {/* SELECCIÓN DE MAZO DEL JUGADOR */}
             <div className="flex-1 min-h-0 flex flex-col gap-2 pt-1">
-              <div className="flex items-center justify-between shrink-0">
+              <div className="flex items-center justify-between gap-2 shrink-0 flex-wrap">
                 <span className="text-xs font-black uppercase text-[#0dfceb] flex items-center gap-1">
                   <Layers className="w-3.5 h-3.5 text-[#0dfceb]" />
                   <span>TU MAZO DE COMBATE:</span>
                 </span>
-                <span className="text-[10px] font-bold text-[#FCEE0A] truncate max-w-[140px]">
-                  {selectedPlayerDeck ? selectedPlayerDeck.name : 'Ninguno'}
-                </span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[10px] font-bold text-[#FCEE0A] truncate max-w-[130px]">
+                    {selectedPlayerDeck ? selectedPlayerDeck.name : 'Ninguno'}
+                  </span>
+                  {selectedPlayerDeck && (() => {
+                    const sideQty = Array.isArray(selectedPlayerDeck.sideboard)
+                      ? selectedPlayerDeck.sideboard.reduce((acc, c) => acc + Math.max(1, Number(c?.qty || 1)), 0)
+                      : 0;
+                    if (matchMode === 'ranked_bo3') {
+                      return (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase border shrink-0 ${
+                            sideQty === 7
+                              ? 'bg-[#00FF9C]/15 border-[#00FF9C]/50 text-[#00FF9C]'
+                              : 'bg-white/5 border-white/15 text-gray-400'
+                          }`}
+                          title="En Ranked BO3 el banquillo se usa entre las Partidas 1, 2 y 3"
+                        >
+                          ⚙️ {sideQty}/7 G2/G3
+                        </span>
+                      );
+                    }
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setShowPreSideboardModal(true)}
+                        className={`px-2 py-0.5 rounded text-[9px] font-black uppercase border shrink-0 cursor-pointer transition-colors ${
+                          sideQty > 0
+                            ? 'bg-[#FCEE0A]/15 hover:bg-[#FCEE0A] border-[#FCEE0A] text-[#FCEE0A] hover:text-black'
+                            : 'bg-white/5 border-white/15 text-gray-400 hover:border-white/40'
+                        }`}
+                        title="Ajustar intercambio 1 a 1 del banquillo antes de entrar en combate"
+                      >
+                        ⚙️ BANQ ({sideQty}/7)
+                      </button>
+                    );
+                  })()}
+                </div>
               </div>
 
               {/* Pestañas: Mis Mazos (Nube) | Mazos del Meta | Borrador */}
@@ -978,6 +1017,26 @@ export default function CyberDeckSelectorModal({
           </div>
         </div>
       </motion.div>
+
+      <CyberLocalSideboardModal
+        isOpen={showPreSideboardModal && Boolean(selectedPlayerDeck)}
+        title={
+          matchMode === 'arasaka_tower' && activeTowerMatchup?.rival
+            ? `BANQUILLO CONTRA ${activeTowerMatchup.rival.name.toUpperCase()} (PISO ${activeTowerMatchup.rival.stage}/11)`
+            : 'AJUSTAR BANQUILLO ANTES DEL COMBATE'
+        }
+        subtitle="Intercambia cartas 1 a 1 de tu banquillo de 7 cartas para adaptarte al mazo rival."
+        badge={matchMode === 'arasaka_tower' ? '🗼 TORRE ARASAKA // BANQUILLO' : '🧪 MODO TESTEO // BANQUILLO'}
+        confirmLabel="✓ APLICAR CAMBIOS AL MAZO"
+        deck={selectedPlayerDeck}
+        initialCards={initialCards}
+        onInspectCard={onInspectCard}
+        onCancel={() => setShowPreSideboardModal(false)}
+        onConfirm={(updatedDeck) => {
+          setSelectedPlayerDeck(updatedDeck);
+          setShowPreSideboardModal(false);
+        }}
+      />
     </div>
   );
 }
