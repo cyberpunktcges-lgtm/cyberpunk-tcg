@@ -338,6 +338,43 @@ export default function CyberSimulatorLobby({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* COLUMNA IZQUIERDA (7 cols): MODOS DE JUEGO + DIFICULTAD IA + ACCESOS MAZOS */}
           <div className="lg:col-span-7 space-y-5">
+            {/* BANNER DESTACADO: MODALIDAD APRENDE A JUGAR (TUTORIAL INTERACTIVO DE 3 TURNOS) */}
+            {onStartTutorial && (
+              <motion.div
+                whileHover={{ y: -1 }}
+                style={{ clipPath: CYBER_CLIP }}
+                className="bg-gradient-to-r from-[#071821]/95 via-[#091220]/95 to-[#0d1917]/95 border-2 border-[#00FF9C]/75 p-3.5 sm:p-4 shadow-[0_0_30px_rgba(0,255,156,0.2)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded bg-[#00FF9C]/15 border-2 border-[#00FF9C] flex items-center justify-center text-[#00FF9C] shrink-0">
+                    <GraduationCap className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-1.5 py-0.5 bg-[#00FF9C] text-black text-[9px] font-black uppercase">
+                        NUEVO · 3 TURNOS
+                      </span>
+                      <h3 className="text-sm sm:text-base font-black uppercase text-white tracking-wide">
+                        APRENDE A JUGAR <span className="text-[#00FF9C]">PASO A PASO</span>
+                      </h3>
+                    </div>
+                    <p className="text-[11px] text-gray-300 font-sans leading-snug">
+                      Tutorial interactivo guiado por Viktor: domina <strong className="text-white">Fixer/Gigs, Eddies, Call, Blocker, [Quick] y Go Solo</strong> en 3 minutos.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onStartTutorial}
+                  style={{ clipPath: CYBER_BUTTON }}
+                  className="px-4 py-2.5 bg-[#00FF9C] hover:bg-white text-black font-black text-xs uppercase tracking-wider cursor-pointer shrink-0 shadow-[0_0_18px_rgba(0,255,156,0.45)] transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  <span>EMPEZAR TUTORIAL ➔</span>
+                </button>
+              </motion.div>
+            )}
+
             {/* TARJETA HERO DESTACADA: MODO AVENTURA «CONQUISTA LA TORRE ARASAKA» */}
             <motion.div
               whileHover={{ y: -2 }}

@@ -46,6 +46,8 @@ import CyberPvpLobbyModal from './CyberPvpLobbyModal.jsx';
 import CyberPvpSideboardModal from './CyberPvpSideboardModal.jsx';
 import CyberLocalSideboardModal from './CyberLocalSideboardModal.jsx';
 import CyberMatchHistoryModal from './CyberMatchHistoryModal.jsx';
+import CyberTutorialOverlay from './CyberTutorialOverlay.jsx';
+import { createTutorialGameState } from '../utils/tutorialScenario.js';
 import CyberCardPlayStage from './CyberCardPlayStage.jsx';
 import {
   projectStateForSeat,
@@ -5327,6 +5329,28 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     });
   };
 
+  // Iniciar Tutorial Interactivo guiado de 3 turnos ("Aprende a Jugar")
+  const handleStartTutorial = () => {
+    handleCancelPendingBotAck();
+    const { gameState: tutState, playerDeck, botDeck } = createTutorialGameState(initialCards);
+    setSeriesState(null);
+    setActivePlayerDeck(playerDeck);
+    setActiveBotDeck(botDeck);
+    setLastMatchRankingResult(null);
+    setShowLobby(false);
+    setHasResumableMatch(false);
+    setGameState(tutState);
+    setHistory([]);
+    setSelectedHandCard(null);
+    setSelectedFieldUnit(null);
+    setLegendMenuId(null);
+    setHoveredCard(null);
+    setPreviewCard(null);
+    setHolocall(null);
+    setRematchModal(null);
+    trackSimulatorEvent('match_start', { mode: 'tutorial' });
+  };
+
   // Iniciar nueva partida: abre la sala de preparación de combate para elegir mazos y avatares
   const handleResetGame = (initialMode = 'practice') => {
     setDeckSelectorInitialMode(typeof initialMode === 'string' ? initialMode : 'practice');
@@ -6543,6 +6567,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           onTowerProgressReset={() => setTowerProgressVersion((v) => v + 1)}
           onOpenLeaderboard={() => setShowLeaderboardModal(true)}
           onOpenMatchHistory={() => setShowMatchHistoryModal(true)}
+          onStartTutorial={handleStartTutorial}
           onOpenMyDecks={() => setShowMyDecksModal(true)}
           onOpenProfile={() => setShowProfileModal(true)}
           onOpenAuthModal={() => setShowAuthModal(true)}
@@ -14844,6 +14869,22 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         onOpenAuthModal={() => setShowAuthModal(true)}
         onStartRankedBO3={() => handleResetGame('ranked_bo3')}
       />
+
+      {/* Guía Interactiva del Tutorial de 3 Turnos ("Aprende a Jugar") */}
+      {!showLobby && gameState?.isTutorial && (
+        <CyberTutorialOverlay
+          gameState={gameState}
+          onExitTutorial={() => {
+            handleCancelPendingBotAck();
+            setShowLobby(true);
+          }}
+          onStartRealMatch={() => {
+            handleCancelPendingBotAck();
+            setShowLobby(false);
+            handleResetGame('arasaka_tower');
+          }}
+        />
+      )}
 
       {/* Modal de Historial de Partidas, Replays y Estadísticas por Mazo */}
       <CyberMatchHistoryModal
