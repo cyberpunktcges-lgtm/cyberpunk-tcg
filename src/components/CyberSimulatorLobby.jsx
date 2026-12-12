@@ -181,6 +181,16 @@ export default function CyberSimulatorLobby({
           </div>
 
           <div className="flex items-center gap-2">
+            <a
+              href="/torneos"
+              style={{ clipPath: CYBER_BUTTON }}
+              className="px-2.5 py-1.5 bg-[#FCEE0A]/15 hover:bg-[#FCEE0A] border border-[#FCEE0A] text-[#FCEE0A] hover:text-black text-[11px] font-black uppercase flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Torneos Comunitarios Online integrados con PvP BO3"
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">TORNEOS</span>
+            </a>
+
             {onOpenMatchHistory && (
               <button
                 type="button"

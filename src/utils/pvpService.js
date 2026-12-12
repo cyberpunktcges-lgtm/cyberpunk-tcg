@@ -23,6 +23,7 @@ import {
   limit,
   serverTimestamp
 } from 'firebase/firestore';
+import { reportTournamentMatchResult } from './tournamentService.js';
 import { db } from './firebase.js';
 import { rollSecureD20 } from './cyberpunkEngine.js';
 import {
@@ -154,15 +155,19 @@ export async function createPvpRoom({
   deckName = 'Mazo Personalizado',
   deckSnapshot = null,
   avatarId = 'v-chico',
-  avatarImage = ''
+  avatarImage = '',
+  forcedRoomCode = '',
+  tournamentMeta = null
 }) {
   if (!user?.uid) throw new Error('Debes iniciar sesión para crear una sala online.');
 
-  let roomCode = generateRoomCode(6);
-  for (let tries = 0; tries < 5; tries++) {
-    const existing = await getDoc(doc(db, ROOMS_COL, roomCode));
-    if (!existing.exists()) break;
-    roomCode = generateRoomCode(6);
+  let roomCode = forcedRoomCode ? normalizeRoomCode(forcedRoomCode) : generateRoomCode(6);
+  if (!forcedRoomCode) {
+    for (let tries = 0; tries < 5; tries++) {
+      const existing = await getDoc(doc(db, ROOMS_COL, roomCode));
+      if (!existing.exists()) break;
+      roomCode = generateRoomCode(6);
+    }
   }
 
   const passwordHash = await hashRoomPassword(password);
@@ -177,6 +182,7 @@ export async function createPvpRoom({
     roomName: cleanRoomName.slice(0, 42),
     matchFormat: series.format,
     series,
+    tournamentMeta: tournamentMeta || null,
     status: 'LOBBY',
     hasPassword: Boolean(passwordHash),
     passwordHash,
@@ -221,6 +227,85 @@ export async function createPvpRoom({
   await setDoc(doc(db, ROOMS_COL, roomCode), roomData);
   trackSimulatorEvent('pvp_room_create', { mode: 'pvp' });
   return { roomCode, seat: 'p1', room: roomData };
+}
+
+/**
+ * Crea (si es el primer jugador en entrar) o se une (si ya existe) a la sala PvP BO3
+ * vinculada a una mesa de torneo comunitario.
+ */
+export async function enterOrCreateTournamentRoom({
+  roomCode,
+  roomName,
+  tournamentMeta,
+  user,
+  deckName = 'Mazo Torneo',
+  deckSnapshot = null,
+  avatarId = 'v-chico',
+  avatarImage = ''
+}) {
+  if (!user?.uid) throw new Error('Debes iniciar sesión para entrar a tu mesa de torneo.');
+  const code = normalizeRoomCode(roomCode);
+  if (!code) throw new Error('Código de sala de torneo no válido.');
+
+  const ref = doc(db, ROOMS_COL, code);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    return createPvpRoom({
+      user,
+      roomName: roomName || `🏆 Torneo · Mesa ${code}`,
+      matchFormat: 'bo3',
+      allowSpectators: true,
+      allowSpectatorChat: true,
+      deckName,
+      deckSnapshot,
+      avatarId,
+      avatarImage,
+      forcedRoomCode: code,
+      tournamentMeta
+    });
+  }
+  return joinPvpRoom({
+    roomCode: code,
+    user,
+    password: '',
+    deckName,
+    deckSnapshot,
+    avatarId,
+    avatarImage
+  });
+}
+
+async function syncFinishedTournamentRoomIfNeeded(roomCode) {
+  try {
+    const snap = await getDoc(doc(db, ROOMS_COL, normalizeRoomCode(roomCode)));
+    if (!snap.exists()) return;
+    const data = snap.data();
+    if (data.status !== 'FINISHED' || !data.tournamentMeta?.tournamentId) return;
+    const meta = data.tournamentMeta;
+    const winnerSeat = data.series?.winner;
+    if (winnerSeat !== 'p1' && winnerSeat !== 'p2') return;
+    const winnerUid = data.players?.[winnerSeat]?.uid;
+    if (!winnerUid) return;
+
+    const p1SeatUid = data.players?.p1?.uid;
+    const seatP1Score = Number(data.series?.scores?.p1 || 0);
+    const seatP2Score = Number(data.series?.scores?.p2 || 0);
+    // Mapear los puntos de sala (p1/p2) a los jugadores (p1Uid/p2Uid) de la mesa del torneo
+    const sameOrder = p1SeatUid === meta.p1Uid;
+    const scoreP1 = sameOrder ? seatP1Score : seatP2Score;
+    const scoreP2 = sameOrder ? seatP2Score : seatP1Score;
+
+    await reportTournamentMatchResult({
+      tournamentId: meta.tournamentId,
+      roundNumber: meta.roundNumber,
+      matchId: meta.matchId,
+      winnerUid,
+      scoreP1,
+      scoreP2
+    });
+  } catch (err) {
+    console.warn('No se pudo sincronizar resultado automático del torneo:', err);
+  }
 }
 
 export async function joinPvpRoom({
@@ -715,6 +800,7 @@ export async function commitPvpGameState(
     });
   });
 
+  await syncFinishedTournamentRoomIfNeeded(roomCode);
   return { committed: true, version: committedVersion, turnAuthority: finalAuthority };
 }
 
@@ -797,6 +883,7 @@ export async function concedePvpMatch(roomCode, mySeat, concedeWholeSeries = fal
       ...trans.extraUpdates
     });
   });
+  await syncFinishedTournamentRoomIfNeeded(roomCode);
 }
 
 /**
@@ -900,6 +987,9 @@ export async function claimPvpTimeoutVictory(roomCode, mySeat) {
     claimed = true;
   });
 
+  if (claimed) {
+    await syncFinishedTournamentRoomIfNeeded(roomCode);
+  }
   return { claimed };
 }
 

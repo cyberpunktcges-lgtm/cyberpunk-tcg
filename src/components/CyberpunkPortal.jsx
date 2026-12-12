@@ -7,6 +7,7 @@ import CyberProfileModal from './CyberProfileModal.jsx';
 import CyberMyDecksModal from './CyberMyDecksModal.jsx';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
 import InstagramArticleShareModal from './InstagramArticleShareModal.jsx';
+import CyberCommunityTournaments from './CyberCommunityTournaments.jsx';
 import { trackPageView } from '../utils/siteMetrics.js';
 import {
   subscribeToAuth,
@@ -5036,6 +5037,13 @@ export default function CyberpunkPortal({
            ===================================================================== */}
         {currentPage === 'torneos' && (
           <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+            <CyberCommunityTournaments
+              currentUser={currentUser}
+              userProfile={userProfile}
+              userCloudDecks={userCloudDecks}
+              metaDecks={topDecks || []}
+              onOpenAuthModal={() => setAuthModalOpen(true)}
+            />
             {renderTournamentsSection(true)}
           </main>
         )}
