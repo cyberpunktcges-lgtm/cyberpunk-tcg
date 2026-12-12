@@ -5433,7 +5433,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         legendInstanceId,
         card: {
           name: 'CALL LEYENDA',
-          image: '/images/back_legend.png'
+          image: '/images/back_leyenda.jpg'
         },
         cost: 1,
         selectedSources: []
