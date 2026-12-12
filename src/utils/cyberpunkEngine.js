@@ -1568,9 +1568,9 @@ export function getRivalRiotShieldCount(state, playerKey) {
 export function getGoSoloEffectiveCost(state, playerKey, legendCard, isGoSolo = true) {
   if (!legendCard) return 0;
   const baseCost =
-    (legendCard.parsedCost !== undefined && legendCard.parsedCost !== null && Number(legendCard.parsedCost) > 0)
+    legendCard.parsedCost !== undefined && legendCard.parsedCost !== null && !Number.isNaN(Number(legendCard.parsedCost))
       ? Number(legendCard.parsedCost)
-      : (legendCard.costNum !== undefined && legendCard.costNum !== null && Number(legendCard.costNum) > 0)
+      : legendCard.costNum !== undefined && legendCard.costNum !== null && !Number.isNaN(Number(legendCard.costNum))
       ? Number(legendCard.costNum)
       : parseCardCost(legendCard.cost) || 0;
   if (!isGoSolo || !state) return baseCost;
@@ -1635,9 +1635,9 @@ export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo =
   const entersLagging = isGoSolo ? false : true;
 
   const baseLegendPower =
-    (leg.parsedPower !== undefined && leg.parsedPower !== null && Number(leg.parsedPower) > 0)
+    leg.parsedPower !== undefined && leg.parsedPower !== null && !Number.isNaN(Number(leg.parsedPower))
       ? Number(leg.parsedPower)
-      : (leg.powerVal !== undefined && leg.powerVal !== null && parseCardPower(leg.powerVal) > 0)
+      : leg.powerVal !== undefined && leg.powerVal !== null && leg.powerVal !== '' && leg.powerVal !== '-'
       ? parseCardPower(leg.powerVal)
       : parseCardPower(leg.power) || 0;
   const equippedGearBonus = (leg.gear || []).reduce(

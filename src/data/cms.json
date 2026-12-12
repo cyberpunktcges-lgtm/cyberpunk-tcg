@@ -164,11 +164,15 @@
         "type": "LEGEND // Merc • Netrunner",
         "cardType": "LEGEND // Merc • Netrunner",
         "faction": "NETRUNNER",
-        "cost": "4 EDDIES",
-        "power": "6 FUERZA",
+        "cost": "-",
+        "power": "0 FUERZA",
         "rarity": "Rare",
         "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/alt-cunningham-soulkiller-architect.webp",
-        "ability": ""
+        "ability": "↷ Your next Program this turn plays for -1 €$ for each friendly min Gig, to a minimum of 1 €$.\n1 €$, ↷ Play a Program from your trash. Bottom-deck it after you play it. (You still pay its cost.)",
+        "officialType": "LEGEND",
+        "costNum": null,
+        "powerVal": "0",
+        "keywords": ""
       },
       "pilot": "Mon",
       "bannerWallpaper": "/images/wallpapers/Night_City_3840x2160.png",
@@ -180,11 +184,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/jackie-welles-pour-one-out-for-me.webp",
-          "ability": ""
+          "ability": "The first time you play a Blue Unit or Blue Gear each turn, you may decrease a friendly Gig by up to 2. If it becomes a min Gig, draw 1.",
+          "officialType": "LEGEND",
+          "costNum": 3,
+          "powerVal": "0",
+          "keywords": ""
         },
         {
           "id": "CP-008",
@@ -192,11 +200,15 @@
           "type": "LEGEND // Merc • Netrunner",
           "cardType": "LEGEND // Merc • Netrunner",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/alt-cunningham-soulkiller-architect.webp",
-          "ability": ""
+          "ability": "↷ Your next Program this turn plays for -1 €$ for each friendly min Gig, to a minimum of 1 €$.\n1 €$, ↷ Play a Program from your trash. Bottom-deck it after you play it. (You still pay its cost.)",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": ""
         },
         {
           "id": "CP-045",
@@ -204,11 +216,15 @@
           "type": "LEGEND // Arasaka • Corpo • Netrunner",
           "cardType": "LEGEND // Arasaka • Corpo • Netrunner",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/hanako-arasaka-daughter-of-the-emperor.webp",
-          "ability": ""
+          "ability": "↷ Swap a friendly Gig with a rival Gig.\nAt the start of your turn, draw 1 for each friendly value-pair of Gigs.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": ""
         }
       ],
       "cards": [
@@ -218,11 +234,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/jackie-welles-pour-one-out-for-me.webp",
-          "ability": ""
+          "ability": "The first time you play a Blue Unit or Blue Gear each turn, you may decrease a friendly Gig by up to 2. If it becomes a min Gig, draw 1.",
+          "officialType": "LEGEND",
+          "costNum": 3,
+          "powerVal": "0",
+          "keywords": ""
         },
         {
           "id": "CP-008",
@@ -230,11 +250,15 @@
           "type": "LEGEND // Merc • Netrunner",
           "cardType": "LEGEND // Merc • Netrunner",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/alt-cunningham-soulkiller-architect.webp",
-          "ability": ""
+          "ability": "↷ Your next Program this turn plays for -1 €$ for each friendly min Gig, to a minimum of 1 €$.\n1 €$, ↷ Play a Program from your trash. Bottom-deck it after you play it. (You still pay its cost.)",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": ""
         },
         {
           "id": "CP-045",
@@ -242,11 +266,15 @@
           "type": "LEGEND // Arasaka • Corpo • Netrunner",
           "cardType": "LEGEND // Arasaka • Corpo • Netrunner",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/hanako-arasaka-daughter-of-the-emperor.webp",
-          "ability": ""
+          "ability": "↷ Swap a friendly Gig with a rival Gig.\nAt the start of your turn, draw 1 for each friendly value-pair of Gigs.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": ""
         }
       ],
       "deckList": [
@@ -256,12 +284,16 @@
           "type": "UNIT // Netrunner • Voodoo Boys",
           "cardType": "UNIT // Netrunner • Voodoo Boys",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/jacked-in-voodoo-boy.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "This Unit can't attack unless you played a Program this turn.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 2,
+          "powerVal": "2",
+          "keywords": ""
         },
         {
           "id": "CP-139",
@@ -269,12 +301,16 @@
           "type": "UNIT // Valentino • Vehicle",
           "cardType": "UNIT // Valentino • Vehicle",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "3 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/valentino-street-racer.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY Give another friendly Unit with cost 5 or less ADRENALINE this turn. (A Unit with Adrenaline can attack the turn it's played.)",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "3",
+          "keywords": "Adrenaline, Play"
         },
         {
           "id": "CP-095",
@@ -286,8 +322,12 @@
           "power": "6 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/pepe-najarro-working-doubles.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "ATTACK If you control a value-pair of Gigs, ready up to 2 MERC Legends in your Legends area.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "6",
+          "keywords": "Attack"
         },
         {
           "id": "CP-067",
@@ -295,12 +335,16 @@
           "type": "UNIT // Mystic • Netrunner • Voodoo Boys",
           "cardType": "UNIT // Mystic • Netrunner • Voodoo Boys",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "3 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maman-brigitte-spirit-of-death.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "PLAY You may discard 2 Programs. If you do, bottom-deck a rival unequipped Unit.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "3",
+          "keywords": "Play"
         },
         {
           "id": "CP-102",
@@ -308,12 +352,16 @@
           "type": "GEAR // Weapon",
           "cardType": "GEAR // Weapon",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "+1 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/riot-shield.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nBLOCKER (You may spend this Unit to redirect a rival Unit's attack to it instead.)\nRivals must pay +2 €$ to use GO SOLO.",
+          "qty": 2,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "+1",
+          "keywords": "Blocker, Go Solo"
         },
         {
           "id": "CP-036",
@@ -321,12 +369,16 @@
           "type": "PROGRAM // Merc • Quickhack",
           "cardType": "PROGRAM // Merc • Quickhack",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/floor-it.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "QUICK Give a rival Unit -1 power this turn. Draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-094",
@@ -334,12 +386,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/peace-offering.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "You may set a Gig's value to the value of another Gig. Then, if you control a value-pair, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-132",
@@ -347,12 +403,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/trust-no-one.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Decrease a Gig by up to 3. Then, if you control a min Gig, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-125",
@@ -360,12 +420,16 @@
           "type": "PROGRAM // Quickhack",
           "cardType": "PROGRAM // Quickhack",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/take-control.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "QUICK A rival Unit steals 1 fewer Gig this turn. If that Unit is an AI, DRONE, or VEHICLE, draw 1.",
+          "qty": 2,
+          "officialType": "PROGRAM",
+          "costNum": 2,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-129",
@@ -373,12 +437,16 @@
           "type": "PROGRAM // Braindance • Doll",
           "cardType": "PROGRAM // Braindance • Doll",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/three-mouths-one-desire.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Search the top 3 cards of your deck. Add 1 to your hand. You may add 1 more for each friendly min Gig. Bottom-deck the rest.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 2,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-018",
@@ -386,12 +454,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/chrome-reverie.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "A rival Unit can't attack until your next turn. If you control a min Gig, you may Call a Legend for free. (You can only Call a Legend once per turn.)",
+          "qty": 2,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-085",
@@ -399,12 +471,16 @@
           "type": "PROGRAM // Arasaka • Plan",
           "cardType": "PROGRAM // Arasaka • Plan",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/nocturne-op55-n1.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "If your fixer area is empty, play this Program for 1 €$. Choose one effect.\nDraw 2. // A Unit can't attack until your next turn. // A friendly Legend may use GO SOLO for -2 €$ this turn, to a minimum of 1 €$.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": "Go Solo"
         },
         {
           "id": "CP-098",
@@ -412,12 +488,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/pyramid-song.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Choose one effect. If a friendly d4 is a min Gig, choose both instead.\nGive a rival Unit -4 power this turn. // Bottom-deck a rival Unit with power 0.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-062",
@@ -425,12 +505,16 @@
           "type": "PROGRAM // Corpo",
           "cardType": "PROGRAM // Corpo",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/les-elemens.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Bottom-deck a Rival's lowest-power Unit. (If there are multiple, choose 1.)",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 5,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-130",
@@ -438,12 +522,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/towerfall.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Choose one effect. If you have less ☆ (Street Cred) than a Rival, choose both instead.\nGive all rival Units -5 power this turn. // Bottom-deck all rival Units with power 0.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 6,
+          "powerVal": "4",
+          "keywords": ""
         }
       ],
       "sideboard": [
@@ -453,12 +541,16 @@
           "type": "GEAR // Merc • Weapon",
           "cardType": "GEAR // Merc • Weapon",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "+2 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/dying-night-v-s-pistol.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nATTACK Decrease a Gig by up to 2. At the end of your turn, if this Unit is named \"V\", ready 2 Eddies.",
+          "qty": 1,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "+2",
+          "keywords": "Attack"
         },
         {
           "id": "CP-018",
@@ -466,12 +558,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/chrome-reverie.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "A rival Unit can't attack until your next turn. If you control a min Gig, you may Call a Legend for free. (You can only Call a Legend once per turn.)",
+          "qty": 1,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-024",
@@ -479,12 +575,16 @@
           "type": "UNIT // AI",
           "cardType": "UNIT // AI",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/delamain-rideshare-ai.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "PLAY Draw 2.\n(Units with power 0 don't steal Gigs.)",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "0",
+          "keywords": "Play"
         },
         {
           "id": "CP-139",
@@ -492,12 +592,16 @@
           "type": "UNIT // Valentino • Vehicle",
           "cardType": "UNIT // Valentino • Vehicle",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "3 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/valentino-street-racer.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY Give another friendly Unit with cost 5 or less ADRENALINE this turn. (A Unit with Adrenaline can attack the turn it's played.)",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "3",
+          "keywords": "Adrenaline, Play"
         },
         {
           "id": "CP-064",
@@ -505,12 +609,16 @@
           "type": "UNIT // Rocker",
           "cardType": "UNIT // Rocker",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/lizzy-wizzy-delicate-weapon.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY You may play a Program with cost 3 or less from your hand or trash for free. Bottom-deck it after you play it.\nBLOCKER",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "2",
+          "keywords": "Blocker, Play"
         },
         {
           "id": "CP-078",
@@ -518,12 +626,16 @@
           "type": "UNIT // Tyger Claws • Vehicle",
           "cardType": "UNIT // Tyger Claws • Vehicle",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/modded-kusanagi.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "ADRENALINE (This Unit can attack the turn it's played.)\nAt the end of your turn, return this Unit to its owner's hand.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 6,
+          "powerVal": "8",
+          "keywords": "Adrenaline"
         }
       ],
       "id": "DECK-1796201227952"
@@ -539,11 +651,15 @@
         "type": "LEGEND // Fixer • Ganger • Valentino",
         "cardType": "LEGEND // Fixer • Ganger • Valentino",
         "faction": "MERCENARIO",
-        "cost": "4 EDDIES",
-        "power": "6 FUERZA",
+        "cost": "-",
+        "power": "0 FUERZA",
         "rarity": "Rare",
         "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/padre-man-of-the-cross.webp",
-        "ability": ""
+        "ability": "CALL Choose one effect.\nSpend a rival Unit. // Draw 1.\n↷ Set a player's Gig to the same value as another player's Gig.",
+        "officialType": "LEGEND",
+        "costNum": null,
+        "powerVal": "0",
+        "keywords": "Call"
       },
       "pilot": "CyberPlayer",
       "bannerWallpaper": "/images/wallpapers/Night_City_3840x2160.png",
@@ -555,11 +671,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
+          "cost": "5 EDDIES",
           "power": "6 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/v-streetkid.webp",
-          "ability": ""
+          "ability": "CALL Trash 3. Then, add 1 BRAINDANCE Program from your trash to your hand.\nGO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)",
+          "officialType": "LEGEND",
+          "costNum": 5,
+          "powerVal": "6",
+          "keywords": "Go Solo, Call"
         },
         {
           "id": "CP-002",
@@ -567,11 +687,15 @@
           "type": "LEGEND // Arasaka • Merc",
           "cardType": "LEGEND // Arasaka • Merc",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "9 EDDIES",
+          "power": "9 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/adam-smasher-ender-of-legends.webp",
-          "ability": ""
+          "ability": "GO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)\nPLAY Defeat a rival Unit.",
+          "officialType": "LEGEND",
+          "costNum": 9,
+          "powerVal": "9",
+          "keywords": "Go Solo, Play"
         },
         {
           "id": "CP-091",
@@ -579,11 +703,15 @@
           "type": "LEGEND // Fixer • Ganger • Valentino",
           "cardType": "LEGEND // Fixer • Ganger • Valentino",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/padre-man-of-the-cross.webp",
-          "ability": ""
+          "ability": "CALL Choose one effect.\nSpend a rival Unit. // Draw 1.\n↷ Set a player's Gig to the same value as another player's Gig.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Call"
         }
       ],
       "cards": [
@@ -593,11 +721,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
+          "cost": "5 EDDIES",
           "power": "6 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/v-streetkid.webp",
-          "ability": ""
+          "ability": "CALL Trash 3. Then, add 1 BRAINDANCE Program from your trash to your hand.\nGO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)",
+          "officialType": "LEGEND",
+          "costNum": 5,
+          "powerVal": "6",
+          "keywords": "Go Solo, Call"
         },
         {
           "id": "CP-002",
@@ -605,11 +737,15 @@
           "type": "LEGEND // Arasaka • Merc",
           "cardType": "LEGEND // Arasaka • Merc",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "9 EDDIES",
+          "power": "9 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/adam-smasher-ender-of-legends.webp",
-          "ability": ""
+          "ability": "GO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)\nPLAY Defeat a rival Unit.",
+          "officialType": "LEGEND",
+          "costNum": 9,
+          "powerVal": "9",
+          "keywords": "Go Solo, Play"
         },
         {
           "id": "CP-091",
@@ -617,11 +753,15 @@
           "type": "LEGEND // Fixer • Ganger • Valentino",
           "cardType": "LEGEND // Fixer • Ganger • Valentino",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/padre-man-of-the-cross.webp",
-          "ability": ""
+          "ability": "CALL Choose one effect.\nSpend a rival Unit. // Draw 1.\n↷ Set a player's Gig to the same value as another player's Gig.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Call"
         }
       ],
       "deckList": [
@@ -631,12 +771,16 @@
           "type": "UNIT // Valentino • Vehicle",
           "cardType": "UNIT // Valentino • Vehicle",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "3 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/valentino-street-racer.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "PLAY Give another friendly Unit with cost 5 or less ADRENALINE this turn. (A Unit with Adrenaline can attack the turn it's played.)",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "3",
+          "keywords": "Adrenaline, Play"
         },
         {
           "id": "CP-001",
@@ -648,8 +792,12 @@
           "power": "6 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/6th-street-recruits.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "When a friendly Unit steals a d6, increase a Gig by up to 6.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "6",
+          "keywords": ""
         },
         {
           "id": "CP-075",
@@ -658,11 +806,15 @@
           "cardType": "UNIT // Corpo • Militech",
           "faction": "CORPO",
           "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "power": "5 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/meredith-stout-stone-cold-corpo.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "BLOCKER\nThis Unit has +2 power while fighting a Legend.\nWhen a Rival adjusts or swaps 1 or more friendly Gigs, you may add a card from your trash to your hand.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "5",
+          "keywords": "Blocker"
         },
         {
           "id": "CP-095",
@@ -674,8 +826,12 @@
           "power": "6 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/pepe-najarro-working-doubles.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "ATTACK If you control a value-pair of Gigs, ready up to 2 MERC Legends in your Legends area.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "6",
+          "keywords": "Attack"
         },
         {
           "id": "CP-009",
@@ -683,12 +839,16 @@
           "type": "UNIT // Animal • Ganger",
           "cardType": "UNIT // Animal • Ganger",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "10 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/animals-wrecker.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "[Flavour Text] Takes a lot of juice to break bones like they do.",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 6,
+          "powerVal": "10",
+          "keywords": ""
         },
         {
           "id": "CP-054",
@@ -696,12 +856,16 @@
           "type": "UNIT // Merc • Rocker • Samurai",
           "cardType": "UNIT // Merc • Rocker • Samurai",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/johnny-silverhand-never-stop-fighting.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "The first time this Unit wins a fight each turn, ready it.\nThis Unit wins all fights against CORPO Units.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 6,
+          "powerVal": "8",
+          "keywords": ""
         },
         {
           "id": "CP-149",
@@ -709,12 +873,16 @@
           "type": "UNIT // Arasaka • Corpo",
           "cardType": "UNIT // Arasaka • Corpo",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "7 EDDIES",
+          "power": "9 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/yorinobu-arasaka-steel-dragon.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "PLAY You may play a Unit with cost 4 or less from your hand or trash for free. It can attack rival Units this turn.\nThe first time an ARASAKA Unit is defeated each turn, draw 1.",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 7,
+          "powerVal": "9",
+          "keywords": "Play"
         },
         {
           "id": "CP-069",
@@ -722,12 +890,16 @@
           "type": "GEAR // Cyberware",
           "cardType": "GEAR // Cyberware",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "+2 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/mantis-blades.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\n\"One cut, one kill.\"",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 1,
+          "powerVal": "+2",
+          "keywords": ""
         },
         {
           "id": "CP-116",
@@ -735,12 +907,16 @@
           "type": "GEAR // Arasaka • Weapon",
           "cardType": "GEAR // Arasaka • Weapon",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/satori-sword-of-saburo.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nWhen this Unit wins a fight against a rival Unit, draw 1.",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "2",
+          "keywords": ""
         },
         {
           "id": "CP-048",
@@ -748,12 +924,16 @@
           "type": "PROGRAM // Arasaka • Braindance",
           "cardType": "PROGRAM // Arasaka • Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/industrial-assembly.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Increase a Gig by up to 4. If you control a Gig with 8+ value, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-094",
@@ -761,12 +941,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/peace-offering.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "You may set a Gig's value to the value of another Gig. Then, if you control a value-pair, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-123",
@@ -774,12 +958,16 @@
           "type": "PROGRAM // Quickhack",
           "cardType": "PROGRAM // Quickhack",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/synapse-burnout.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "QUICK A friendly Unit has +1 power for each friendly face-up Legend while fighting rival Units this turn.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-013",
@@ -787,12 +975,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/bonnie-and-clyde.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Defeat a rival Unit with power 4 or less. You may defeat 2 instead if a Rival controls at least 2 Gigs more than you.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-074",
@@ -801,11 +993,15 @@
           "cardType": "PROGRAM // Braindance",
           "faction": "NETRUNNER",
           "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/memory-relapse.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Spend a rival Unit. It can't ready until your next turn. If your ☆ (Street Cred) is an even number, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 4,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-016",
@@ -813,12 +1009,16 @@
           "type": "PROGRAM // Braindance • Extreme",
           "cardType": "PROGRAM // Braindance • Extreme",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/carnage-at-the-colosseum.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Play this Program for -1 €$ for each friendly Gig with 8+ value, to a minimum of 1 €$.\nDefeat a rival Unit with less power than a friendly Unit.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 6,
+          "powerVal": "4",
+          "keywords": ""
         }
       ],
       "sideboard": [
@@ -828,12 +1028,16 @@
           "type": "PROGRAM // Quickhack",
           "cardType": "PROGRAM // Quickhack",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/detonate.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "QUICK Defeat a rival Gear with power 2 or less.",
+          "qty": 2,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-108",
@@ -841,12 +1045,16 @@
           "type": "UNIT // Ganger • Maelstrom",
           "cardType": "UNIT // Ganger • Maelstrom",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/royce-dont-call-me-simon.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "PLAY Defeat a rival Unit with power 2 or less. If you have more ☆ (Street Cred) than a Rival, defeat a rival Unit with power 3 or less instead.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "4",
+          "keywords": "Play"
         },
         {
           "id": "CP-102",
@@ -854,12 +1062,16 @@
           "type": "GEAR // Weapon",
           "cardType": "GEAR // Weapon",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "+1 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/riot-shield.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nBLOCKER (You may spend this Unit to redirect a rival Unit's attack to it instead.)\nRivals must pay +2 €$ to use GO SOLO.",
+          "qty": 2,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "+1",
+          "keywords": "Blocker, Go Solo"
         }
       ],
       "id": "DECK-1796201527791"
@@ -876,41 +1088,53 @@
         {
           "id": "CP-002",
           "name": "Adam Smasher // Ender of Legends",
-          "type": "CORPO // LEGEND",
+          "type": "LEGEND // Arasaka • Merc",
           "cost": "9 EDDIES",
           "power": "9 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/adam-smasher-ender-of-legends.webp",
-          "ability": "",
+          "ability": "GO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)\nPLAY Defeat a rival Unit.",
           "cardType": "LEGEND // Arasaka • Merc",
           "officialType": "LEGEND",
-          "traits": "Arasaka, Merc"
+          "traits": "Arasaka, Merc",
+          "faction": "CORPO",
+          "costNum": 9,
+          "powerVal": "9",
+          "keywords": "Go Solo, Play"
         },
         {
           "id": "CP-082",
           "name": "Muamar Reyes // El Capitán",
-          "type": "MERCENARIO // LEGEND",
+          "type": "LEGEND // Fixer",
           "cost": "-",
           "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/muamar-reyes-el-capita-n.webp",
-          "ability": "",
+          "ability": "CALL Choose one effect.\nA friendly Unit can't be defeated in a fight this turn. // Draw 1.\n↷ Adjust a Gig by 1.",
           "cardType": "LEGEND // Fixer",
           "officialType": "LEGEND",
-          "traits": "Fixer"
+          "traits": "Fixer",
+          "faction": "MERCENARIO",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Call"
         },
         {
           "id": "CP-104",
           "name": "River Ward // Detective on the Hunt",
-          "type": "MERCENARIO // LEGEND",
+          "type": "LEGEND // NCPD",
           "cost": "-",
           "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/river-ward-detective-on-the-hunt.webp",
-          "ability": "",
+          "ability": "QUICK ↷ Play a Gear with cost 2 or less from your hand for free.\nWhen a friendly equipped Unit is defeated, search the top 2 cards of your deck and trash 1.",
           "cardType": "LEGEND // NCPD",
           "officialType": "LEGEND",
-          "traits": "NCPD"
+          "traits": "NCPD",
+          "faction": "MERCENARIO",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Quick"
         }
       ],
       "featuredCardId": "CP-112",
@@ -918,55 +1142,71 @@
         {
           "id": "CP-002",
           "name": "Adam Smasher // Ender of Legends",
-          "type": "CORPO // LEGEND",
+          "type": "LEGEND // Arasaka • Merc",
           "cost": "9 EDDIES",
           "power": "9 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/adam-smasher-ender-of-legends.webp",
-          "ability": "",
+          "ability": "GO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)\nPLAY Defeat a rival Unit.",
           "cardType": "LEGEND // Arasaka • Merc",
           "officialType": "LEGEND",
-          "traits": "Arasaka, Merc"
+          "traits": "Arasaka, Merc",
+          "faction": "CORPO",
+          "costNum": 9,
+          "powerVal": "9",
+          "keywords": "Go Solo, Play"
         },
         {
           "id": "CP-082",
           "name": "Muamar Reyes // El Capitán",
-          "type": "MERCENARIO // LEGEND",
+          "type": "LEGEND // Fixer",
           "cost": "-",
           "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/muamar-reyes-el-capita-n.webp",
-          "ability": "",
+          "ability": "CALL Choose one effect.\nA friendly Unit can't be defeated in a fight this turn. // Draw 1.\n↷ Adjust a Gig by 1.",
           "cardType": "LEGEND // Fixer",
           "officialType": "LEGEND",
-          "traits": "Fixer"
+          "traits": "Fixer",
+          "faction": "MERCENARIO",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Call"
         },
         {
           "id": "CP-104",
           "name": "River Ward // Detective on the Hunt",
-          "type": "MERCENARIO // LEGEND",
+          "type": "LEGEND // NCPD",
           "cost": "-",
           "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/river-ward-detective-on-the-hunt.webp",
-          "ability": "",
+          "ability": "QUICK ↷ Play a Gear with cost 2 or less from your hand for free.\nWhen a friendly equipped Unit is defeated, search the top 2 cards of your deck and trash 1.",
           "cardType": "LEGEND // NCPD",
           "officialType": "LEGEND",
-          "traits": "NCPD"
+          "traits": "NCPD",
+          "faction": "MERCENARIO",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Quick"
         }
       ],
       "featuredCard": {
         "id": "CP-112",
         "name": "Safety Override",
-        "type": "MERCENARIO // PROGRAM",
+        "type": "PROGRAM // Quickhack",
         "cost": "2 EDDIES",
         "power": "4 FUERZA",
         "rarity": "Common",
         "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/safety-override.webp",
-        "ability": "",
+        "ability": "QUICK The next time a friendly Unit loses a fight this turn, defeat the opposing rival Unit.",
         "cardType": "PROGRAM // Quickhack",
         "officialType": "PROGRAM",
-        "traits": "Quickhack"
+        "traits": "Quickhack",
+        "faction": "MERCENARIO",
+        "costNum": 2,
+        "powerVal": "4",
+        "keywords": "Quick"
       },
       "deckList": [
         {
@@ -979,8 +1219,12 @@
           "power": "6 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/6th-street-recruits.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "When a friendly Unit steals a d6, increase a Gig by up to 6.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "6",
+          "keywords": ""
         },
         {
           "id": "CP-054",
@@ -988,12 +1232,16 @@
           "type": "UNIT // Merc • Rocker • Samurai",
           "cardType": "UNIT // Merc • Rocker • Samurai",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/johnny-silverhand-never-stop-fighting.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "The first time this Unit wins a fight each turn, ready it.\nThis Unit wins all fights against CORPO Units.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 6,
+          "powerVal": "8",
+          "keywords": ""
         },
         {
           "id": "CP-119",
@@ -1001,12 +1249,16 @@
           "type": "UNIT // Drone • Zetatech",
           "cardType": "UNIT // Drone • Zetatech",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/secondhand-bombus.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "BLOCKER (You may spend this Unit to redirect a rival Unit's attack to it instead.)\n(Units with power 0 don't steal Gigs.)",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 2,
+          "powerVal": "0",
+          "keywords": "Blocker"
         },
         {
           "id": "CP-121",
@@ -1014,12 +1266,16 @@
           "type": "UNIT // Ganger • Ripperdoc • Scavenger",
           "cardType": "UNIT // Ganger • Ripperdoc • Scavenger",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/sketchy-ripper.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "ATTACK Search the top 3 cards of your deck. Reveal a Gear and add it to your hand. Bottom-deck the rest.\n(Units with power 0 don't steal Gigs.)",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 2,
+          "powerVal": "0",
+          "keywords": "Attack"
         },
         {
           "id": "CP-075",
@@ -1028,11 +1284,15 @@
           "cardType": "UNIT // Corpo • Militech",
           "faction": "CORPO",
           "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "power": "5 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/meredith-stout-stone-cold-corpo.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "BLOCKER\nThis Unit has +2 power while fighting a Legend.\nWhen a Rival adjusts or swaps 1 or more friendly Gigs, you may add a card from your trash to your hand.",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "5",
+          "keywords": "Blocker"
         },
         {
           "id": "CP-105",
@@ -1044,8 +1304,12 @@
           "power": "8 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/rockn-rockerboy.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "Scream your throat raw for something. Anything.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "8",
+          "keywords": ""
         },
         {
           "id": "CP-025",
@@ -1053,12 +1317,16 @@
           "type": "PROGRAM // Quickhack",
           "cardType": "PROGRAM // Quickhack",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/detonate.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "QUICK Defeat a rival Gear with power 2 or less.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-014",
@@ -1066,12 +1334,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/bootleg-black-sapphire-show.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Sell the top card of your deck.\nIf you control a Gig with an even value and a Gig with an odd value, draw 2.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 5,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-063",
@@ -1079,12 +1351,16 @@
           "type": "PROGRAM // Plan",
           "cardType": "PROGRAM // Plan",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/live-with-the-aftermath.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Each player defeats one of their Units.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-112",
@@ -1092,12 +1368,16 @@
           "type": "PROGRAM // Quickhack",
           "cardType": "PROGRAM // Quickhack",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/safety-override.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "QUICK The next time a friendly Unit loses a fight this turn, defeat the opposing rival Unit.",
+          "qty": 2,
+          "officialType": "PROGRAM",
+          "costNum": 2,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-004",
@@ -1105,12 +1385,16 @@
           "type": "GEAR // Cyberware • Medtech",
           "cardType": "GEAR // Cyberware • Medtech",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "+3 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/adrenaline-converter.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nIf a Rival controls at least 2 more Gigs than you, this Unit has ADRENALINE. (This Unit can attack the turn it's played.)",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "+3",
+          "keywords": "Adrenaline"
         },
         {
           "id": "CP-068",
@@ -1118,12 +1402,16 @@
           "type": "GEAR // Cyberware",
           "cardType": "GEAR // Cyberware",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "+0 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/mandibular-upgrade.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nBLOCKER (You may spend this Unit to redirect a rival Unit's attack to it instead.)",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 1,
+          "powerVal": "+0",
+          "keywords": "Blocker"
         },
         {
           "id": "CP-069",
@@ -1131,12 +1419,16 @@
           "type": "GEAR // Cyberware",
           "cardType": "GEAR // Cyberware",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "+2 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/mantis-blades.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\n\"One cut, one kill.\"",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 1,
+          "powerVal": "+2",
+          "keywords": ""
         },
         {
           "id": "CP-116",
@@ -1144,12 +1436,16 @@
           "type": "GEAR // Arasaka • Weapon",
           "cardType": "GEAR // Arasaka • Weapon",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/satori-sword-of-saburo.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nWhen this Unit wins a fight against a rival Unit, draw 1.",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "2",
+          "keywords": ""
         },
         {
           "id": "CP-151",
@@ -1157,12 +1453,16 @@
           "type": "GEAR // Cyberware • Zetatech",
           "cardType": "GEAR // Cyberware • Zetatech",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "+2 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/zetatech-faceplate.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nWhen this Unit or Legend is spent, adjust a Gig by up to 1. Then, if you control 3 or more Gigs with different values, draw 1.",
+          "qty": 2,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "+2",
+          "keywords": ""
         }
       ],
       "sideboard": [
@@ -1172,12 +1472,16 @@
           "type": "UNIT // NCPD",
           "cardType": "UNIT // NCPD",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "7 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maxtac-suppression-team.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Rival Units can't attack the turn they're played.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "7",
+          "keywords": ""
         },
         {
           "id": "CP-108",
@@ -1185,12 +1489,16 @@
           "type": "UNIT // Ganger • Maelstrom",
           "cardType": "UNIT // Ganger • Maelstrom",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/royce-dont-call-me-simon.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "PLAY Defeat a rival Unit with power 2 or less. If you have more ☆ (Street Cred) than a Rival, defeat a rival Unit with power 3 or less instead.",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "4",
+          "keywords": "Play"
         },
         {
           "id": "CP-088",
@@ -1198,12 +1506,16 @@
           "type": "PROGRAM // Merc",
           "cardType": "PROGRAM // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/over-the-edge.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "Defeat a Unit with power equal to or less than the value of a friendly d20.",
+          "qty": 2,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         }
       ]
     },
@@ -1218,11 +1530,15 @@
         "type": "LEGEND // Ganger • Mox • Techie",
         "cardType": "LEGEND // Ganger • Mox • Techie",
         "faction": "NETRUNNER",
-        "cost": "4 EDDIES",
-        "power": "6 FUERZA",
+        "cost": "-",
+        "power": "0 FUERZA",
         "rarity": "Epic Rare",
         "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/judy-alvarez-braindance-maestro.webp",
-        "ability": ""
+        "ability": "When you play a BRAINDANCE Program, give a friendly Unit +1 power this turn.\n↷ Trash the top card of your deck. If it's a Program, you may add it to your hand.",
+        "officialType": "LEGEND",
+        "costNum": null,
+        "powerVal": "0",
+        "keywords": ""
       },
       "pilot": "Mon",
       "bannerWallpaper": "/images/wallpapers/Night_City_3840x2160.png",
@@ -1234,11 +1550,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/jackie-welles-pour-one-out-for-me.webp",
-          "ability": ""
+          "ability": "The first time you play a Blue Unit or Blue Gear each turn, you may decrease a friendly Gig by up to 2. If it becomes a min Gig, draw 1.",
+          "officialType": "LEGEND",
+          "costNum": 3,
+          "powerVal": "0",
+          "keywords": ""
         },
         {
           "id": "CP-057",
@@ -1246,11 +1566,15 @@
           "type": "LEGEND // Ganger • Mox • Techie",
           "cardType": "LEGEND // Ganger • Mox • Techie",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/judy-alvarez-braindance-maestro.webp",
-          "ability": ""
+          "ability": "When you play a BRAINDANCE Program, give a friendly Unit +1 power this turn.\n↷ Trash the top card of your deck. If it's a Program, you may add it to your hand.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": ""
         },
         {
           "id": "CP-045",
@@ -1258,11 +1582,15 @@
           "type": "LEGEND // Arasaka • Corpo • Netrunner",
           "cardType": "LEGEND // Arasaka • Corpo • Netrunner",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/hanako-arasaka-daughter-of-the-emperor.webp",
-          "ability": ""
+          "ability": "↷ Swap a friendly Gig with a rival Gig.\nAt the start of your turn, draw 1 for each friendly value-pair of Gigs.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": ""
         }
       ],
       "cards": [
@@ -1272,11 +1600,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/jackie-welles-pour-one-out-for-me.webp",
-          "ability": ""
+          "ability": "The first time you play a Blue Unit or Blue Gear each turn, you may decrease a friendly Gig by up to 2. If it becomes a min Gig, draw 1.",
+          "officialType": "LEGEND",
+          "costNum": 3,
+          "powerVal": "0",
+          "keywords": ""
         },
         {
           "id": "CP-057",
@@ -1284,11 +1616,15 @@
           "type": "LEGEND // Ganger • Mox • Techie",
           "cardType": "LEGEND // Ganger • Mox • Techie",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/judy-alvarez-braindance-maestro.webp",
-          "ability": ""
+          "ability": "When you play a BRAINDANCE Program, give a friendly Unit +1 power this turn.\n↷ Trash the top card of your deck. If it's a Program, you may add it to your hand.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": ""
         },
         {
           "id": "CP-045",
@@ -1296,11 +1632,15 @@
           "type": "LEGEND // Arasaka • Corpo • Netrunner",
           "cardType": "LEGEND // Arasaka • Corpo • Netrunner",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/hanako-arasaka-daughter-of-the-emperor.webp",
-          "ability": ""
+          "ability": "↷ Swap a friendly Gig with a rival Gig.\nAt the start of your turn, draw 1 for each friendly value-pair of Gigs.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": ""
         }
       ],
       "deckList": [
@@ -1310,12 +1650,16 @@
           "type": "UNIT // Doll",
           "cardType": "UNIT // Doll",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/evelyn-parker-scheming-siren.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "ATTACK Draw 1. Then, if you have more ☆ (Street Cred) than a Rival, discard 1.\n(Units with power 0 don't steal Gigs.)",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 2,
+          "powerVal": "0",
+          "keywords": "Attack"
         },
         {
           "id": "CP-049",
@@ -1323,12 +1667,16 @@
           "type": "UNIT // Netrunner • Voodoo Boys",
           "cardType": "UNIT // Netrunner • Voodoo Boys",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/jacked-in-voodoo-boy.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "This Unit can't attack unless you played a Program this turn.",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 2,
+          "powerVal": "2",
+          "keywords": ""
         },
         {
           "id": "CP-024",
@@ -1336,12 +1684,16 @@
           "type": "UNIT // AI",
           "cardType": "UNIT // AI",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "0 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/delamain-rideshare-ai.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "PLAY Draw 2.\n(Units with power 0 don't steal Gigs.)",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "0",
+          "keywords": "Play"
         },
         {
           "id": "CP-080",
@@ -1349,12 +1701,16 @@
           "type": "UNIT // Ganger • Mox",
           "cardType": "UNIT // Ganger • Mox",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/mox-inciters.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "PLAY A rival Unit must attack next turn if it can.\nBLOCKER (You may spend this Unit to redirect a rival Unit's attack to it instead.)",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "2",
+          "keywords": "Blocker, Play"
         },
         {
           "id": "CP-097",
@@ -1366,8 +1722,12 @@
           "power": "6 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/psycho-squad.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "[Flavour] Their protocol stops at “shoot first.”",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "6",
+          "keywords": ""
         },
         {
           "id": "CP-095",
@@ -1379,8 +1739,12 @@
           "power": "6 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/pepe-najarro-working-doubles.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "ATTACK If you control a value-pair of Gigs, ready up to 2 MERC Legends in your Legends area.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "6",
+          "keywords": "Attack"
         },
         {
           "id": "CP-064",
@@ -1388,12 +1752,16 @@
           "type": "UNIT // Rocker",
           "cardType": "UNIT // Rocker",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/lizzy-wizzy-delicate-weapon.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "PLAY You may play a Program with cost 3 or less from your hand or trash for free. Bottom-deck it after you play it.\nBLOCKER",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "2",
+          "keywords": "Blocker, Play"
         },
         {
           "id": "CP-067",
@@ -1401,12 +1769,16 @@
           "type": "UNIT // Mystic • Netrunner • Voodoo Boys",
           "cardType": "UNIT // Mystic • Netrunner • Voodoo Boys",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "3 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maman-brigitte-spirit-of-death.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY You may discard 2 Programs. If you do, bottom-deck a rival unequipped Unit.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "3",
+          "keywords": "Play"
         },
         {
           "id": "CP-096",
@@ -1414,12 +1786,16 @@
           "type": "UNIT // Ganger • Netrunner • Voodoo Boys",
           "cardType": "UNIT // Ganger • Netrunner • Voodoo Boys",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "8 EDDIES",
+          "power": "10 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/placide-voodoo-sentinel.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY ATTACK You may discard 1 Program. If you do, bottom-deck a rival Unit.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 8,
+          "powerVal": "10",
+          "keywords": "Attack, Play"
         },
         {
           "id": "CP-132",
@@ -1427,12 +1803,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/trust-no-one.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Decrease a Gig by up to 3. Then, if you control a min Gig, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-036",
@@ -1440,12 +1820,16 @@
           "type": "PROGRAM // Merc • Quickhack",
           "cardType": "PROGRAM // Merc • Quickhack",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/floor-it.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "QUICK Give a rival Unit -1 power this turn. Draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-094",
@@ -1453,12 +1837,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/peace-offering.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "You may set a Gig's value to the value of another Gig. Then, if you control a value-pair, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-129",
@@ -1466,12 +1854,16 @@
           "type": "PROGRAM // Braindance • Doll",
           "cardType": "PROGRAM // Braindance • Doll",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/three-mouths-one-desire.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Search the top 3 cards of your deck. Add 1 to your hand. You may add 1 more for each friendly min Gig. Bottom-deck the rest.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 2,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-018",
@@ -1479,12 +1871,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/chrome-reverie.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "A rival Unit can't attack until your next turn. If you control a min Gig, you may Call a Legend for free. (You can only Call a Legend once per turn.)",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-085",
@@ -1492,12 +1888,16 @@
           "type": "PROGRAM // Arasaka • Plan",
           "cardType": "PROGRAM // Arasaka • Plan",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/nocturne-op55-n1.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "If your fixer area is empty, play this Program for 1 €$. Choose one effect.\nDraw 2. // A Unit can't attack until your next turn. // A friendly Legend may use GO SOLO for -2 €$ this turn, to a minimum of 1 €$.",
+          "qty": 2,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": "Go Solo"
         },
         {
           "id": "CP-098",
@@ -1505,12 +1905,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/pyramid-song.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Choose one effect. If a friendly d4 is a min Gig, choose both instead.\nGive a rival Unit -4 power this turn. // Bottom-deck a rival Unit with power 0.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-062",
@@ -1518,12 +1922,16 @@
           "type": "PROGRAM // Corpo",
           "cardType": "PROGRAM // Corpo",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/les-elemens.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Bottom-deck a Rival's lowest-power Unit. (If there are multiple, choose 1.)",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 5,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-130",
@@ -1531,12 +1939,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/towerfall.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Choose one effect. If you have less ☆ (Street Cred) than a Rival, choose both instead.\nGive all rival Units -5 power this turn. // Bottom-deck all rival Units with power 0.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 6,
+          "powerVal": "4",
+          "keywords": ""
         }
       ],
       "sideboard": [
@@ -1546,12 +1958,16 @@
           "type": "UNIT // Valentino • Vehicle",
           "cardType": "UNIT // Valentino • Vehicle",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "3 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/valentino-street-racer.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY Give another friendly Unit with cost 5 or less ADRENALINE this turn. (A Unit with Adrenaline can attack the turn it's played.)",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "3",
+          "keywords": "Adrenaline, Play"
         },
         {
           "id": "CP-067",
@@ -1559,12 +1975,16 @@
           "type": "UNIT // Mystic • Netrunner • Voodoo Boys",
           "cardType": "UNIT // Mystic • Netrunner • Voodoo Boys",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "3 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maman-brigitte-spirit-of-death.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY You may discard 2 Programs. If you do, bottom-deck a rival unequipped Unit.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "3",
+          "keywords": "Play"
         },
         {
           "id": "CP-070",
@@ -1572,12 +1992,16 @@
           "type": "UNIT // NCPD • Vehicle",
           "cardType": "UNIT // NCPD • Vehicle",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maxtac-av.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY You may swap a friendly Gig with a rival Gig.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "8",
+          "keywords": "Play"
         },
         {
           "id": "CP-096",
@@ -1585,12 +2009,16 @@
           "type": "UNIT // Ganger • Netrunner • Voodoo Boys",
           "cardType": "UNIT // Ganger • Netrunner • Voodoo Boys",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "8 EDDIES",
+          "power": "10 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/placide-voodoo-sentinel.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY ATTACK You may discard 1 Program. If you do, bottom-deck a rival Unit.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 8,
+          "powerVal": "10",
+          "keywords": "Attack, Play"
         },
         {
           "id": "CP-134",
@@ -1599,11 +2027,15 @@
           "cardType": "PROGRAM // Maelstrom • Mox",
           "faction": "MERCENARIO",
           "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/unlikely-bond.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "Bottom-deck a ready friendly Unit. If you do, bottom-deck a spent rival Unit.",
+          "qty": 1,
+          "officialType": "PROGRAM",
+          "costNum": 4,
+          "powerVal": "4",
+          "keywords": ""
         }
       ],
       "id": "DECK-1796200865987"
@@ -1619,11 +2051,15 @@
         "type": "LEGEND // Fixer",
         "cardType": "LEGEND // Fixer",
         "faction": "MERCENARIO",
-        "cost": "4 EDDIES",
-        "power": "6 FUERZA",
+        "cost": "-",
+        "power": "0 FUERZA",
         "rarity": "Rare",
         "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/muamar-reyes-el-capita-n.webp",
-        "ability": ""
+        "ability": "CALL Choose one effect.\nA friendly Unit can't be defeated in a fight this turn. // Draw 1.\n↷ Adjust a Gig by 1.",
+        "officialType": "LEGEND",
+        "costNum": null,
+        "powerVal": "0",
+        "keywords": "Call"
       },
       "pilot": "Mon",
       "bannerWallpaper": "/images/wallpapers/Night_City_3840x2160.png",
@@ -1635,11 +2071,15 @@
           "type": "LEGEND // Fixer",
           "cardType": "LEGEND // Fixer",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/muamar-reyes-el-capita-n.webp",
-          "ability": ""
+          "ability": "CALL Choose one effect.\nA friendly Unit can't be defeated in a fight this turn. // Draw 1.\n↷ Adjust a Gig by 1.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Call"
         },
         {
           "id": "CP-104",
@@ -1647,11 +2087,15 @@
           "type": "LEGEND // NCPD",
           "cardType": "LEGEND // NCPD",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/river-ward-detective-on-the-hunt.webp",
-          "ability": ""
+          "ability": "QUICK ↷ Play a Gear with cost 2 or less from your hand for free.\nWhen a friendly equipped Unit is defeated, search the top 2 cards of your deck and trash 1.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Quick"
         },
         {
           "id": "CP-135",
@@ -1659,11 +2103,15 @@
           "type": "LEGEND // Corpo • Merc",
           "cardType": "LEGEND // Corpo • Merc",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/v-corporate-exile.webp",
-          "ability": ""
+          "ability": "GO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. When it leaves the field, remove it from the game.)",
+          "officialType": "LEGEND",
+          "costNum": 5,
+          "powerVal": "8",
+          "keywords": "Go Solo"
         }
       ],
       "cards": [
@@ -1673,11 +2121,15 @@
           "type": "LEGEND // Fixer",
           "cardType": "LEGEND // Fixer",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/muamar-reyes-el-capita-n.webp",
-          "ability": ""
+          "ability": "CALL Choose one effect.\nA friendly Unit can't be defeated in a fight this turn. // Draw 1.\n↷ Adjust a Gig by 1.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Call"
         },
         {
           "id": "CP-104",
@@ -1685,11 +2137,15 @@
           "type": "LEGEND // NCPD",
           "cardType": "LEGEND // NCPD",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/river-ward-detective-on-the-hunt.webp",
-          "ability": ""
+          "ability": "QUICK ↷ Play a Gear with cost 2 or less from your hand for free.\nWhen a friendly equipped Unit is defeated, search the top 2 cards of your deck and trash 1.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Quick"
         },
         {
           "id": "CP-135",
@@ -1697,11 +2153,15 @@
           "type": "LEGEND // Corpo • Merc",
           "cardType": "LEGEND // Corpo • Merc",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/v-corporate-exile.webp",
-          "ability": ""
+          "ability": "GO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. When it leaves the field, remove it from the game.)",
+          "officialType": "LEGEND",
+          "costNum": 5,
+          "powerVal": "8",
+          "keywords": "Go Solo"
         }
       ],
       "deckList": [
@@ -1711,12 +2171,16 @@
           "type": "GEAR // Cyberware • Medtech",
           "cardType": "GEAR // Cyberware • Medtech",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "+3 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/adrenaline-converter.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nIf a Rival controls at least 2 more Gigs than you, this Unit has ADRENALINE. (This Unit can attack the turn it's played.)",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "+3",
+          "keywords": "Adrenaline"
         },
         {
           "id": "CP-005",
@@ -1724,12 +2188,16 @@
           "type": "PROGRAM // Braindance • Mox",
           "cardType": "PROGRAM // Braindance • Mox",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/afterparty-at-lizzie-s.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "Adjust a Gig by up to 1. If you control 2 or more Gigs with different values, draw 1.",
+          "qty": 2,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-014",
@@ -1737,12 +2205,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/bootleg-black-sapphire-show.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Sell the top card of your deck.\nIf you control a Gig with an even value and a Gig with an odd value, draw 2.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 5,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-018",
@@ -1750,12 +2222,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/chrome-reverie.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "A rival Unit can't attack until your next turn. If you control a min Gig, you may Call a Legend for free. (You can only Call a Legend once per turn.)",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-027",
@@ -1763,12 +2239,16 @@
           "type": "UNIT // Fixer",
           "cardType": "UNIT // Fixer",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon (Starter The Heist)",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/dexter-deshawn-one-last-chance.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "PLAY ATTACK Adjust a Gig by up to 1.\nDEFEATED If your ☆ (Street Cred) differs from a Rival's by 10+, draw 2.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": "Attack, Play"
         },
         {
           "id": "CP-036",
@@ -1776,12 +2256,16 @@
           "type": "PROGRAM // Merc • Quickhack",
           "cardType": "PROGRAM // Merc • Quickhack",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/floor-it.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "QUICK Give a rival Unit -1 power this turn. Draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-063",
@@ -1789,12 +2273,16 @@
           "type": "PROGRAM // Plan",
           "cardType": "PROGRAM // Plan",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/live-with-the-aftermath.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Each player defeats one of their Units.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-064",
@@ -1802,12 +2290,16 @@
           "type": "UNIT // Rocker",
           "cardType": "UNIT // Rocker",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/lizzy-wizzy-delicate-weapon.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "PLAY You may play a Program with cost 3 or less from your hand or trash for free. Bottom-deck it after you play it.\nBLOCKER",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "2",
+          "keywords": "Blocker, Play"
         },
         {
           "id": "CP-073",
@@ -1815,12 +2307,16 @@
           "type": "UNIT // NCPD",
           "cardType": "UNIT // NCPD",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "7 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maxtac-suppression-team.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "Rival Units can't attack the turn they're played.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "7",
+          "keywords": ""
         },
         {
           "id": "CP-080",
@@ -1828,12 +2324,16 @@
           "type": "UNIT // Ganger • Mox",
           "cardType": "UNIT // Ganger • Mox",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/mox-inciters.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "PLAY A rival Unit must attack next turn if it can.\nBLOCKER (You may spend this Unit to redirect a rival Unit's attack to it instead.)",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "2",
+          "keywords": "Blocker, Play"
         },
         {
           "id": "CP-084",
@@ -1841,12 +2341,16 @@
           "type": "GEAR // Cyberware • Netrunner • Netwatch",
           "cardType": "GEAR // Cyberware • Netrunner • Netwatch",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "+2 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/netwatch-netdriver.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nWhen this Unit or Legend is spent, draw 1.",
+          "qty": 1,
+          "officialType": "GEAR",
+          "costNum": 3,
+          "powerVal": "+2",
+          "keywords": ""
         },
         {
           "id": "CP-096",
@@ -1854,12 +2358,16 @@
           "type": "UNIT // Ganger • Netrunner • Voodoo Boys",
           "cardType": "UNIT // Ganger • Netrunner • Voodoo Boys",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "8 EDDIES",
+          "power": "10 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/placide-voodoo-sentinel.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "PLAY ATTACK You may discard 1 Program. If you do, bottom-deck a rival Unit.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 8,
+          "powerVal": "10",
+          "keywords": "Attack, Play"
         },
         {
           "id": "CP-097",
@@ -1871,8 +2379,12 @@
           "power": "6 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/psycho-squad.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "[Flavour] Their protocol stops at “shoot first.”",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "6",
+          "keywords": ""
         },
         {
           "id": "CP-112",
@@ -1880,12 +2392,16 @@
           "type": "PROGRAM // Quickhack",
           "cardType": "PROGRAM // Quickhack",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/safety-override.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "QUICK The next time a friendly Unit loses a fight this turn, defeat the opposing rival Unit.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 2,
+          "powerVal": "4",
+          "keywords": "Quick"
         },
         {
           "id": "CP-151",
@@ -1893,12 +2409,16 @@
           "type": "GEAR // Cyberware • Zetatech",
           "cardType": "GEAR // Cyberware • Zetatech",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "+2 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/zetatech-faceplate.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nWhen this Unit or Legend is spent, adjust a Gig by up to 1. Then, if you control 3 or more Gigs with different values, draw 1.",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "+2",
+          "keywords": ""
         }
       ],
       "sideboard": [
@@ -1909,11 +2429,15 @@
           "cardType": "UNIT // Merc • Netrunner",
           "faction": "BANDAS",
           "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "power": "4 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/caliber-totentanz-s-top-dog.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "PLAY Defeat a rival Unit with cost 2 or less.\nDEFEATED A Rival discards 1. If the card's cost equals the value of a friendly Gig, that Rival discards 1 more.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "4",
+          "keywords": "Play"
         },
         {
           "id": "CP-027",
@@ -1921,12 +2445,16 @@
           "type": "UNIT // Fixer",
           "cardType": "UNIT // Fixer",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon (Starter The Heist)",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/dexter-deshawn-one-last-chance.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "PLAY ATTACK Adjust a Gig by up to 1.\nDEFEATED If your ☆ (Street Cred) differs from a Rival's by 10+, draw 2.",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": "Attack, Play"
         },
         {
           "id": "CP-073",
@@ -1934,12 +2462,16 @@
           "type": "UNIT // NCPD",
           "cardType": "UNIT // NCPD",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "7 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maxtac-suppression-team.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "Rival Units can't attack the turn they're played.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "7",
+          "keywords": ""
         },
         {
           "id": "CP-078",
@@ -1947,12 +2479,16 @@
           "type": "UNIT // Tyger Claws • Vehicle",
           "cardType": "UNIT // Tyger Claws • Vehicle",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/modded-kusanagi.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "ADRENALINE (This Unit can attack the turn it's played.)\nAt the end of your turn, return this Unit to its owner's hand.",
+          "qty": 1,
+          "officialType": "UNIT",
+          "costNum": 6,
+          "powerVal": "8",
+          "keywords": "Adrenaline"
         }
       ],
       "id": "DECK-1796202224206"
@@ -1968,11 +2504,15 @@
         "type": "LEGEND // Merc",
         "cardType": "LEGEND // Merc",
         "faction": "MERCENARIO",
-        "cost": "4 EDDIES",
+        "cost": "5 EDDIES",
         "power": "6 FUERZA",
         "rarity": "Rare",
         "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/v-streetkid.webp",
-        "ability": ""
+        "ability": "CALL Trash 3. Then, add 1 BRAINDANCE Program from your trash to your hand.\nGO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)",
+        "officialType": "LEGEND",
+        "costNum": 5,
+        "powerVal": "6",
+        "keywords": "Go Solo, Call"
       },
       "pilot": "CyberPsico",
       "bannerWallpaper": "/images/wallpapers/Night_City_3840x2160.png",
@@ -1984,11 +2524,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
+          "cost": "5 EDDIES",
           "power": "6 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/v-streetkid.webp",
-          "ability": ""
+          "ability": "CALL Trash 3. Then, add 1 BRAINDANCE Program from your trash to your hand.\nGO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)",
+          "officialType": "LEGEND",
+          "costNum": 5,
+          "powerVal": "6",
+          "keywords": "Go Solo, Call"
         },
         {
           "id": "CP-091",
@@ -1996,11 +2540,15 @@
           "type": "LEGEND // Fixer • Ganger • Valentino",
           "cardType": "LEGEND // Fixer • Ganger • Valentino",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/padre-man-of-the-cross.webp",
-          "ability": ""
+          "ability": "CALL Choose one effect.\nSpend a rival Unit. // Draw 1.\n↷ Set a player's Gig to the same value as another player's Gig.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Call"
         },
         {
           "id": "CP-050",
@@ -2008,11 +2556,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/jackie-welles-mama-s-favorite.webp",
-          "ability": ""
+          "ability": "GO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)\nIf a friendly Unit would be defeated, you may pay 1 €$ to defeat this Legend instead. (Remove it from the game.)",
+          "officialType": "LEGEND",
+          "costNum": 6,
+          "powerVal": "8",
+          "keywords": "Go Solo"
         }
       ],
       "cards": [
@@ -2022,11 +2574,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
+          "cost": "5 EDDIES",
           "power": "6 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/v-streetkid.webp",
-          "ability": ""
+          "ability": "CALL Trash 3. Then, add 1 BRAINDANCE Program from your trash to your hand.\nGO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)",
+          "officialType": "LEGEND",
+          "costNum": 5,
+          "powerVal": "6",
+          "keywords": "Go Solo, Call"
         },
         {
           "id": "CP-091",
@@ -2034,11 +2590,15 @@
           "type": "LEGEND // Fixer • Ganger • Valentino",
           "cardType": "LEGEND // Fixer • Ganger • Valentino",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "-",
+          "power": "0 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/padre-man-of-the-cross.webp",
-          "ability": ""
+          "ability": "CALL Choose one effect.\nSpend a rival Unit. // Draw 1.\n↷ Set a player's Gig to the same value as another player's Gig.",
+          "officialType": "LEGEND",
+          "costNum": null,
+          "powerVal": "0",
+          "keywords": "Call"
         },
         {
           "id": "CP-050",
@@ -2046,11 +2606,15 @@
           "type": "LEGEND // Merc",
           "cardType": "LEGEND // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/jackie-welles-mama-s-favorite.webp",
-          "ability": ""
+          "ability": "GO SOLO (Pay this Legend's cost to play it as a ready Unit. It can attack this turn. If it leaves the field, remove it from the game.)\nIf a friendly Unit would be defeated, you may pay 1 €$ to defeat this Legend instead. (Remove it from the game.)",
+          "officialType": "LEGEND",
+          "costNum": 6,
+          "powerVal": "8",
+          "keywords": "Go Solo"
         }
       ],
       "deckList": [
@@ -2060,12 +2624,16 @@
           "type": "UNIT // NCPD",
           "cardType": "UNIT // NCPD",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maxtac-squadron.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "At the end of your turn, if this Unit is spent, ready a friendly face-up Legend.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 3,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-075",
@@ -2074,11 +2642,15 @@
           "cardType": "UNIT // Corpo • Militech",
           "faction": "CORPO",
           "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "power": "5 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/meredith-stout-stone-cold-corpo.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "BLOCKER\nThis Unit has +2 power while fighting a Legend.\nWhen a Rival adjusts or swaps 1 or more friendly Gigs, you may add a card from your trash to your hand.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "5",
+          "keywords": "Blocker"
         },
         {
           "id": "CP-095",
@@ -2090,8 +2662,12 @@
           "power": "6 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/pepe-najarro-working-doubles.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "ATTACK If you control a value-pair of Gigs, ready up to 2 MERC Legends in your Legends area.",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 4,
+          "powerVal": "6",
+          "keywords": "Attack"
         },
         {
           "id": "CP-070",
@@ -2099,12 +2675,16 @@
           "type": "UNIT // NCPD • Vehicle",
           "cardType": "UNIT // NCPD • Vehicle",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/maxtac-av.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "PLAY You may swap a friendly Gig with a rival Gig.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "8",
+          "keywords": "Play"
         },
         {
           "id": "CP-054",
@@ -2112,12 +2692,16 @@
           "type": "UNIT // Merc • Rocker • Samurai",
           "cardType": "UNIT // Merc • Rocker • Samurai",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "6 EDDIES",
+          "power": "8 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/johnny-silverhand-never-stop-fighting.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "The first time this Unit wins a fight each turn, ready it.\nThis Unit wins all fights against CORPO Units.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 6,
+          "powerVal": "8",
+          "keywords": ""
         },
         {
           "id": "CP-094",
@@ -2125,12 +2709,16 @@
           "type": "PROGRAM // Braindance",
           "cardType": "PROGRAM // Braindance",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/peace-offering.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "You may set a Gig's value to the value of another Gig. Then, if you control a value-pair, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-037",
@@ -2138,12 +2726,16 @@
           "type": "PROGRAM // Merc",
           "cardType": "PROGRAM // Merc",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/fool-on-the-hill.webp",
-          "ability": "",
-          "qty": 1
+          "ability": "Reveal the top 2 cards of your deck. A Rival chooses whether you add them to your hand or trash them. If you trash them, draw 2.",
+          "qty": 1,
+          "officialType": "PROGRAM",
+          "costNum": 2,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-074",
@@ -2152,11 +2744,15 @@
           "cardType": "PROGRAM // Braindance",
           "faction": "NETRUNNER",
           "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/memory-relapse.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Spend a rival Unit. It can't ready until your next turn. If your ☆ (Street Cred) is an even number, draw 1.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 4,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-146",
@@ -2164,12 +2760,16 @@
           "type": "PROGRAM // Ganger",
           "cardType": "PROGRAM // Ganger",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/wild-in-the-streets.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Defeat a spent Unit.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 5,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-028",
@@ -2177,12 +2777,16 @@
           "type": "PROGRAM // Samurai",
           "cardType": "PROGRAM // Samurai",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "7 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/dont-fear-the-reaper.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "Spend all rival Units. Then, defeat a spent Unit.",
+          "qty": 3,
+          "officialType": "PROGRAM",
+          "costNum": 7,
+          "powerVal": "4",
+          "keywords": ""
         },
         {
           "id": "CP-069",
@@ -2190,12 +2794,16 @@
           "type": "GEAR // Cyberware",
           "cardType": "GEAR // Cyberware",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "+2 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/mantis-blades.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\n\"One cut, one kill.\"",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 1,
+          "powerVal": "+2",
+          "keywords": ""
         },
         {
           "id": "CP-102",
@@ -2203,12 +2811,16 @@
           "type": "GEAR // Weapon",
           "cardType": "GEAR // Weapon",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "+1 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/riot-shield.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nBLOCKER (You may spend this Unit to redirect a rival Unit's attack to it instead.)\nRivals must pay +2 €$ to use GO SOLO.",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "+1",
+          "keywords": "Blocker, Go Solo"
         },
         {
           "id": "CP-116",
@@ -2216,12 +2828,16 @@
           "type": "GEAR // Arasaka • Weapon",
           "cardType": "GEAR // Arasaka • Weapon",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/satori-sword-of-saburo.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nWhen this Unit wins a fight against a rival Unit, draw 1.",
+          "qty": 2,
+          "officialType": "GEAR",
+          "costNum": 2,
+          "powerVal": "2",
+          "keywords": ""
         },
         {
           "id": "CP-114",
@@ -2229,12 +2845,16 @@
           "type": "GEAR // Cyberware",
           "cardType": "GEAR // Cyberware",
           "faction": "MERCENARIO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "3 EDDIES",
+          "power": "+2 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/sandevistan.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nAt the end of your turn, ready this Unit or Legend.",
+          "qty": 3,
+          "officialType": "GEAR",
+          "costNum": 3,
+          "powerVal": "+2",
+          "keywords": ""
         },
         {
           "id": "CP-089",
@@ -2243,11 +2863,15 @@
           "cardType": "GEAR // Weapon",
           "faction": "MERCENARIO",
           "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "power": "+4 FUERZA",
           "rarity": "Epic Rare",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/overwatch-panams-gift.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "(Equip to a friendly Unit or face-up Legend.)\nQUICK 1 €$, ↷ Discard 1. Defeat a spent rival Unit with cost equal to or less than the discarded card's cost.",
+          "qty": 2,
+          "officialType": "GEAR",
+          "costNum": 4,
+          "powerVal": "+4",
+          "keywords": "Quick"
         }
       ],
       "sideboard": [
@@ -2257,12 +2881,16 @@
           "type": "UNIT // Corpo",
           "cardType": "UNIT // Corpo",
           "faction": "CORPO",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "2 EDDIES",
+          "power": "2 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/corpo-security.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "This Unit can't attack.\nBLOCKER (You may spend this Unit to redirect a rival Unit's attack to it instead.)",
+          "qty": 2,
+          "officialType": "UNIT",
+          "costNum": 2,
+          "powerVal": "2",
+          "keywords": "Blocker"
         },
         {
           "id": "CP-108",
@@ -2270,12 +2898,16 @@
           "type": "UNIT // Ganger • Maelstrom",
           "cardType": "UNIT // Ganger • Maelstrom",
           "faction": "BANDAS",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "5 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Uncommon",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/royce-dont-call-me-simon.webp",
-          "ability": "",
-          "qty": 3
+          "ability": "PLAY Defeat a rival Unit with power 2 or less. If you have more ☆ (Street Cred) than a Rival, defeat a rival Unit with power 3 or less instead.",
+          "qty": 3,
+          "officialType": "UNIT",
+          "costNum": 5,
+          "powerVal": "4",
+          "keywords": "Play"
         },
         {
           "id": "CP-025",
@@ -2283,12 +2915,16 @@
           "type": "PROGRAM // Quickhack",
           "cardType": "PROGRAM // Quickhack",
           "faction": "NETRUNNER",
-          "cost": "4 EDDIES",
-          "power": "6 FUERZA",
+          "cost": "1 EDDIES",
+          "power": "4 FUERZA",
           "rarity": "Common",
           "image": "https://raw.githubusercontent.com/cyberpunktcges-lgtm/cyberpunk-tcg-cartas/main/detonate.webp",
-          "ability": "",
-          "qty": 2
+          "ability": "QUICK Defeat a rival Gear with power 2 or less.",
+          "qty": 2,
+          "officialType": "PROGRAM",
+          "costNum": 1,
+          "powerVal": "4",
+          "keywords": "Quick"
         }
       ],
       "id": "DECK-1794525326240"
