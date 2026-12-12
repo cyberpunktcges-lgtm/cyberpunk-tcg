@@ -10017,12 +10017,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               })()}
             </div>
 
-            {/* LADO DERECHO DEL DOCK: Botón de Terminar Turno (solo móvil/tablet; en escritorio está en el centro derecho) */}
+            {/* LADO DERECHO DEL DOCK: Botón de Terminar Turno / PASS en Reacción (solo móvil/tablet; en escritorio está en el centro derecho) */}
             <div className="flex lg:hidden items-center shrink-0">
               <button
                 type="button"
-                disabled={!isMyTurn}
+                disabled={!isMyTurn && !inMyReactionWindow}
                 onClick={() => {
+                  if (inMyReactionWindow) {
+                    handleResolveReactionCombat();
+                    return;
+                  }
                   const forcedAttacker = (gameState.player?.field || []).find((u) => {
                     if (!u.mustAttackNextTurn) return false;
                     const canHitGigs = canUnitAttack(u, gameState.player, gameState, 'GIGS') && (gameState.bot?.gigs || []).length > 0;
@@ -10045,10 +10049,23 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   setGameState({ ...gameState });
                 }}
                 style={{ clipPath: CYBER_BUTTON }}
-                className="w-16 sm:w-auto min-h-[58px] sm:min-h-0 px-1.5 sm:px-5 py-2 sm:py-3.5 bg-[#FCEE0A] hover:bg-[#0dfceb] text-[#070a10] font-mono font-black text-[9px] sm:text-xs uppercase tracking-wider leading-tight text-center cursor-pointer shadow-[0_0_20px_rgba(252,238,10,0.6)] hover:shadow-[0_0_25px_rgba(13,252,235,0.7)] transition-all disabled:opacity-30 disabled:pointer-events-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1"
+                className={`w-16 sm:w-auto min-h-[58px] sm:min-h-0 px-1.5 sm:px-5 py-2 sm:py-3.5 font-mono font-black text-[9px] sm:text-xs uppercase tracking-wider leading-tight text-center cursor-pointer transition-all disabled:opacity-30 disabled:pointer-events-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 ${
+                  inMyReactionWindow
+                    ? 'bg-[#0dfceb] hover:bg-white text-[#070a10] shadow-[0_0_24px_rgba(13,252,235,0.85)]'
+                    : 'bg-[#FCEE0A] hover:bg-[#0dfceb] text-[#070a10] shadow-[0_0_20px_rgba(252,238,10,0.6)] hover:shadow-[0_0_25px_rgba(13,252,235,0.7)]'
+                }`}
               >
-                <span>TERMINAR</span>
-                <span>TURNO ➔</span>
+                {inMyReactionWindow ? (
+                  <>
+                    <span>PASS</span>
+                    <span>⚡</span>
+                  </>
+                ) : (
+                  <>
+                    <span>TERMINAR</span>
+                    <span>TURNO ➔</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -12177,180 +12194,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   PAY
                 </button>
               </div>
-            </motion.div>
-          </div>
-        );
-      })()}
-
-      {/* 5.5. BARRA EN VIVO SOBRE EL TABLERO: FASE DE REACCIÓN (DEFENSA ANTE ATAQUE O CONTRA-REACCIÓN QUICK DEL ATACANTE) */}
-      {inMyReactionWindow &&
-        gameState?.pendingReaction &&
-        !isInlineBoardTargeting &&
-        !isChoosingTriggerOrder &&
-        !pendingManualPayment &&
-        !pendingGearEquip &&
-        !gameState.pendingModalChoice &&
-        !gameState.pendingCardChoice && (() => {
-        const reaction = gameState.pendingReaction;
-        const isAttackerCounter = Boolean(reaction.isAttackerResponse && reaction.attackerPlayerKey === 'player');
-        const attSideObj = isAttackerCounter ? p : bot;
-        const defSideObj = isAttackerCounter ? bot : p;
-        const liveAttacker = (attSideObj.field || []).find((u) => u.instanceId === reaction.attackerUnitId);
-        const liveAttackerBonus = liveAttacker ? getAttackPowerBonus(liveAttacker, attSideObj) : { bonus: 0, notes: [] };
-        const liveAttackerPower = liveAttacker ? Math.max(0, (liveAttacker.currentPower || 0) + liveAttackerBonus.bonus) : (reaction.attackerPower ?? 0);
-        // REGLA OFICIAL: Las unidades con Blocker pueden bloquear aunque tengan Lag (solo deben estar Ready/no giradas),
-        // salvo que el atacante sea imbloqueable (ej: CP-081 MT0D12 Flathead con menor Street Cred).
-        const attackerIsUnblockable = !isAttackerCounter && Boolean(liveAttacker && !canUnitBeBlocked(liveAttacker, 'bot', gameState));
-        const readyBlockers = isAttackerCounter || attackerIsUnblockable
-          ? []
-          : (p.field || []).filter(
-              (u) =>
-                !u.isSpent &&
-                u.instanceId !== reaction.blockerUnitId &&
-                hasKeyword(u, 'Blocker') &&
-                !u.cannotBlock &&
-                !u.cannotBlockThisTurn
-            );
-        const currentBlocker = (defSideObj.field || []).find((u) => u.instanceId === reaction.blockerUnitId);
-        const uncalledLegends = (p.legends || []).filter((l) => !l.isFaceUp);
-        const faceUpLegends = (p.legends || []).filter((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
-        const totalEddies = getTotalAvailableEddies(p);
-        const quickCards = (p.hand || []).filter(
-          (c) => hasKeyword(c, 'Quick') && getEffectiveCardCost(c, p, gameState) <= totalEddies
-        );
-        const canCallInReaction = !p.hasCalledLegendThisTurn && uncalledLegends.length > 0 && totalEddies >= 1;
-        const hasAnyQuickAbilityInReaction =
-          faceUpLegends.some(
-            (l) =>
-              getCardActivatedAbilities(l, 'player', gameState).some((ab) => ab.isQuick && ab.canActivateNow) ||
-              (l.gear || []).some((g) => getCardActivatedAbilities(g, 'player', gameState).some((ab) => ab.isQuick && ab.canActivateNow))
-          ) ||
-          (p.field || []).some(
-            (u) =>
-              getCardActivatedAbilities(u, 'player', gameState).some((ab) => ab.isQuick && ab.canActivateNow) ||
-              (u.gear || []).some((g) => getCardActivatedAbilities(g, 'player', gameState).some((ab) => ab.isQuick && ab.canActivateNow))
-          );
-
-        return (
-          <div className="fixed left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 z-[52] max-w-[94vw] pointer-events-auto font-mono select-none">
-            <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              className={`bg-[#090d16]/96 px-3 py-1.5 rounded-sm backdrop-blur-md flex flex-wrap items-center justify-center gap-2 border ${
-                isAttackerCounter
-                  ? 'border-[#0dfceb]/90 shadow-[0_0_32px_rgba(13,252,235,0.45)]'
-                  : 'border-[#FF003C]/85 shadow-[0_0_32px_rgba(255,0,60,0.45)]'
-              }`}
-            >
-              <span
-                className={`px-1.5 py-0.5 font-black text-[9px] uppercase tracking-widest shrink-0 border ${
-                  isAttackerCounter
-                    ? 'bg-[#0dfceb]/20 border-[#0dfceb] text-[#0dfceb]'
-                    : 'bg-[#FF003C]/20 border-[#FF003C] text-[#FF003C]'
-                }`}
-              >
-                {isAttackerCounter
-                  ? currentBlocker
-                    ? '⚡ CONTRA-REACCIÓN • BLOQUEADO'
-                    : '⚡ CONTRA-REACCIÓN QUICK'
-                  : currentBlocker
-                  ? 'TURNO DEL RIVAL • COMBATE'
-                  : '⚔️ BAJO ATAQUE'}
-              </span>
-
-              {isAttackerCounter ? (
-                <span className="text-[11px] font-bold text-white whitespace-nowrap">
-                  {currentBlocker ? (
-                    <>
-                      <span className="text-[#FF003C] font-black">
-                        {String(currentBlocker.name || '').split('//')[0].trim()} (⚡{currentBlocker.currentPower ?? 0})
-                      </span>
-                      <span className="text-gray-400"> bloquea a tu </span>
-                      <span className="text-[#0dfceb] font-black">
-                        {String(reaction.attackerName || '').split('//')[0].trim()} (⚡{liveAttackerPower})
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-[#0dfceb] font-black">
-                        {String(reaction.attackerName || '').split('//')[0].trim()} (⚡{liveAttackerPower})
-                      </span>
-                      <span className="text-gray-400"> ataca a </span>
-                      <span className="text-[#FF003C] font-black">
-                        {reaction.targetType === 'GIGS'
-                          ? 'Gigs rivales'
-                          : String(reaction.targetName || '').split('//')[0].trim()}
-                      </span>
-                    </>
-                  )}
-                </span>
-              ) : (
-                <span className="text-[11px] font-bold text-white whitespace-nowrap">
-                  <span className="text-[#FF003C] font-black">
-                    {String(reaction.attackerName || '').split('//')[0].trim()} (⚡{liveAttackerPower})
-                  </span>
-                  <span className="text-gray-400"> ataca a </span>
-                  <span className="text-[#0dfceb] font-black">
-                    {currentBlocker
-                      ? String(currentBlocker.name || '').split('//')[0].trim()
-                      : reaction.targetType === 'GIGS'
-                      ? 'tus Gigs'
-                      : String(reaction.targetName || '').split('//')[0].trim()}
-                  </span>
-                </span>
-              )}
-
-              {!isAttackerCounter && !currentBlocker && attackerIsUnblockable && (
-                <span
-                  className="px-2 py-0.5 bg-cyan-500/15 border border-cyan-400/70 text-cyan-300 rounded-sm text-[10px] font-black uppercase"
-                  title="Esta unidad no puede ser bloqueada (menor Street Cred que tú)"
-                >
-                  👻 IMBLOQUEABLE
-                </span>
-              )}
-
-              {!isAttackerCounter && readyBlockers.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handleSelectBlocker(readyBlockers[0].instanceId)}
-                  className="px-2 py-0.5 bg-[#0dfceb]/15 hover:bg-[#0dfceb] text-[#0dfceb] hover:text-black border border-[#0dfceb]/70 rounded-sm text-[10px] font-black cursor-pointer transition-colors"
-                  title={
-                    currentBlocker
-                      ? 'Chain Block: gira otro Blocker preparado para redirigir el ataque hacia él (dispara su efecto al bloquear)'
-                      : 'Clic aquí o directamente sobre tu unidad Blocker en mesa'
-                  }
-                >
-                  {currentBlocker ? '🛡️ Redirigir bloqueo' : '🛡️ Bloquear'} ({String(readyBlockers[0].name || '').split('//')[0].trim()})
-                </button>
-              )}
-
-              {quickCards.length > 0 && (
-                <span className="px-1.5 py-0.5 bg-[#0dfceb]/10 border border-[#0dfceb]/40 text-[#0dfceb] rounded-sm text-[9px] font-bold">
-                  ⚡ Quick en mano ({quickCards.length})
-                </span>
-              )}
-
-              {canCallInReaction && (
-                <span className="px-1.5 py-0.5 bg-[#FCEE0A]/10 border border-[#FCEE0A]/50 text-[#FCEE0A] rounded-sm text-[9px] font-bold">
-                  👑 Call Leyenda
-                </span>
-              )}
-
-              {hasAnyQuickAbilityInReaction && (
-                <span className="px-1.5 py-0.5 bg-white/5 border border-white/25 text-gray-200 rounded-sm text-[9px] font-bold">
-                  ⚡ Habilidad Quick (↷)
-                </span>
-              )}
-
-              <button
-                type="button"
-                onClick={handleResolveReactionCombat}
-                className="px-2.5 py-0.5 bg-[#FCEE0A] hover:bg-white text-[#070a10] font-black text-[10px] uppercase tracking-wider rounded-sm cursor-pointer shadow-[0_0_14px_rgba(252,238,10,0.65)] transition-colors flex items-center gap-1"
-                title="Pasar reacción y resolver el combate (o pulsa Barra Espaciadora)"
-              >
-                <span>{isAttackerCounter ? 'RESOLVER COMBATE' : 'PASAR / RESOLVER'}</span>
-                <span className="hidden sm:inline px-1 bg-black/20 rounded text-[8px]">SPACE</span>
-              </button>
             </motion.div>
           </div>
         );

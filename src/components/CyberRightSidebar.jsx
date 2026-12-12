@@ -139,7 +139,7 @@ export default function CyberRightSidebar({
       {(() => {
         const isBotLive = !hoveredCard && Boolean(botSpotlight?.card?.image);
         const scannerCard = hoveredCard && hoveredCard.image ? hoveredCard : isBotLive ? botSpotlight.card : null;
-        if (!scannerCard || (!isCollapsed && activeTab !== 'log')) return null;
+        if (!scannerCard) return null;
 
         const botActionLabels = {
           UNIT: 'DESPLIEGA UNIDAD',
@@ -260,18 +260,6 @@ export default function CyberRightSidebar({
                   {actionLog.length > 99 ? '99+' : actionLog.length}
                 </span>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('cards');
-                setCollapsedPersist(false);
-              }}
-              className="w-8 h-8 rounded border border-white/15 hover:border-[#FCEE0A] bg-black/60 text-gray-300 hover:text-[#FCEE0A] flex items-center justify-center cursor-pointer transition-colors"
-              title="Abrir Inspector de Cartas"
-            >
-              <Layers className="w-4 h-4" />
             </button>
 
             {pvpChatProps && (
@@ -573,48 +561,7 @@ export default function CyberRightSidebar({
           )}
         </div>
 
-        {/* Mini-tira de RIVAL'S LEGENDS (exacto al vídeo de referencia) */}
-        {Array.isArray(botLegends) && botLegends.length > 0 && (
-          <div className="px-4 py-2 border-b border-white/10 bg-[#050810] flex items-center justify-between gap-2 shrink-0">
-            <span className="text-[9px] font-black uppercase tracking-widest text-[#FF003C]/85">
-              RIVAL&apos;S LEGENDS
-            </span>
-            <div className="flex items-center gap-1.5">
-              {botLegends.map((leg, idx) => (
-                <button
-                  key={leg.instanceId || idx}
-                  type="button"
-                  onMouseEnter={() => {
-                    if (leg.isFaceUp && onHoverCard) onHoverCard(leg);
-                  }}
-                  onMouseLeave={() => onHoverCard && onHoverCard(null)}
-                  onClick={() => {
-                    if (leg.isFaceUp && onInspectCard) onInspectCard(leg);
-                  }}
-                  className={`w-6 h-8 rounded-sm overflow-hidden border transition-all ${
-                    leg.isRemovedFromGame
-                      ? 'border-gray-800 opacity-30 grayscale'
-                      : leg.isFaceUp
-                      ? 'border-[#FF003C] hover:border-[#FCEE0A] cursor-pointer hover:scale-110'
-                      : 'border-white/20 opacity-80 cursor-default'
-                  }`}
-                  title={leg.isFaceUp ? leg.name : 'Leyenda Rival boca abajo'}
-                >
-                  <img
-                    src={leg.isFaceUp && leg.image ? leg.image : '/images/back_legend.png'}
-                    alt={leg.isFaceUp ? leg.name : 'Leyenda Rival'}
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.src = '/images/back_normal.png';
-                    }}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Pestañas GAME LOG | CARDS */}
+        {/* Cabecera de pestañas: GAME LOG (y CHAT en modo PvP Online) */}
         <div className="flex border-b border-white/10 bg-[#05080f] shrink-0">
           <button
             type="button"
@@ -630,19 +577,6 @@ export default function CyberRightSidebar({
             <span className="px-1.5 py-0.2 rounded bg-white/10 text-[9px] text-gray-300">
               {actionLog.length}
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('cards')}
-            className={`flex-1 py-2.5 px-2 text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer border-b-2 transition-colors ${
-              activeTab === 'cards'
-                ? 'border-[#FCEE0A] text-[#FCEE0A] bg-[#FCEE0A]/5'
-                : 'border-transparent text-gray-500 hover:text-gray-300'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>CARDS</span>
           </button>
 
           {pvpChatProps && (
@@ -667,10 +601,10 @@ export default function CyberRightSidebar({
         </div>
 
         {/* Cuerpo del Sidebar */}
-        <div className={`flex-1 min-h-0 ${activeTab === 'chat' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto cyber-scrollbar p-2.5'}`}>
+        <div className={`flex-1 min-h-0 ${activeTab === 'chat' && pvpChatProps ? 'flex flex-col overflow-hidden' : 'overflow-y-auto cyber-scrollbar p-2.5'}`}>
           {activeTab === 'chat' && pvpChatProps ? (
             <CyberPvpChat {...pvpChatProps} compact={true} />
-          ) : activeTab === 'log' ? (
+          ) : (
             <div className="space-y-1">
               {actionLog.length === 0 ? (
                 <p className="text-xs text-gray-500 italic text-center py-8">
@@ -711,63 +645,6 @@ export default function CyberRightSidebar({
                     </div>
                   );
                 })
-              )}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {cardToShow ? (
-                <>
-                  <div
-                    onClick={() => cardToShow.image && onInspectCard && onInspectCard(cardToShow)}
-                    className="relative aspect-[5/7] w-full max-w-[240px] mx-auto rounded-lg overflow-hidden border border-[#0dfceb]/50 bg-black shadow-xl cursor-pointer group"
-                    title="Clic para ampliar a pantalla completa"
-                  >
-                    {cardToShow.image ? (
-                      <img
-                        src={cardToShow.image}
-                        alt={cardToShow.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-600 text-xs">
-                        Sin imagen
-                      </div>
-                    )}
-                    <div className="absolute top-2 right-2 p-1 rounded bg-black/75 text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Maximize2 className="w-3.5 h-3.5" />
-                    </div>
-                  </div>
-
-                  <div className="bg-black/60 border border-white/10 rounded p-3 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xs font-black text-white uppercase truncate">
-                        {cardToShow.name}
-                      </h3>
-                      {cardToShow.parsedCost !== undefined && (
-                        <span className="px-1.5 py-0.5 bg-[#FCEE0A] text-black text-[10px] font-black shrink-0">
-                          {cardToShow.parsedCost} €$
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 text-[10px] text-[#0dfceb] uppercase">
-                      <span>{cardToShow.officialType || cardToShow.type || 'CARTA'}</span>
-                      {cardToShow.currentPower !== undefined && (
-                        <span>• ⚡ {cardToShow.currentPower}</span>
-                      )}
-                      {cardToShow.color && <span>• {cardToShow.color}</span>}
-                    </div>
-                    {(cardToShow.rulesText || cardToShow.text || cardToShow.description) && (
-                      <p className="text-xs text-gray-300 font-sans leading-relaxed pt-1.5 border-t border-white/10">
-                        {cardToShow.rulesText || cardToShow.text || cardToShow.description}
-                      </p>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div className="py-12 text-center text-xs text-gray-500 space-y-2">
-                  <Layers className="w-8 h-8 mx-auto opacity-30" />
-                  <p className="font-sans">Pasa el ratón por cualquier carta para inspeccionarla aquí.</p>
-                </div>
               )}
             </div>
           )}
