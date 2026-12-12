@@ -20,7 +20,9 @@ import {
   Shuffle,
   Globe,
   Eye,
-  MessageSquare
+  MessageSquare,
+  BarChart3,
+  GraduationCap
 } from 'lucide-react';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
 import { AvatarDisplay } from './CyberDeckSelectorModal.jsx';
@@ -64,6 +66,8 @@ export default function CyberSimulatorLobby({
   towerProgressVersion = 0,
   onTowerProgressReset,
   onOpenLeaderboard,
+  onOpenMatchHistory,
+  onStartTutorial,
   onOpenMyDecks,
   onOpenProfile,
   onOpenAuthModal,
@@ -177,6 +181,19 @@ export default function CyberSimulatorLobby({
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenMatchHistory && (
+              <button
+                type="button"
+                onClick={onOpenMatchHistory}
+                style={{ clipPath: CYBER_BUTTON }}
+                className="px-2.5 py-1.5 bg-[#0dfceb]/15 hover:bg-[#0dfceb] border border-[#0dfceb] text-[#0dfceb] hover:text-black text-[11px] font-black uppercase flex items-center gap-1.5 cursor-pointer transition-colors"
+                title="Historial de partidas, Replays y Winrate por mazo"
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">HISTORIAL</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onOpenRules}

@@ -45,6 +45,7 @@ import CyberRightSidebar from './CyberRightSidebar.jsx';
 import CyberPvpLobbyModal from './CyberPvpLobbyModal.jsx';
 import CyberPvpSideboardModal from './CyberPvpSideboardModal.jsx';
 import CyberLocalSideboardModal from './CyberLocalSideboardModal.jsx';
+import CyberMatchHistoryModal from './CyberMatchHistoryModal.jsx';
 import CyberCardPlayStage from './CyberCardPlayStage.jsx';
 import {
   projectStateForSeat,
@@ -102,7 +103,8 @@ import {
   getUserRankingStats,
   recordLeaderboardMatch,
   recordLeaderboardTowerConquest,
-  saveUserTowerProgress
+  saveUserTowerProgress,
+  saveUserMatchHistory
 } from '../utils/firebase.js';
 import {
   ARASAKA_TOWER_CONQUEST_POINTS,
@@ -1528,6 +1530,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }, 3400);
   };
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
+  const [showMatchHistoryModal, setShowMatchHistoryModal] = useState(false);
+  const matchTurnSnapshotsRef = useRef({ matchId: null, snapshots: [] });
+  const savedHistoryMatchIdsRef = useRef(new Set());
   const [userRankingStats, setUserRankingStats] = useState(null);
   const [selectedBotDifficulty, setSelectedBotDifficulty] = useState(1);
   const [lastMatchRankingResult, setLastMatchRankingResult] = useState(null);
@@ -5466,6 +5471,100 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
   };
 
+  // Capturar snapshot ligero por cada cambio de turno para el Visor de Replay (Fase 5)
+  useEffect(() => {
+    if (!gameState || gameState.isSpectator || gameState.isTutorial) return;
+    const mId = gameState.matchId || `live_${gameState.roomCode || 'local'}`;
+    if (matchTurnSnapshotsRef.current.matchId !== mId) {
+      matchTurnSnapshotsRef.current = { matchId: mId, snapshots: [] };
+    }
+    const snaps = matchTurnSnapshotsRef.current.snapshots;
+    const tNum = Number(gameState.turnNumber) || 1;
+    const actP = gameState.activePlayer === 'bot' ? 'bot' : 'player';
+    const nextSnap = {
+      turn: tNum,
+      activePlayer: actP,
+      playerGigs: (gameState.player?.gigs || []).length,
+      oppGigs: (gameState.bot?.gigs || []).length,
+      playerCred: calculateStreetCred(gameState.player?.gigs || []),
+      oppCred: calculateStreetCred(gameState.bot?.gigs || []),
+      playerFieldCount: (gameState.player?.field || []).length,
+      oppFieldCount: (gameState.bot?.field || []).length,
+      playerHandCount: (gameState.player?.hand || []).length
+    };
+    const last = snaps[snaps.length - 1];
+    if (last && last.turn === tNum && last.activePlayer === actP) {
+      snaps[snaps.length - 1] = nextSnap;
+    } else {
+      snaps.push(nextSnap);
+    }
+  }, [
+    gameState?.matchId,
+    gameState?.turnNumber,
+    gameState?.activePlayer,
+    gameState?.player?.gigs?.length,
+    gameState?.bot?.gigs?.length,
+    gameState?.isGameOver
+  ]);
+
+  // Guardar automáticamente cada partida finalizada (IA, Torre Arasaka, Ranked BO3 y Online PvP) en Historial y Replays
+  useEffect(() => {
+    if (!gameState?.isGameOver || !gameState?.winner || gameState.isSpectator || gameState.isTutorial) return;
+    const mId =
+      gameState.matchId ||
+      `m_${gameState.roomCode || 'ai'}_${gameState.turnNumber}_${gameState.winner}_${(gameState.actionLog || []).length}`;
+    if (savedHistoryMatchIdsRef.current.has(mId)) return;
+    savedHistoryMatchIdsRef.current.add(mId);
+
+    const mode = gameState.isPvp
+      ? 'pvp'
+      : seriesState?.mode === 'arasaka_tower'
+      ? 'arasaka_tower'
+      : seriesState?.mode === 'ranked_bo3'
+      ? 'ranked_bo3'
+      : 'practice';
+
+    const playerDeckName = gameState.isPvp
+      ? pvpRoom?.players?.[pvpSeat]?.deckName || activePlayerDeck?.name || 'Tu Mazo'
+      : activePlayerDeck?.name || availableDecks[selectedPlayerDeckIdx]?.name || 'Tu Mazo';
+
+    const oppSeatKey = pvpSeat === 'p1' ? 'p2' : 'p1';
+    const opponentName = gameState.isPvp
+      ? gameState.bot?.name || pvpRoom?.players?.[oppSeatKey]?.name || 'Rival Online'
+      : seriesState?.mode === 'arasaka_tower' && seriesState?.towerRivalName
+      ? seriesState.towerRivalName
+      : botAvatar?.name?.split('//')[0]?.trim() || 'AI Netrunner';
+
+    const opponentDeckName = gameState.isPvp
+      ? pvpRoom?.players?.[oppSeatKey]?.deckName || 'Mazo Rival'
+      : activeBotDeck?.name || availableDecks[selectedBotDeckIdx]?.name || 'Mazo Rival';
+
+    const snapshots =
+      matchTurnSnapshotsRef.current.matchId === (gameState.matchId || `live_${gameState.roomCode || 'local'}`)
+        ? [...matchTurnSnapshotsRef.current.snapshots]
+        : [];
+
+    saveUserMatchHistory(currentUser?.uid || null, {
+      id: mId,
+      createdAtMs: Date.now(),
+      mode,
+      result: gameState.winner === 'player' ? 'WIN' : 'LOSS',
+      turns: Number(gameState.turnNumber) || 1,
+      finalPlayerGigs: (gameState.player?.gigs || []).length,
+      finalOppGigs: (gameState.bot?.gigs || []).length,
+      finalPlayerCred: calculateStreetCred(gameState.player?.gigs || []),
+      finalOppCred: calculateStreetCred(gameState.bot?.gigs || []),
+      playerDeckName,
+      playerLegends: (gameState.player?.legends || []).slice(0, 3),
+      opponentName,
+      opponentDeckName,
+      opponentLegends: (gameState.bot?.legends || []).slice(0, 3),
+      roomCode: gameState.isPvp ? pvpRoomCode || null : null,
+      actionLog: gameState.actionLog || [],
+      turnSnapshots: snapshots
+    }).catch(() => {});
+  }, [gameState?.isGameOver, gameState?.winner, gameState?.matchId]);
+
   // Procesar fin de partida en Modo Ranked BO3 (Suizo al mejor de 3):
   // - En Modo Práctica NO puntúa en el Ranking.
   // - En Ranked BO3 actualiza marcador (1-0, 0-1, 1-1) y solo puntúa al cerrar la serie (2-0, 2-1, 1-2, 0-2).
@@ -6443,6 +6542,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           towerProgressVersion={towerProgressVersion}
           onTowerProgressReset={() => setTowerProgressVersion((v) => v + 1)}
           onOpenLeaderboard={() => setShowLeaderboardModal(true)}
+          onOpenMatchHistory={() => setShowMatchHistoryModal(true)}
           onOpenMyDecks={() => setShowMyDecksModal(true)}
           onOpenProfile={() => setShowProfileModal(true)}
           onOpenAuthModal={() => setShowAuthModal(true)}
@@ -6925,6 +7025,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
 
                 {/* Acciones esenciales */}
                 <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => { setIsMobileMenuOpen(false); setShowMatchHistoryModal(true); }}
+                    style={{ clipPath: CYBER_BUTTON }}
+                    className="w-full py-2.5 px-3 bg-black border border-[#0dfceb]/50 text-[#0dfceb] font-black text-xs uppercase flex items-center justify-between cursor-pointer"
+                  >
+                    <span>📊 HISTORIAL Y REPLAYS</span>
+                    <ChevronRight className="w-4 h-4 text-gray-500" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => { setIsMobileMenuOpen(false); setHelpModalTab('turn'); setShowRulesModal(true); }}
@@ -14733,6 +14843,13 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         }}
         onOpenAuthModal={() => setShowAuthModal(true)}
         onStartRankedBO3={() => handleResetGame('ranked_bo3')}
+      />
+
+      {/* Modal de Historial de Partidas, Replays y Estadísticas por Mazo */}
+      <CyberMatchHistoryModal
+        isOpen={showMatchHistoryModal}
+        onClose={() => setShowMatchHistoryModal(false)}
+        currentUser={currentUser}
       />
 
       {/* Modal de Reporte de Fallos Beta con Caja Negra Automática */}

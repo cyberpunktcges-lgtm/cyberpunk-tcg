@@ -20,6 +20,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
   serverTimestamp
 } from 'firebase/firestore';
 import {
@@ -281,6 +282,134 @@ export async function saveUserTowerProgress(userId, towerSave = {}) {
   } catch (err) {
     console.warn('No se pudo sincronizar progreso de Torre Arasaka en Firestore:', err);
     return null;
+  }
+}
+
+// =========================================================================
+// HISTORIAL DE PARTIDAS, REPLAYS Y ESTADÍSTICAS POR MAZO (users/{uid}/match_history)
+// =========================================================================
+
+const MATCH_HISTORY_LOCAL_PREFIX = 'cp_sim_match_history_';
+const MAX_LOCAL_HISTORY = 60;
+
+function readLocalMatchHistory(userId) {
+  if (typeof window === 'undefined') return [];
+  try {
+    const key = `${MATCH_HISTORY_LOCAL_PREFIX}${userId || 'guest'}`;
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalMatchHistory(userId, list) {
+  if (typeof window === 'undefined') return;
+  try {
+    const key = `${MATCH_HISTORY_LOCAL_PREFIX}${userId || 'guest'}`;
+    localStorage.setItem(key, JSON.stringify((list || []).slice(0, MAX_LOCAL_HISTORY)));
+  } catch {}
+}
+
+/**
+ * Guarda una partida terminada en el historial del jugador (caché local + Firestore `users/{uid}/match_history/{id}`).
+ */
+export async function saveUserMatchHistory(userId, matchRecord = {}) {
+  const safeId = String(
+    matchRecord.id || `match_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`
+  ).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+  const compactLegend = (l) => ({
+    id: String(l?.id || l?.slug || ''),
+    name: String(l?.name || 'Leyenda'),
+    image: String(l?.image || '')
+  });
+
+  const payload = {
+    id: safeId,
+    createdAtMs: Number(matchRecord.createdAtMs) > 0 ? Number(matchRecord.createdAtMs) : Date.now(),
+    mode: String(matchRecord.mode || 'practice'), // 'pvp' | 'ranked_bo3' | 'arasaka_tower' | 'practice'
+    result: matchRecord.result === 'WIN' ? 'WIN' : 'LOSS',
+    turns: Math.max(1, Number(matchRecord.turns) || 1),
+    finalPlayerGigs: Math.max(0, Number(matchRecord.finalPlayerGigs) || 0),
+    finalOppGigs: Math.max(0, Number(matchRecord.finalOppGigs) || 0),
+    finalPlayerCred: Math.max(0, Number(matchRecord.finalPlayerCred) || 0),
+    finalOppCred: Math.max(0, Number(matchRecord.finalOppCred) || 0),
+    playerDeckName: String(matchRecord.playerDeckName || 'Tu Mazo').slice(0, 80),
+    playerLegends: Array.isArray(matchRecord.playerLegends)
+      ? matchRecord.playerLegends.slice(0, 3).map(compactLegend)
+      : [],
+    opponentName: String(matchRecord.opponentName || 'Rival').slice(0, 80),
+    opponentDeckName: String(matchRecord.opponentDeckName || 'Mazo Rival').slice(0, 80),
+    opponentLegends: Array.isArray(matchRecord.opponentLegends)
+      ? matchRecord.opponentLegends.slice(0, 3).map(compactLegend)
+      : [],
+    roomCode: matchRecord.roomCode ? String(matchRecord.roomCode) : null,
+    actionLog: Array.isArray(matchRecord.actionLog)
+      ? matchRecord.actionLog.slice(0, 180).map((line) => String(line || '').slice(0, 220))
+      : [],
+    turnSnapshots: Array.isArray(matchRecord.turnSnapshots)
+      ? matchRecord.turnSnapshots.slice(0, 60).map((s) => ({
+          turn: Number(s?.turn) || 1,
+          activePlayer: s?.activePlayer === 'bot' ? 'bot' : 'player',
+          playerGigs: Number(s?.playerGigs) || 0,
+          oppGigs: Number(s?.oppGigs) || 0,
+          playerCred: Number(s?.playerCred) || 0,
+          oppCred: Number(s?.oppCred) || 0,
+          playerFieldCount: Number(s?.playerFieldCount) || 0,
+          oppFieldCount: Number(s?.oppFieldCount) || 0,
+          playerHandCount: Number(s?.playerHandCount) || 0
+        }))
+      : []
+  };
+
+  // Guardar siempre en caché local (inmediato y funciona también para invitados)
+  const existing = readLocalMatchHistory(userId);
+  const mergedLocal = [payload, ...existing.filter((m) => m.id !== safeId)].slice(0, MAX_LOCAL_HISTORY);
+  writeLocalMatchHistory(userId, mergedLocal);
+
+  if (userId) {
+    try {
+      const ref = doc(db, 'users', userId, 'match_history', safeId);
+      await setDoc(ref, { ...payload, savedAt: serverTimestamp() }, { merge: true });
+    } catch (err) {
+      console.warn('No se pudo subir el historial de partida a Firestore:', err);
+    }
+  }
+
+  return payload;
+}
+
+/**
+ * Obtiene el historial de partidas del usuario (Firestore sincronizado + fallback/fusión local).
+ */
+export async function getUserMatchHistory(userId, maxItems = 60) {
+  const localItems = readLocalMatchHistory(userId);
+  if (!userId) return localItems.slice(0, maxItems);
+
+  try {
+    const colRef = collection(db, 'users', userId, 'match_history');
+    const q = query(colRef, orderBy('createdAtMs', 'desc'), limit(maxItems));
+    const snap = await getDocs(q);
+    const cloudItems = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data();
+      if (d) cloudItems.push({ ...d, id: d.id || docSnap.id });
+    });
+
+    // Fusionar por id priorizando nube y conservar orden cronológico descendente
+    const byId = new Map();
+    localItems.forEach((it) => byId.set(it.id, it));
+    cloudItems.forEach((it) => byId.set(it.id, it));
+    const merged = Array.from(byId.values())
+      .sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0))
+      .slice(0, maxItems);
+    writeLocalMatchHistory(userId, merged);
+    return merged;
+  } catch (err) {
+    console.warn('Error al leer historial de Firestore, usando caché local:', err);
+    return localItems.slice(0, maxItems);
   }
 }
 
