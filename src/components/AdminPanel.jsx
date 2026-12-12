@@ -1293,12 +1293,16 @@ score: '6 - 0',
       name: ghCard.name,
       type: ghCard.cardType || `${ghCard.faction} // CARTA OFICIAL`,
       cardType: ghCard.cardType || '',
+      officialType: ghCard.officialType || '',
       faction: ghCard.faction || '',
-      cost: '4 EDDIES',
-      power: '6 FUERZA',
+      cost: ghCard.cost || (ghCard.costNum !== undefined ? `${ghCard.costNum} EDDIES` : ''),
+      ...(ghCard.costNum !== undefined ? { costNum: ghCard.costNum } : {}),
+      power: ghCard.power || (ghCard.powerVal !== undefined ? `${ghCard.powerVal} FUERZA` : ''),
+      ...(ghCard.powerVal !== undefined ? { powerVal: ghCard.powerVal } : {}),
+      keywords: ghCard.keywords || '',
       rarity: ghCard.edition || 'ÉPICA',
       image: ghCard.image,
-      ability: ''
+      ability: ghCard.ability || ghCard.rulesText || ''
     };
 
     if (deckPickerTarget === 'featured') {

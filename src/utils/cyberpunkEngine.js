@@ -665,10 +665,33 @@ export function createInitialGameState(playerDeckInput, botDeckInput, allCards =
     const found = cardLookup.get(key) ||
                   (l.name ? cardLookup.get(String(l.name).toLowerCase().trim()) : null) ||
                   (l.slug ? cardLookup.get(String(l.slug).toLowerCase()) : null);
-    const merged = found ? { ...found, ...l, image: found.image || l.image } : l;
+    // Los datos oficiales del catálogo (found) SIEMPRE prevalecen sobre metadatos cacheados en mazos (cms.json/localStorage)
+    const merged = found
+      ? {
+          ...l,
+          ...found,
+          cost: found.cost || l.cost,
+          power: found.power || l.power,
+          officialType: found.officialType || l.officialType,
+          keywords: found.keywords || l.keywords,
+          ability: found.ability || found.rulesText || l.ability || '',
+          rulesText: found.rulesText || found.ability || l.rulesText || '',
+          image: found.image || l.image
+        }
+      : l;
+
+    const parsedCost = found && found.costNum !== undefined && found.costNum !== null
+      ? Number(found.costNum)
+      : parseCardCost(merged.cost);
+
+    const parsedPower = found && found.powerVal !== undefined && found.powerVal !== null
+      ? parseCardPower(found.powerVal)
+      : parseCardPower(merged.power);
 
     return {
       ...merged,
+      parsedCost,
+      parsedPower,
       instanceId: `${prefix}-leg-${idx}-${Date.now()}`,
       isFaceUp: false,
       isSpent
@@ -1544,7 +1567,12 @@ export function getRivalRiotShieldCount(state, playerKey) {
 
 export function getGoSoloEffectiveCost(state, playerKey, legendCard, isGoSolo = true) {
   if (!legendCard) return 0;
-  const baseCost = legendCard.parsedCost || parseCardCost(legendCard.cost) || legendCard.costNum || 0;
+  const baseCost =
+    (legendCard.parsedCost !== undefined && legendCard.parsedCost !== null && Number(legendCard.parsedCost) > 0)
+      ? Number(legendCard.parsedCost)
+      : (legendCard.costNum !== undefined && legendCard.costNum !== null && Number(legendCard.costNum) > 0)
+      ? Number(legendCard.costNum)
+      : parseCardCost(legendCard.cost) || 0;
   if (!isGoSolo || !state) return baseCost;
   const riotShields = getRivalRiotShieldCount(state, playerKey);
   return baseCost + riotShields * 2;
@@ -1607,7 +1635,11 @@ export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo =
   const entersLagging = isGoSolo ? false : true;
 
   const baseLegendPower =
-    leg.parsedPower || parseCardPower(leg.power) || (leg.powerVal ? parseInt(leg.powerVal, 10) : 0);
+    (leg.parsedPower !== undefined && leg.parsedPower !== null && Number(leg.parsedPower) > 0)
+      ? Number(leg.parsedPower)
+      : (leg.powerVal !== undefined && leg.powerVal !== null && parseCardPower(leg.powerVal) > 0)
+      ? parseCardPower(leg.powerVal)
+      : parseCardPower(leg.power) || 0;
   const equippedGearBonus = (leg.gear || []).reduce(
     (sum, g) => sum + (g.powerBonus || g.parsedPower || parseCardPower(g.powerVal || g.power) || 0),
     0
