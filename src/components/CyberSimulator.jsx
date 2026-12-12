@@ -60,10 +60,13 @@ import {
   submitPvpSideboard,
   submitPvpNextGameStarter,
   concedePvpMatch,
+  claimPvpTimeoutVictory,
   requestPvpRematch,
   declinePvpRematch,
   leavePvpRoom,
   heartbeatPvpSeat,
+  PVP_INACTIVITY_TIMEOUT_MS,
+  PVP_TIMEOUT_WARNING_SEC,
   touchPvpSpectator,
   normalizeRoomCode
 } from '../utils/pvpService.js';
@@ -1175,12 +1178,29 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     } catch {}
   }, [currentUser?.uid]);
 
-  // Reloj ligero para detectar desconexión del rival (>45s sin heartbeat) durante partidas PvP
+  // Reloj 1s para temporizador de inactividad PvP (120s anti-AFK) y detección de desconexión del rival
+  const [pvpClaimingTimeout, setPvpClaimingTimeout] = useState(false);
+  const pvpWarnedAnchorRef = useRef(0);
   useEffect(() => {
     if (!isPvpMode) return;
-    const t = window.setInterval(() => setPvpNowMs(Date.now()), 10_000);
+    setPvpNowMs(Date.now());
+    const t = window.setInterval(() => setPvpNowMs(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [isPvpMode]);
+
+  // Aviso sonoro sutil en los últimos 15 segundos de tu turno/reacción PvP
+  useEffect(() => {
+    if (!isPvpMode || isPvpSpectator || pvpRoom?.status !== 'PLAYING' || !hasPvpAuthority || gameState?.isGameOver) {
+      return;
+    }
+    const anchorMs = Number(pvpRoom?.turnAuthorityChangedAtMs || pvpRoom?.updatedAtMs || 0);
+    if (!anchorMs) return;
+    const remSec = Math.max(0, Math.ceil((PVP_INACTIVITY_TIMEOUT_MS - (pvpNowMs - anchorMs)) / 1000));
+    if (remSec <= PVP_TIMEOUT_WARNING_SEC && remSec > 0 && pvpWarnedAnchorRef.current !== anchorMs) {
+      pvpWarnedAnchorRef.current = anchorMs;
+      playUiConfirm();
+    }
+  }, [isPvpMode, isPvpSpectator, pvpRoom?.status, pvpRoom?.turnAuthorityChangedAtMs, pvpRoom?.updatedAtMs, hasPvpAuthority, gameState?.isGameOver, pvpNowMs]);
 
   // Aviso sonoro en PvP cuando te llega el turno, un ataque (Reacción) o una decisión interactiva
   useEffect(() => {
@@ -10367,10 +10387,57 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           MENÚS DESPLEGABLES / FLOTANTES (Fondo Translúcido y font-mono)
          ===================================================================== */}
 
-      {/* BARRA SUPERIOR FLOTANTE PVP (ESPECTADOR / ESPERANDO RIVAL / RENDIRSE) */}
-      {isPvpMode && !showLobby && pvpRoom?.status === 'PLAYING' && !gameState.isGameOver && (
-        <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[48] pointer-events-none font-mono select-none">
-          <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#070b14]/92 border border-[#c084fc]/60 backdrop-blur-md shadow-[0_0_24px_rgba(192,132,252,0.3)] text-[10px]">
+      {/* BARRA SUPERIOR FLOTANTE PVP (ESPECTADOR / ESPERANDO RIVAL / TEMPORIZADOR 120s ANTI-AFK / RENDIRSE) */}
+      {isPvpMode && !showLobby && pvpRoom?.status === 'PLAYING' && !gameState.isGameOver && (() => {
+        const anchorMs = Number(pvpRoom?.turnAuthorityChangedAtMs || pvpRoom?.updatedAtMs || pvpNowMs);
+        const remMs = Math.max(0, PVP_INACTIVITY_TIMEOUT_MS - Math.max(0, pvpNowMs - anchorMs));
+        const remSec = Math.ceil(remMs / 1000);
+        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+        const ss = String(remSec % 60).padStart(2, '0');
+        const isWarning = remSec <= PVP_TIMEOUT_WARNING_SEC && remSec > 0;
+        const isExpired = remSec <= 0;
+        const oppSeatKey = pvpSeat === 'p1' ? 'p2' : 'p1';
+        const oppLastSeen = Number(pvpRoom?.players?.[oppSeatKey]?.lastSeenAt || 0);
+        const oppDisconnected = !isPvpSpectator && oppLastSeen > 0 && pvpNowMs - oppLastSeen > 45_000;
+
+        const handleClaimTimeout = async () => {
+          if (pvpClaimingTimeout || !pvpRoomCode || !pvpSeat) return;
+          setPvpClaimingTimeout(true);
+          try {
+            await claimPvpTimeoutVictory(pvpRoomCode, pvpSeat);
+          } catch (err) {
+            setHolocall({
+              title: '⏱️ TEMPORIZADOR ANTI-AFK',
+              characterName: 'KIROSHI OS // ÁRBITRO PVP',
+              message: err?.message || 'No se pudo reclamar la victoria todavía.',
+              type: 'warning'
+            });
+          } finally {
+            setPvpClaimingTimeout(false);
+          }
+        };
+
+        return (
+        <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[48] pointer-events-none font-mono select-none max-w-[96vw]">
+          <div className={`pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-md bg-[#070b14]/94 border backdrop-blur-md text-[10px] transition-colors ${
+            isWarning && hasPvpAuthority
+              ? 'border-[#FF003C] shadow-[0_0_28px_rgba(255,0,60,0.6)]'
+              : 'border-[#c084fc]/60 shadow-[0_0_24px_rgba(192,132,252,0.3)]'
+          }`}>
+            {/* Temporizador de inactividad 120s */}
+            <span
+              className={`px-1.5 py-0.5 rounded-sm font-black tracking-wider border ${
+                isExpired
+                  ? 'bg-[#FF003C] border-[#FF003C] text-white animate-pulse'
+                  : isWarning
+                  ? 'bg-[#FF003C]/25 border-[#FF003C] text-[#FF003C] animate-pulse'
+                  : 'bg-black/80 border-[#0dfceb]/40 text-[#0dfceb]'
+              }`}
+              title="Temporizador de inactividad por turno/reacción (120 segundos). Se reinicia con cada jugada."
+            >
+              ⏱️ {mm}:{ss}
+            </span>
+
             {isPvpSpectator ? (
               <>
                 <span className="px-1.5 py-0.5 bg-[#FCEE0A] text-black font-black rounded-sm">👁️ ESPECTADOR</span>
@@ -10395,6 +10462,21 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     ? `Esperando decisión de ${bot.name}...`
                     : `Turno de ${bot.name}...`}
                 </span>
+                {oppDisconnected && (
+                  <span className="px-1.5 py-0.5 bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] font-black rounded-sm animate-pulse">
+                    ⚠️ RIVAL DESCONECTADO
+                  </span>
+                )}
+                {isExpired && (
+                  <button
+                    type="button"
+                    disabled={pvpClaimingTimeout}
+                    onClick={handleClaimTimeout}
+                    className="px-2.5 py-0.5 bg-[#00FF9C] hover:bg-white text-black font-black uppercase rounded cursor-pointer shadow-[0_0_16px_rgba(0,255,156,0.75)] animate-pulse disabled:opacity-50"
+                  >
+                    {pvpClaimingTimeout ? 'VERIFICANDO...' : '🏆 RECLAMAR VICTORIA (RIVAL AFK)'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleConcedeMatch}
@@ -10405,22 +10487,19 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               </>
             ) : (
               <>
-                <span className="w-2 h-2 rounded-full bg-[#0dfceb] animate-pulse" />
-                <span className="text-[#0dfceb] font-black uppercase">
-                  ONLINE · SALA {pvpRoomCode} {pvpSpectators.length > 0 ? `· 👁️ ${pvpSpectators.length}` : ''}
+                <span className={`w-2 h-2 rounded-full ${isWarning || isExpired ? 'bg-[#FF003C] animate-ping' : 'bg-[#0dfceb] animate-pulse'}`} />
+                <span className={`${isWarning || isExpired ? 'text-[#FF003C] animate-pulse' : 'text-[#0dfceb]'} font-black uppercase`}>
+                  {isExpired
+                    ? '⚠️ ¡TIEMPO AGOTADO! ACTÚA YA O EL RIVAL PUEDE RECLAMAR VICTORIA'
+                    : isWarning
+                    ? `⚠️ ¡QUEDAN ${remSec}s! ES TU TURNO`
+                    : `ONLINE · SALA ${pvpRoomCode}${pvpSpectators.length > 0 ? ` · 👁️ ${pvpSpectators.length}` : ''}`}
                 </span>
-                {(() => {
-                  const oppSeatKey = pvpSeat === 'p1' ? 'p2' : 'p1';
-                  const oppLastSeen = Number(pvpRoom?.players?.[oppSeatKey]?.lastSeenAt || 0);
-                  if (oppLastSeen > 0 && pvpNowMs - oppLastSeen > 45_000) {
-                    return (
-                      <span className="px-1.5 py-0.5 bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] font-black rounded-sm animate-pulse">
-                        ⚠️ RIVAL DESCONECTADO
-                      </span>
-                    );
-                  }
-                  return null;
-                })()}
+                {oppDisconnected && (
+                  <span className="px-1.5 py-0.5 bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] font-black rounded-sm animate-pulse">
+                    ⚠️ RIVAL DESCONECTADO
+                  </span>
+                )}
                 {pvpRoom?.allowSpectators && (
                   <button
                     type="button"
@@ -10450,7 +10529,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* OVERLAY PVP FASE D20 (SINCRONIZADO ENTRE AMBOS JUGADORES Y ESPECTADORES) */}
       {isPvpMode && pvpRoom?.status === 'D20' && pvpRoom?.d20 && (

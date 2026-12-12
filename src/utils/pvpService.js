@@ -36,8 +36,10 @@ import {
 } from './pvpSync.js';
 import { trackSimulatorEvent } from './siteMetrics.js';
 
-const ROOMS_COL = 'pvp_rooms';
-const PRESENCE_COL = 'pvp_presence';
+export const ROOMS_COL = 'pvp_rooms';
+export const PRESENCE_COL = 'pvp_presence';
+export const PVP_INACTIVITY_TIMEOUT_MS = 120_000;
+export const PVP_TIMEOUT_WARNING_SEC = 15;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 export function normalizeRoomCode(raw) {
@@ -573,6 +575,7 @@ export async function submitPvpMulliganChoice(roomCode, seat, decision) {
       [`players.${seat}.lastSeenAt`]: now,
       canonicalState: nextCanonical,
       turnAuthority: computeTurnAuthority(nextCanonical),
+      turnAuthorityChangedAtMs: now,
       version: (data.version || 1) + 1,
       updatedAtMs: now,
       updatedAt: serverTimestamp()
@@ -696,6 +699,7 @@ export async function commitPvpGameState(
       series: stripUndefinedDeep(seriesUpdate),
       canonicalState: nextCanonical,
       turnAuthority: finalAuthority,
+      turnAuthorityChangedAtMs: now,
       version: committedVersion,
       [`players.${mySeat}.lastSeenAt`]: now,
       updatedAtMs: now,
@@ -779,6 +783,7 @@ export async function concedePvpMatch(roomCode, mySeat, concedeWholeSeries = fal
       series: stripUndefinedDeep(trans.series),
       canonicalState: nextCanonical ? stripUndefinedDeep(nextCanonical) : null,
       turnAuthority: trans.turnAuthority,
+      turnAuthorityChangedAtMs: now,
       version: (data.version || 1) + 1,
       updatedAtMs: now,
       updatedAt: serverTimestamp(),
@@ -792,6 +797,110 @@ export async function concedePvpMatch(roomCode, mySeat, concedeWholeSeries = fal
       ...trans.extraUpdates
     });
   });
+}
+
+/**
+ * Permite al jugador en espera reclamar victoria si el rival supera los 120s de inactividad total
+ * teniendo la autoridad de turno/reacción. Validado atómicamente mediante transacción de Firestore.
+ */
+export async function claimPvpTimeoutVictory(roomCode, mySeat) {
+  if (mySeat !== 'p1' && mySeat !== 'p2') {
+    throw new Error('Solo los jugadores de la sala pueden reclamar victoria por inactividad.');
+  }
+  const ref = doc(db, ROOMS_COL, normalizeRoomCode(roomCode));
+  const now = Date.now();
+  const oppSeat = otherSeat(mySeat);
+
+  let claimed = false;
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Sala no encontrada.');
+    const data = snap.data();
+    if (data.status !== 'PLAYING') {
+      throw new Error('La partida no está en curso.');
+    }
+    if (data.turnAuthority !== oppSeat) {
+      throw new Error('El turno activo ya no corresponde al rival.');
+    }
+    const anchorMs = Number(data.turnAuthorityChangedAtMs || data.updatedAtMs || 0);
+    if (anchorMs > 0 && now - anchorMs < PVP_INACTIVITY_TIMEOUT_MS - 1500) {
+      const waitLeft = Math.ceil((PVP_INACTIVITY_TIMEOUT_MS - (now - anchorMs)) / 1000);
+      throw new Error(`Todavía quedan ${waitLeft}s antes de poder reclamar victoria por inactividad.`);
+    }
+
+    const myName = data.players?.[mySeat]?.name || mySeat.toUpperCase();
+    const oppName = data.players?.[oppSeat]?.name || oppSeat.toUpperCase();
+    const oppLastSeen = Number(data.players?.[oppSeat]?.lastSeenAt || 0);
+    const oppHardDisconnected = oppLastSeen > 0 && now - oppLastSeen > 60_000;
+
+    const nextCanonical = data.canonicalState ? { ...data.canonicalState } : null;
+    if (nextCanonical) {
+      nextCanonical.isGameOver = true;
+      nextCanonical.winner = mySeat;
+      nextCanonical.pendingReaction = null;
+      nextCanonical.pendingCardChoice = null;
+      nextCanonical.pendingModalChoice = null;
+      nextCanonical.pendingTargetSelection = null;
+      nextCanonical.pendingGigTheftState = null;
+      nextCanonical.actionLog = [
+        `⏱️ [ANTI-AFK] ${oppName} superó el límite de 120s de inactividad${oppHardDisconnected ? ' (desconectado)' : ''}. ¡Victoria reclamada por ${myName}!`,
+        ...(nextCanonical.actionLog || [])
+      ];
+    }
+
+    let trans;
+    if (oppHardDisconnected) {
+      const series = data.series || buildInitialSeriesState(data.matchFormat || 'bo3');
+      const targetWins = Number(series.targetWins) || 2;
+      const scores = {
+        p1: Number(series.scores?.p1) || 0,
+        p2: Number(series.scores?.p2) || 0
+      };
+      scores[mySeat] = targetWins;
+      trans = {
+        status: 'FINISHED',
+        turnAuthority: null,
+        series: {
+          ...series,
+          scores,
+          lastGameWinner: mySeat,
+          lastLoser: oppSeat,
+          starterChooser: null,
+          nextStarter: null,
+          winner: mySeat
+        },
+        extraUpdates: {
+          rematchVotes: { p1: false, p2: false },
+          rematchRequestedBy: null,
+          rematchDeclinedBy: null
+        }
+      };
+    } else {
+      trans = computeGameEndTransition(data, mySeat);
+    }
+
+    tx.update(ref, {
+      status: trans.status,
+      series: stripUndefinedDeep(trans.series),
+      canonicalState: nextCanonical ? stripUndefinedDeep(nextCanonical) : null,
+      turnAuthority: trans.turnAuthority,
+      turnAuthorityChangedAtMs: now,
+      version: (data.version || 1) + 1,
+      updatedAtMs: now,
+      updatedAt: serverTimestamp(),
+      lastAction: {
+        seq: (data.version || 1) + 1,
+        bySeat: mySeat,
+        type: 'TIMEOUT_CLAIM',
+        summary: `${myName} reclamó victoria por inactividad de ${oppName}.`,
+        timestamp: now
+      },
+      ...trans.extraUpdates
+    });
+    claimed = true;
+  });
+
+  return { claimed };
 }
 
 /**
