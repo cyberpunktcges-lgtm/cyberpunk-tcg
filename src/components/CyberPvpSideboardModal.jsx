@@ -510,7 +510,7 @@ export default function CyberPvpSideboardModal({
         )}
 
         {/* Pie de confirmación */}
-        <div className="px-4 py-3 bg-[#0b1222] border-t border-white/15 flex flex-wrap items-center justify-between gap-2">
+        <div className="sticky bottom-0 z-20 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-[#0b1222]/98 border-t border-white/15 flex flex-wrap items-center justify-between gap-2">
           <div className="text-[10px] text-gray-300 space-y-0.5">
             {errorMsg && <div className="text-[#FF003C] font-black">{errorMsg}</div>}
             {!isSpectator && (

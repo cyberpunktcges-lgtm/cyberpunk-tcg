@@ -921,7 +921,7 @@ export default function CyberDeckSelectorModal({
         </div>
 
         {/* Barra Inferior de Confirmación e Inicio de Combate */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#0dfceb]/30 pt-3 mt-1">
+        <div className="sticky bottom-0 z-20 bg-[#070a10]/98 -mx-4 sm:-mx-5 px-4 sm:px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3 border-t border-[#0dfceb]/30 pt-3 mt-1">
           <div className="text-[11px] text-gray-300 font-mono text-center sm:text-left flex flex-wrap items-center gap-1.5">
             <span className="text-gray-500 uppercase">
               {matchMode === 'arasaka_tower'

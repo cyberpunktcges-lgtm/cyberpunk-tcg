@@ -1787,6 +1787,63 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     setIsInspectedFlipped(false);
   };
 
+  // Soporte táctil Long-Press (móvil/tablet): mantener pulsada cualquier carta 360ms abre Zoom HD sin disparar onClick
+  const longPressTimerRef = useRef(null);
+  const longPressOriginRef = useRef({ x: 0, y: 0 });
+  const longPressConsumedUntilRef = useRef(0);
+
+  const clearCardLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const wasRecentLongPress = () => Date.now() < longPressConsumedUntilRef.current;
+
+  const getCardTouchZoomHandlers = (card) => {
+    if (!card || isCardFaceDownLegend(card)) return {};
+    return {
+      onTouchStart: (e) => {
+        if (!e.touches || e.touches.length !== 1) {
+          clearCardLongPress();
+          return;
+        }
+        const t = e.touches[0];
+        longPressOriginRef.current = { x: t.clientX, y: t.clientY };
+        clearCardLongPress();
+        longPressTimerRef.current = setTimeout(() => {
+          longPressTimerRef.current = null;
+          longPressConsumedUntilRef.current = Date.now() + 480;
+          try {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+              navigator.vibrate(18);
+            }
+          } catch {}
+          setInspectedCard(card);
+          setIsInspectedFlipped(false);
+        }, 360);
+      },
+      onTouchMove: (e) => {
+        if (!longPressTimerRef.current || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = Math.abs(t.clientX - longPressOriginRef.current.x);
+        const dy = Math.abs(t.clientY - longPressOriginRef.current.y);
+        if (dx > 12 || dy > 12) {
+          clearCardLongPress();
+        }
+      },
+      onTouchEnd: () => {
+        clearCardLongPress();
+      },
+      onTouchCancel: () => {
+        clearCardLongPress();
+      }
+    };
+  };
+
+  useEffect(() => () => clearCardLongPress(), []);
+
   // Atajo de teclado: Tecla Escape para salir de pantalla completa / modales
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -6420,10 +6477,20 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   ? 'bg-[#0dfceb] text-black shadow-[0_0_12px_rgba(13,252,235,0.6)]'
                   : 'bg-[#000000] border border-[#0dfceb]/50 text-[#0dfceb]'
               }`}
-              title="Ver Escáner Kiroshi, Logs y estadísticas"
+              title="Ver Escáner Kiroshi, Dados y estadísticas"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>{isHudOpen ? 'MESA' : 'HUD'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowLogModal(true)}
+              style={{ clipPath: CYBER_BUTTON }}
+              className="px-2 py-1.5 bg-[#000000] border border-[#0dfceb]/40 text-gray-200 hover:border-[#0dfceb] hover:text-[#0dfceb] font-black uppercase text-[10px] cursor-pointer whitespace-nowrap"
+              title="Ver registro de jugadas (Log)"
+            >
+              LOG
             </button>
 
             <button
@@ -7980,7 +8047,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                             }
                           }}
                           whileHover={{ scale: canAttackThisUnit ? 1.08 : 1.04 }}
+                          {...getCardTouchZoomHandlers(unit)}
                           onClick={() => {
+                            if (wasRecentLongPress()) return;
                             if (isInlineTargetUnit) {
                               clearInvalidTargetAlert();
                               if (isStagedTargetUnit) {
@@ -8462,6 +8531,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                           }}
                           whileHover={{ scale: canAttack || isEligibleBlocker ? 1.08 : 1.03, y: -3 }}
                           onClick={() => {
+                            if (wasRecentLongPress()) return;
                             if (isGearEquipTarget) {
                               clearInvalidTargetAlert();
                               if (isStagedGearTarget) {
@@ -8509,6 +8579,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                               setInspectedCard(unit);
                             }
                           }}
+                          {...getCardTouchZoomHandlers(unit)}
                           onContextMenu={(e) => handleCardRightClick(e, unit)}
                           style={{
                             clipPath: CYBER_CARD_CLIP,
@@ -9196,8 +9267,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                               handlePlayCard(draggedCardId, leg.instanceId);
                             }
                           }}
+                          {...(leg.isFaceUp ? getCardTouchZoomHandlers(leg) : {})}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (wasRecentLongPress()) return;
                             if (pendingManualPayment) {
                               if (!leg.isSpent && !leg.isOnField && !leg.isRemovedFromGame) {
                                 clearInvalidTargetAlert();
@@ -9752,7 +9825,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         handlePlayCard(selectedHandCard.instanceId, null);
                       }}
                       style={{ clipPath: CYBER_BUTTON }}
-                      className={`px-3 py-1 font-black text-xs uppercase cursor-pointer transition-all shadow-md ${
+                      className={`px-3 py-2 lg:py-1 min-h-[38px] lg:min-h-0 font-black text-xs uppercase cursor-pointer transition-all shadow-md ${
                         !canAfford
                           ? 'bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] hover:bg-[#FF003C] hover:text-white animate-pulse'
                           : isProgram
@@ -9794,7 +9867,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     handleSellCard(selectedHandCard.instanceId);
                   }}
                   style={{ clipPath: CYBER_BUTTON }}
-                  className={`px-3 py-1 font-black text-xs uppercase cursor-pointer disabled:opacity-30 transition-colors shadow-[0_0_15px_rgba(252,238,10,0.4)] ${
+                  className={`px-3 py-2 lg:py-1 min-h-[38px] lg:min-h-0 font-black text-xs uppercase cursor-pointer disabled:opacity-30 transition-colors shadow-[0_0_15px_rgba(252,238,10,0.4)] ${
                     isDragOverEddies
                       ? 'bg-white text-black animate-pulse'
                       : !isCardVendible(selectedHandCard)
@@ -9815,16 +9888,17 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 <button
                   type="button"
                   onClick={() => setInspectedCard(selectedHandCard)}
-                  className="p-1 bg-[#000000] border border-gray-700 hover:border-white text-gray-300 cursor-pointer"
+                  className="px-2 py-2 lg:p-1 min-h-[38px] lg:min-h-0 bg-[#000000] border border-gray-700 hover:border-white text-gray-300 cursor-pointer flex items-center gap-1 text-[10px] font-bold uppercase"
                   title="Ver en grande"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
+                  <span className="lg:hidden">HD</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setSelectedHandCard(null)}
-                  className="text-gray-500 hover:text-white px-1 text-xs"
+                  className="text-gray-500 hover:text-white px-2 py-1 min-h-[38px] lg:min-h-0 text-xs"
                 >
                   ✕
                 </button>
@@ -9835,18 +9909,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           {/* Fila Principal del Dock Inferior:
               [CARRUSEL DE MANO IZQUIERDA/CENTRO] [PILAS DE MAZO Y TRASH A LA DERECHA] [BOTÓN TERMINAR TURNO DERECHA] */}
           <div className="flex items-center justify-between gap-1.5 sm:gap-3 min-w-0">
-            {/* MANO EN ABANICO CURVO DINÁMICO (SE COMPACTA AUTOMÁTICAMENTE AL ROBAR MÁS CARTAS) */}
+            {/* MANO EN ABANICO CURVO (DESKTOP) / BANDEJA TÁCTIL SIN SOLAPAMIENTO (MÓVIL & TABLET) */}
             <div
               ref={handContainerRef}
               data-arrow-anchor="player-hand"
               onMouseLeave={() => setHoveredHandIdx(null)}
-              className="flex-1 min-w-0 flex items-end justify-center overflow-x-auto lg:overflow-visible pt-3 sm:pt-4 pb-1 px-1 sm:px-4"
+              className="flex-1 min-w-0 flex items-end justify-start sm:justify-center overflow-x-auto lg:overflow-visible gap-1.5 lg:gap-0 snap-x snap-mandatory lg:snap-none touch-pan-x pt-3 sm:pt-4 pb-1 px-1.5 sm:px-4 cyber-scrollbar"
             >
               {(() => {
                 const totalHand = p.hand.length;
                 const isDesk = viewportWidth >= 1024;
                 const cardWidthPx =
-                  viewportWidth >= 1280 ? 112 : viewportWidth >= 1024 ? 96 : viewportWidth >= 768 ? 80 : viewportWidth >= 640 ? 72 : 64;
+                  viewportWidth >= 1280 ? 112 : viewportWidth >= 1024 ? 96 : viewportWidth >= 768 ? 84 : viewportWidth >= 640 ? 78 : 70;
                 const effectiveContainerW =
                   handContainerWidth > 0 ? handContainerWidth : Math.max(240, viewportWidth - (isDesk ? 360 : 84));
                 const usableW = Math.max(cardWidthPx + 36, effectiveContainerW - (isDesk ? 56 : 12));
@@ -9856,23 +9930,25 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     : totalHand <= 7
                     ? -16
                     : -22
-                  : totalHand <= 5
-                  ? -8
-                  : -12;
+                  : 0;
                 const preferredStep = cardWidthPx + baseOverlapPx;
                 const fitStep = totalHand > 1 ? (usableW - cardWidthPx) / (totalHand - 1) : cardWidthPx;
-                const minStep = isDesk ? Math.max(16, Math.round(cardWidthPx * 0.2)) : 24;
-                const effectiveStep = totalHand > 1 ? Math.max(minStep, Math.min(preferredStep, fitStep)) : cardWidthPx;
-                const dynamicOverlapPx = totalHand > 1 ? Math.round(effectiveStep - cardWidthPx) : 0;
+                const minStep = isDesk ? Math.max(16, Math.round(cardWidthPx * 0.2)) : cardWidthPx;
+                const effectiveStep = totalHand > 1
+                  ? isDesk
+                    ? Math.max(minStep, Math.min(preferredStep, fitStep))
+                    : cardWidthPx
+                  : cardWidthPx;
+                const dynamicOverlapPx = isDesk && totalHand > 1 ? Math.round(effectiveStep - cardWidthPx) : 0;
                 const midHand = (totalHand - 1) / 2;
                 const maxHalfAngle =
-                  totalHand <= 1
+                  !isDesk || totalHand <= 1
                     ? 0
                     : totalHand <= 6
                     ? (totalHand - 1) * 1.9
                     : Math.max(4.5, 10.5 - (totalHand - 6) * 0.45);
                 const maxArcDrop =
-                  totalHand <= 1
+                  !isDesk || totalHand <= 1
                     ? 0
                     : totalHand <= 6
                     ? Math.min(12, (totalHand - 1) * 2.2)
@@ -9951,6 +10027,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       setHoveredHandIdx((prev) => (prev === cardIdx ? null : prev));
                     }}
                     onClick={() => {
+                      if (wasRecentLongPress()) return;
                       setSelectedHandCard(isSelected ? null : card);
                       setPreviewCard(card);
                       if (card.isJustDrawn) {
@@ -9960,13 +10037,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         setGameState((prev) => ({ ...prev }));
                       }
                     }}
+                    {...getCardTouchZoomHandlers(card)}
                     onContextMenu={(e) => handleCardRightClick(e, card)}
                     style={{
                       clipPath: CYBER_CARD_CLIP,
                       transformOrigin: 'bottom center',
                       zIndex: isSelected ? 45 : cardIdx + 1
                     }}
-                    className={`w-16 sm:w-18 md:w-20 lg:w-24 xl:w-28 h-22 sm:h-25 md:h-28 lg:h-34 xl:h-39 bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
+                    className={`w-[70px] sm:w-[78px] md:w-[84px] lg:w-24 xl:w-28 h-[98px] sm:h-[110px] md:h-[118px] lg:h-34 xl:h-39 snap-start bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
                       isSelected
                         ? 'border-2 border-[#FCEE0A] shadow-[0_0_28px_rgba(252,238,10,0.9)]'
                         : isExtraDraw
@@ -12152,7 +12230,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             <motion.div
               initial={{ opacity: 0, y: 10, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              className="bg-[#070c16]/96 border border-[#FCEE0A]/85 rounded-md px-3.5 py-2.5 shadow-[0_0_45px_rgba(0,0,0,0.92)] backdrop-blur-md flex items-center justify-between gap-3"
+              className="bg-[#070c16]/96 border border-[#FCEE0A]/85 rounded-md px-3.5 py-2.5 shadow-[0_0_45px_rgba(0,0,0,0.92)] backdrop-blur-md flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3"
             >
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 {pendingManualPayment.card?.image && (
@@ -12303,7 +12381,11 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         setPreviewCard(card);
                       }}
                       onMouseLeave={() => setHoveredCard(null)}
-                      onClick={() => togglePickCard(card)}
+                      {...getCardTouchZoomHandlers(card)}
+                      onClick={() => {
+                        if (wasRecentLongPress()) return;
+                        togglePickCard(card);
+                      }}
                       onContextMenu={(e) => handleCardRightClick(e, card)}
                       title={
                         isEligible
@@ -12403,7 +12485,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               )}
 
               {/* Botón de Confirmación */}
-              <div className="pt-2 border-t border-[#0dfceb]/30 flex items-center justify-between">
+              <div className="sticky bottom-0 -mx-4 sm:-mx-5 px-4 sm:px-5 pt-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-[#070a10]/98 border-t border-[#0dfceb]/30 flex flex-wrap items-center justify-between gap-2 z-20">
                 <span className="text-[10px] text-gray-400">
                   {selectedIds.length} de {choice.maxChoices} seleccionada(s)
                 </span>
@@ -12420,7 +12502,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       disabled={mustPickMore}
                       onClick={() => handleResolveCardChoice(selectedIds)}
                       style={{ clipPath: CYBER_BUTTON }}
-                      className={`px-5 py-2 font-mono font-black text-xs uppercase transition-all cursor-pointer ${
+                      className={`px-5 py-2.5 min-h-[42px] sm:min-h-0 font-mono font-black text-xs uppercase transition-all cursor-pointer ${
                         mustPickMore
                           ? 'bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700'
                           : isDiscardModal && selectedIds.length > 0

@@ -490,7 +490,7 @@ export default function CyberPvpLobbyModal({
     const oppJoinedRoom = Boolean(activeRoom && p1 && p2);
     const playersInRoomCount = (p1 ? 1 : 0) + (p2 ? 1 : 0);
     return (
-      <div className="fixed bottom-3 left-3 z-[74] flex flex-col items-start gap-2 font-mono select-none max-w-[calc(100vw-24px)] pointer-events-none">
+      <div className="fixed bottom-32 sm:bottom-28 lg:bottom-3 left-2 sm:left-3 z-[74] flex flex-col items-start gap-2 font-mono select-none max-w-[calc(100vw-16px)] pointer-events-none">
         {/* Aviso flotante de RETO DIRECTO entrante */}
         {incomingChallenge && !activeRoom && (
           <motion.div
