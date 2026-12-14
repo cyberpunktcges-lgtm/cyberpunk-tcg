@@ -9909,44 +9909,84 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             - Contenedor flexible en la parte inferior para la mano del jugador
             - Dock horizontal responsivo que se adapta a cualquier resolución
            ===================================================================== */}
-        <footer className="relative z-30 shrink-0 bg-[#070a10]/95 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none border-t border-[#0dfceb]/40 lg:border-t-0 shadow-[0_-10px_35px_rgba(0,0,0,0.85)] lg:shadow-none font-mono overflow-visible pb-[env(safe-area-inset-bottom)]">
-          <div className="w-full px-2.5 sm:px-4 py-1 lg:py-0 lg:pb-1">
-          {/* Barra Superior del Dock: en desktop solo aparece como píldora limpia cuando seleccionas una carta */}
-          <div className={`flex flex-wrap items-center justify-between lg:justify-center text-xs border-b border-[#0dfceb]/20 lg:border-b-0 pb-1 mb-1 ${selectedHandCard ? "" : "lg:hidden"}`}>
-            <div className="flex lg:hidden items-center gap-2 flex-wrap">
-              <span className="text-gray-400 font-bold uppercase tracking-wider text-[11px]">
-                TU MANO ({p.hand.length}) • <strong className={`font-mono ${getTotalAvailableEddies(p) > 0 ? 'text-[#0dfceb]' : 'text-gray-400'}`}>€$ {getTotalAvailableEddies(p)}</strong>
-                {availableEddies > 0 && (
-                  <span className="text-[10px] text-[#FCEE0A] ml-1.5">({availableEddies} girados)</span>
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !autoPayEddies;
-                  setAutoPayEddies(next);
-                  try {
-                    localStorage.setItem('cp_sim_auto_pay', String(next));
-                  } catch {}
-                }}
-                className={`px-2 py-0.5 rounded border text-[9px] font-black uppercase tracking-wider cursor-pointer transition-all ${
-                  autoPayEddies
-                    ? 'bg-[#FCEE0A]/15 border-[#FCEE0A] text-[#FCEE0A] shadow-[0_0_10px_rgba(252,238,10,0.25)]'
-                    : 'bg-black border-gray-700 text-gray-400 hover:border-[#0dfceb] hover:text-[#0dfceb]'
-                }`}
-                title={
-                  autoPayEddies
-                    ? 'Pago automático ACTIVO: al jugar una carta el juego gira tus Eddies por ti. Clic para cambiar a Manual.'
-                    : 'Pago MANUAL: giras tú los Eddies antes de jugar. Clic para activar Auto.'
-                }
-              >
-                {autoPayEddies ? '⚡ €$ AUTO' : '✋ €$ MANUAL'}
-              </button>
-            </div>
+        <footer className="relative z-30 shrink-0 bg-transparent font-mono overflow-visible pb-[max(0.15rem,env(safe-area-inset-bottom))]">
+          <div className="w-full px-1.5 sm:px-4 pt-0 pb-0.5 lg:pb-1">
+          {/* Barra Compacta Flotante sobre la Mano:
+              - En móvil/tablet sin carta seleccionada: pill ligera de Eddies + botón TERMINAR TURNO / PASS sin robar ancho a la mano
+              - Al seleccionar una carta (todos los dispositivos): píldora limpia de acciones (JUGAR / VENDER / HD) */}
+          <div className={`flex flex-wrap items-center justify-between lg:justify-center gap-1.5 text-xs mb-0.5 px-1 ${selectedHandCard ? '' : 'lg:hidden'}`}>
+            {!selectedHandCard && (
+              <div className="flex lg:hidden items-center justify-between gap-2 w-full">
+                <div className="flex items-center gap-1.5 bg-[#070a10]/85 border border-[#0dfceb]/35 backdrop-blur-md px-2 py-1 rounded">
+                  <span className="text-gray-300 font-bold uppercase tracking-wider text-[10px]">
+                    <strong className={`font-mono ${getTotalAvailableEddies(p) > 0 ? 'text-[#0dfceb]' : 'text-gray-400'}`}>€$ {getTotalAvailableEddies(p)}</strong>
+                    {availableEddies > 0 && (
+                      <span className="text-[9px] text-[#FCEE0A] ml-1">({availableEddies}⚡)</span>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !autoPayEddies;
+                      setAutoPayEddies(next);
+                      try {
+                        localStorage.setItem('cp_sim_auto_pay', String(next));
+                      } catch {}
+                    }}
+                    className={`px-1.5 py-0.5 rounded border text-[9px] font-black uppercase tracking-wider cursor-pointer transition-all ${
+                      autoPayEddies
+                        ? 'bg-[#FCEE0A]/15 border-[#FCEE0A] text-[#FCEE0A]'
+                        : 'bg-black border-gray-700 text-gray-400'
+                    }`}
+                  >
+                    {autoPayEddies ? '⚡ AUTO' : '✋ MAN'}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!isMyTurn && !inMyReactionWindow}
+                  onClick={() => {
+                    if (inMyReactionWindow) {
+                      handleResolveReactionCombat();
+                      return;
+                    }
+                    const forcedAttacker = (gameState.player?.field || []).find((u) => {
+                      if (!u.mustAttackNextTurn) return false;
+                      const canHitGigs = canUnitAttack(u, gameState.player, gameState, 'GIGS') && (gameState.bot?.gigs || []).length > 0;
+                      const canHitUnit = canUnitAttack(u, gameState.player, gameState, 'UNIT') && (gameState.bot?.field || []).some((bu) => bu.isSpent || u.canAttackReadyUnits);
+                      return canHitGigs || canHitUnit;
+                    });
+                    if (forcedAttacker) {
+                      setHolocall({
+                        title: '💢 ATAQUE OBLIGATORIO PENDIENTE',
+                        characterName: 'KIROSHI OS // PROTOCOLO DE COMBATE',
+                        message: `"${forcedAttacker.name}" está provocada (Evelyn Parker / Mox Inciters) y DEBE atacar este turno antes de que puedas pasar turno.`,
+                        type: 'warning'
+                      });
+                      return;
+                    }
+                    setSelectedHandCard(null);
+                    setSelectedFieldUnit(null);
+                    setHistory([]);
+                    passTurn(gameState, { deferStartPhase: !gameState.isPvp });
+                    setGameState({ ...gameState });
+                  }}
+                  style={{ clipPath: CYBER_BUTTON }}
+                  className={`px-4 py-1.5 font-mono font-black text-[11px] uppercase tracking-wider cursor-pointer transition-all disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center gap-1 ${
+                    inMyReactionWindow
+                      ? 'bg-[#0dfceb] hover:bg-white text-[#070a10] shadow-[0_0_20px_rgba(13,252,235,0.8)]'
+                      : 'bg-[#FCEE0A] hover:bg-[#0dfceb] text-[#070a10] shadow-[0_0_18px_rgba(252,238,10,0.65)]'
+                  }`}
+                >
+                  {inMyReactionWindow ? 'PASS ⚡' : 'END TURN ➔'}
+                </button>
+              </div>
+            )}
 
             {selectedHandCard && (
-              <div className="flex items-center gap-2">
-                <span className="text-[#FCEE0A] font-bold text-xs truncate max-w-[200px]">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full lg:w-auto bg-[#070a10]/92 lg:bg-transparent border border-[#FCEE0A]/45 lg:border-0 backdrop-blur-md lg:backdrop-blur-none px-2 py-1 lg:p-0 rounded">
+                <span className="text-[#FCEE0A] font-bold text-[11px] sm:text-xs truncate max-w-[160px] sm:max-w-[200px]">
                   {selectedHandCard.name} ({selectedHandCard.parsedCost} €$)
                 </span>
 
@@ -9968,22 +10008,22 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   const missingEddies = Math.max(0, cardCost - effectiveEddiesPool);
                   const canPlay = canPlayInWindow && canAfford && (!isGear || hasAnyGearTarget);
 
-                  let actionLabel = `JUGAR UNIDAD (${cardCost} €$)`;
+                  let actionLabel = `JUGAR (${cardCost} €$)`;
                   if (!canPlayInWindow) {
-                    actionLabel = inReactionWin ? 'SOLO QUICK EN REACCIÓN' : 'ESPERA TU TURNO';
+                    actionLabel = inReactionWin ? 'SOLO QUICK' : 'ESPERA TURNO';
                   } else if (!canAfford) {
-                    actionLabel = `FALTAN ${missingEddies} €$ (GIRAR MÁS)`;
+                    actionLabel = `FALTAN ${missingEddies} €$`;
                   } else if (isProgram) {
                     const quickTag = inReactionWin && isSelectedQuick ? '⚡ QUICK ' : '';
                     actionLabel = hasDiscount
-                      ? `${quickTag}LANZAR PROGRAMA (${cardCost} €$, antes ${baseCardCost})`
-                      : `${quickTag}LANZAR PROGRAMA (${cardCost} €$)`;
+                      ? `${quickTag}LANZAR (${cardCost} €$, antes ${baseCardCost})`
+                      : `${quickTag}LANZAR (${cardCost} €$)`;
                   } else if (isGear) {
                     actionLabel = hasAnyGearTarget
-                      ? `${inReactionWin && isSelectedQuick ? '⚡ QUICK ' : ''}EQUIPAR GEAR (${cardCost} €$) — ELEGIR OBJETIVO`
-                      : 'GEAR (SIN OBJETIVO)';
+                      ? `${inReactionWin && isSelectedQuick ? '⚡ QUICK ' : ''}EQUIPAR (${cardCost} €$) — OBJETIVO`
+                      : 'SIN OBJETIVO';
                   } else if (inReactionWin && isSelectedQuick) {
-                    actionLabel = `⚡ QUICK UNIDAD (${cardCost} €$)`;
+                    actionLabel = `⚡ QUICK (${cardCost} €$)`;
                   }
 
                   return (
@@ -10005,7 +10045,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         handlePlayCard(selectedHandCard.instanceId, null);
                       }}
                       style={{ clipPath: CYBER_BUTTON }}
-                      className={`px-3 py-2 lg:py-1 min-h-[38px] lg:min-h-0 font-black text-xs uppercase cursor-pointer transition-all shadow-md ${
+                      className={`px-3 py-1.5 lg:py-1 min-h-[34px] lg:min-h-0 font-black text-[11px] sm:text-xs uppercase cursor-pointer transition-all shadow-md ${
                         !canAfford
                           ? 'bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] hover:bg-[#FF003C] hover:text-white animate-pulse'
                           : isProgram
@@ -10047,7 +10087,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     handleSellCard(selectedHandCard.instanceId);
                   }}
                   style={{ clipPath: CYBER_BUTTON }}
-                  className={`px-3 py-2 lg:py-1 min-h-[38px] lg:min-h-0 font-black text-xs uppercase cursor-pointer disabled:opacity-30 transition-colors shadow-[0_0_15px_rgba(252,238,10,0.4)] ${
+                  className={`px-2.5 sm:px-3 py-1.5 lg:py-1 min-h-[34px] lg:min-h-0 font-black text-[11px] sm:text-xs uppercase cursor-pointer disabled:opacity-30 transition-colors shadow-[0_0_15px_rgba(252,238,10,0.4)] ${
                     isDragOverEddies
                       ? 'bg-white text-black animate-pulse'
                       : !isCardVendible(selectedHandCard)
@@ -10068,7 +10108,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 <button
                   type="button"
                   onClick={() => setInspectedCard(selectedHandCard)}
-                  className="px-2 py-2 lg:p-1 min-h-[38px] lg:min-h-0 bg-[#000000] border border-gray-700 hover:border-white text-gray-300 cursor-pointer flex items-center gap-1 text-[10px] font-bold uppercase"
+                  className="px-2 py-1.5 lg:p-1 min-h-[34px] lg:min-h-0 bg-[#000000] border border-gray-700 hover:border-white text-gray-300 cursor-pointer flex items-center gap-1 text-[10px] font-bold uppercase"
                   title="Ver en grande"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
@@ -10078,7 +10118,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 <button
                   type="button"
                   onClick={() => setSelectedHandCard(null)}
-                  className="text-gray-500 hover:text-white px-2 py-1 min-h-[38px] lg:min-h-0 text-xs"
+                  className="text-gray-400 hover:text-white px-1.5 py-1 min-h-[34px] lg:min-h-0 text-xs"
                 >
                   ✕
                 </button>
@@ -10086,55 +10126,63 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             )}
           </div>
 
-          {/* Fila Principal del Dock Inferior:
-              [CARRUSEL DE MANO IZQUIERDA/CENTRO] [PILAS DE MAZO Y TRASH A LA DERECHA] [BOTÓN TERMINAR TURNO DERECHA] */}
-          <div className="flex items-center justify-between gap-1.5 sm:gap-3 min-w-0">
-            {/* MANO EN ABANICO CURVO (DESKTOP) / BANDEJA TÁCTIL SIN SOLAPAMIENTO (MÓVIL & TABLET) */}
+          {/* MANO COMPLETA EN ABANICO CURVO DINÁMICO (100% VISIBLE EN MÓVIL, TABLET Y PC SIN CORTES NI SCROLL) */}
+          <div className="flex items-end justify-center min-w-0 w-full">
             <div
               ref={handContainerRef}
               data-arrow-anchor="player-hand"
               onMouseLeave={() => setHoveredHandIdx(null)}
-              className="flex-1 min-w-0 flex items-end justify-start sm:justify-center overflow-x-auto lg:overflow-visible gap-1.5 lg:gap-0 snap-x snap-mandatory lg:snap-none touch-pan-x pt-3 sm:pt-4 pb-1 px-1.5 sm:px-4 cyber-scrollbar"
+              className="w-full min-w-0 flex items-end justify-center overflow-visible pt-2 sm:pt-3 pb-0.5 px-1 sm:px-3"
             >
               {(() => {
                 const totalHand = p.hand.length;
                 const isDesk = viewportWidth >= 1024;
                 const cardWidthPx =
-                  viewportWidth >= 1280 ? 112 : viewportWidth >= 1024 ? 96 : viewportWidth >= 768 ? 84 : viewportWidth >= 640 ? 78 : 70;
+                  viewportWidth >= 1280
+                    ? 112
+                    : viewportWidth >= 1024
+                    ? 96
+                    : viewportWidth >= 768
+                    ? 96
+                    : viewportWidth >= 640
+                    ? 86
+                    : 76;
                 const effectiveContainerW =
-                  handContainerWidth > 0 ? handContainerWidth : Math.max(240, viewportWidth - (isDesk ? 360 : 84));
-                const usableW = Math.max(cardWidthPx + 36, effectiveContainerW - (isDesk ? 56 : 12));
-                const baseOverlapPx = isDesk
-                  ? totalHand <= 5
-                    ? -10
-                    : totalHand <= 7
-                    ? -16
-                    : -22
-                  : 0;
+                  handContainerWidth > 0
+                    ? handContainerWidth
+                    : Math.max(280, viewportWidth - (isDesk ? 360 : 12));
+                const usableW = Math.max(cardWidthPx + 20, effectiveContainerW - (isDesk ? 48 : 12));
+                const baseOverlapPx =
+                  totalHand <= 4
+                    ? isDesk ? -8 : -6
+                    : totalHand <= 6
+                    ? isDesk ? -14 : -12
+                    : isDesk ? -20 : -18;
                 const preferredStep = cardWidthPx + baseOverlapPx;
                 const fitStep = totalHand > 1 ? (usableW - cardWidthPx) / (totalHand - 1) : cardWidthPx;
-                const minStep = isDesk ? Math.max(16, Math.round(cardWidthPx * 0.2)) : cardWidthPx;
-                const effectiveStep = totalHand > 1
-                  ? isDesk
-                    ? Math.max(minStep, Math.min(preferredStep, fitStep))
-                    : cardWidthPx
-                  : cardWidthPx;
-                const dynamicOverlapPx = isDesk && totalHand > 1 ? Math.round(effectiveStep - cardWidthPx) : 0;
+                const minStep = Math.max(16, Math.round(cardWidthPx * 0.22));
+                const effectiveStep =
+                  totalHand > 1 ? Math.max(minStep, Math.min(preferredStep, fitStep)) : cardWidthPx;
+                const dynamicOverlapPx = totalHand > 1 ? Math.round(effectiveStep - cardWidthPx) : 0;
                 const midHand = (totalHand - 1) / 2;
                 const maxHalfAngle =
-                  !isDesk || totalHand <= 1
+                  totalHand <= 1
                     ? 0
                     : totalHand <= 6
-                    ? (totalHand - 1) * 1.9
-                    : Math.max(4.5, 10.5 - (totalHand - 6) * 0.45);
+                    ? (totalHand - 1) * (isDesk ? 1.9 : 1.55)
+                    : Math.max(4.5, (isDesk ? 10.5 : 8.5) - (totalHand - 6) * 0.35);
                 const maxArcDrop =
-                  !isDesk || totalHand <= 1
+                  totalHand <= 1
                     ? 0
                     : totalHand <= 6
-                    ? Math.min(12, (totalHand - 1) * 2.2)
-                    : Math.max(4, 12 - (totalHand - 6) * 0.65);
+                    ? Math.min(isDesk ? 12 : 10, (totalHand - 1) * 1.9)
+                    : Math.max(4, (isDesk ? 12 : 9) - (totalHand - 6) * 0.5);
+                const selectedHandIdx = selectedHandCard
+                  ? p.hand.findIndex((c) => c.instanceId === selectedHandCard.instanceId)
+                  : -1;
+                const activeFocusIdx = hoveredHandIdx !== null ? hoveredHandIdx : selectedHandIdx >= 0 ? selectedHandIdx : null;
                 const hoverSpreadAmount =
-                  isDesk && dynamicOverlapPx < -20 ? Math.min(34, Math.max(0, Math.abs(dynamicOverlapPx) - 14)) : 0;
+                  dynamicOverlapPx < -16 ? Math.min(isDesk ? 34 : 26, Math.max(0, Math.abs(dynamicOverlapPx) - 10)) : 0;
 
                 return p.hand.map((card, cardIdx) => {
                 if (gameState.isSpectator) {
@@ -10142,7 +10190,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     <div
                       key={card.instanceId || cardIdx}
                       style={{ marginLeft: cardIdx === 0 ? 0 : `${dynamicOverlapPx}px` }}
-                      className="relative w-15 sm:w-18 md:w-20 lg:w-24 xl:w-26 h-21 sm:h-25 md:h-28 lg:h-34 xl:h-37 rounded-md overflow-hidden border border-[#0dfceb]/40 shadow-lg shrink-0 transition-all duration-200"
+                      className="relative w-[76px] sm:w-[86px] md:w-24 lg:w-24 xl:w-28 h-[106px] sm:h-[120px] md:h-34 lg:h-34 xl:h-39 rounded-md overflow-hidden border border-[#0dfceb]/40 shadow-lg shrink-0 transition-all duration-200"
                       title={`Carta oculta en mano de ${p.name} (Modo Espectador)`}
                     >
                       <CyberCardBack isLegend={false} className="w-full h-full" />
@@ -10167,7 +10215,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 const fanAngle = normOffset * maxHalfAngle;
                 const fanArcY = normOffset * normOffset * maxArcDrop;
                 const hoverSpreadX =
-                  hoveredHandIdx !== null && cardIdx > hoveredHandIdx ? hoverSpreadAmount : 0;
+                  activeFocusIdx !== null && cardIdx > activeFocusIdx ? hoverSpreadAmount : 0;
 
                 return (
                   <motion.div
@@ -10184,12 +10232,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     animate={{
                       rotate: isSelected ? 0 : fanAngle,
                       x: hoverSpreadX,
-                      y: isSelected ? -24 : fanArcY,
-                      scale: isSelected ? 1.12 : 1,
+                      y: isSelected ? -26 : fanArcY,
+                      scale: isSelected ? 1.15 : 1,
                       marginLeft: cardIdx === 0 ? 0 : dynamicOverlapPx
                     }}
-                    whileHover={{ rotate: 0, x: 0, y: -30, scale: 1.18, zIndex: 60 }}
-                    whileTap={{ scale: 0.96 }}
+                    whileHover={isDesk ? { rotate: 0, x: 0, y: -30, scale: 1.18, zIndex: 60 } : undefined}
+                    whileTap={{ scale: 0.97 }}
                     transition={{ type: 'spring', stiffness: 320, damping: 26 }}
                     onMouseEnter={() => {
                       setHoveredHandIdx(cardIdx);
@@ -10222,9 +10270,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     style={{
                       clipPath: CYBER_CARD_CLIP,
                       transformOrigin: 'bottom center',
-                      zIndex: isSelected ? 45 : cardIdx + 1
+                      zIndex: isSelected ? 55 : cardIdx + 1
                     }}
-                    className={`w-[70px] sm:w-[78px] md:w-[84px] lg:w-24 xl:w-28 h-[98px] sm:h-[110px] md:h-[118px] lg:h-34 xl:h-39 snap-start bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
+                    className={`w-[76px] sm:w-[86px] md:w-24 lg:w-24 xl:w-28 h-[106px] sm:h-[120px] md:h-34 lg:h-34 xl:h-39 bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
                       isSelected
                         ? 'border-2 border-[#FCEE0A] shadow-[0_0_28px_rgba(252,238,10,0.9)]'
                         : isExtraDraw
@@ -10237,9 +10285,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         ? handCardType === 'UNIT'
                           ? 'border-2 border-[#0dfceb] shadow-[0_0_16px_rgba(13,252,235,0.5)] hover:border-white'
                           : 'border-2 border-[#FCEE0A] shadow-[0_0_16px_rgba(252,238,10,0.45)] hover:border-white'
-                        : 'border-gray-800 opacity-70'
+                        : 'border-gray-800 opacity-75'
                     }`}
-                    title="Arrastra esta carta al campo para jugarla, o haz clic para seleccionarla"
+                    title="Arrastra esta carta al campo para jugarla, o haz clic para seleccionarla (mantén pulsado para Zoom HD)"
                   >
                     <img
                       src={card.image}
@@ -10262,69 +10310,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                       </div>
                     ) : null}
 
-                    {isCardVendible(card) && (
-                      <div className={`lg:hidden absolute ${isJustDrawn ? 'top-3.5' : 'top-0.5'} right-0.5 px-1 bg-[#FCEE0A] text-[#070a10] text-[7px] font-black uppercase z-10`}>
-                        €$
-                      </div>
-                    )}
-
-
                   </motion.div>
                 );
                 });
               })()}
-            </div>
-
-            {/* LADO DERECHO DEL DOCK: Botón de Terminar Turno / PASS en Reacción (solo móvil/tablet; en escritorio está en el centro derecho) */}
-            <div className="flex lg:hidden items-center shrink-0">
-              <button
-                type="button"
-                disabled={!isMyTurn && !inMyReactionWindow}
-                onClick={() => {
-                  if (inMyReactionWindow) {
-                    handleResolveReactionCombat();
-                    return;
-                  }
-                  const forcedAttacker = (gameState.player?.field || []).find((u) => {
-                    if (!u.mustAttackNextTurn) return false;
-                    const canHitGigs = canUnitAttack(u, gameState.player, gameState, 'GIGS') && (gameState.bot?.gigs || []).length > 0;
-                    const canHitUnit = canUnitAttack(u, gameState.player, gameState, 'UNIT') && (gameState.bot?.field || []).some((bu) => bu.isSpent || u.canAttackReadyUnits);
-                    return canHitGigs || canHitUnit;
-                  });
-                  if (forcedAttacker) {
-                    setHolocall({
-                      title: '💢 ATAQUE OBLIGATORIO PENDIENTE',
-                      characterName: 'KIROSHI OS // PROTOCOLO DE COMBATE',
-                      message: `"${forcedAttacker.name}" está provocada (Evelyn Parker / Mox Inciters) y DEBE atacar este turno antes de que puedas pasar turno.`,
-                      type: 'warning'
-                    });
-                    return;
-                  }
-                  setSelectedHandCard(null);
-                  setSelectedFieldUnit(null);
-                  setHistory([]);
-                  passTurn(gameState, { deferStartPhase: !gameState.isPvp });
-                  setGameState({ ...gameState });
-                }}
-                style={{ clipPath: CYBER_BUTTON }}
-                className={`w-16 sm:w-auto min-h-[58px] sm:min-h-0 px-1.5 sm:px-5 py-2 sm:py-3.5 font-mono font-black text-[9px] sm:text-xs uppercase tracking-wider leading-tight text-center cursor-pointer transition-all disabled:opacity-30 disabled:pointer-events-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 ${
-                  inMyReactionWindow
-                    ? 'bg-[#0dfceb] hover:bg-white text-[#070a10] shadow-[0_0_24px_rgba(13,252,235,0.85)]'
-                    : 'bg-[#FCEE0A] hover:bg-[#0dfceb] text-[#070a10] shadow-[0_0_20px_rgba(252,238,10,0.6)] hover:shadow-[0_0_25px_rgba(13,252,235,0.7)]'
-                }`}
-              >
-                {inMyReactionWindow ? (
-                  <>
-                    <span>PASS</span>
-                    <span>⚡</span>
-                  </>
-                ) : (
-                  <>
-                    <span>TERMINAR</span>
-                    <span>TURNO ➔</span>
-                  </>
-                )}
-              </button>
             </div>
           </div>
         </div>
