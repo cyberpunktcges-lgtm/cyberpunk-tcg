@@ -35,17 +35,18 @@ export default function CyberCardPlayStage({ showcase, holdUntilResolved = false
           ? `${showcase.ownerSide === 'bot' ? 'bot' : 'player'}-deck`
           : `${showcase.ownerSide === 'bot' ? 'bot' : 'player'}-trash`);
       const destRect = getAnchorScreenRect(destAnchor);
+      const srcRect = getAnchorScreenRect('staged-play-card');
       if (destRect) {
-        const cx = window.innerWidth / 2;
-        const cy = window.innerHeight * 0.44;
+        const cx = srcRect ? srcRect.left + srcRect.width / 2 : window.innerWidth * 0.2;
+        const cy = srcRect ? srcRect.top + srcRect.height / 2 : window.innerHeight * 0.25;
         setFlyDelta({
           x: destRect.left + destRect.width / 2 - cx,
           y: destRect.top + destRect.height / 2 - cy
         });
       } else {
         setFlyDelta({
-          x: -window.innerWidth * 0.34,
-          y: showcase.ownerSide === 'bot' ? -window.innerHeight * 0.32 : window.innerHeight * 0.32
+          x: -window.innerWidth * 0.14,
+          y: showcase.ownerSide === 'bot' ? -window.innerHeight * 0.18 : window.innerHeight * 0.48
         });
       }
       setPhase('FLY');
@@ -76,11 +77,11 @@ export default function CyberCardPlayStage({ showcase, holdUntilResolved = false
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 pointer-events-none z-[47] flex items-center justify-center">
+      <div className="fixed top-14 sm:top-16 left-3 sm:left-[15%] lg:left-[17%] pointer-events-none z-[47]">
         <motion.div
           key={showcase.showcaseId}
           data-arrow-anchor="staged-play-card"
-          initial={{ scale: 0.55, opacity: 0, y: isBot ? -120 : 120, rotate: isBot ? -8 : 8 }}
+          initial={{ scale: 0.55, opacity: 0, x: -40, y: isBot ? -60 : 80, rotate: isBot ? -8 : 8 }}
           animate={
             phase === 'FLY'
               ? {
@@ -92,7 +93,7 @@ export default function CyberCardPlayStage({ showcase, holdUntilResolved = false
                 }
               : {
                   x: 0,
-                  y: -26,
+                  y: 0,
                   scale: 1,
                   opacity: 1,
                   rotate: 0
@@ -119,7 +120,7 @@ export default function CyberCardPlayStage({ showcase, holdUntilResolved = false
           </span>
 
           <div
-            className="w-28 sm:w-32 md:w-36 aspect-[5/7] rounded-lg overflow-hidden bg-black border-2 shadow-2xl relative"
+            className="w-24 sm:w-28 md:w-32 aspect-[5/7] rounded-lg overflow-hidden bg-black border-2 shadow-2xl relative"
             style={{
               borderColor: accent,
               boxShadow: `0 0 36px ${accent}88, 0 16px 40px rgba(0,0,0,0.85)`
