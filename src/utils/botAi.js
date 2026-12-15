@@ -50,6 +50,12 @@ import {
   getCardActivatedAbilities,
   executeCardActivatedAbility
 } from './activatedAbilities.js';
+import {
+  evaluateBoardState,
+  assessDangerAndSurvival,
+  findBotLethalPlan,
+  chooseBestActionFromCurvePlan
+} from './botTactics.js';
 
 // =========================================================================
 // HELPERS TÁCTICOS
@@ -423,6 +429,7 @@ function chooseBestGearTarget(gear, bot, player, gameState) {
   const grantsBlocker = hasKeyword(gear, 'Blocker');
 
   if (myUnits.length > 0) {
+    const dangerInfo = assessDangerAndSurvival(gameState);
     let best = null;
     let bestScore = -999;
     for (const u of myUnits) {
@@ -430,7 +437,13 @@ function chooseBestGearTarget(gear, bot, player, gameState) {
       if (!u.isSpent) score += 8;
       if (canUnitAttack(u, bot, gameState)) score += 10;
       if (grantsBlocker) {
-        score += hasKeyword(u, 'Blocker') ? -20 : 18;
+        score += hasKeyword(u, 'Blocker') ? -20 : dangerInfo.isDanger ? 30 : 18;
+      }
+      if (dangerInfo.isDanger && !u.isSpent && hasKeyword(u, 'Blocker')) {
+        score += 14; // Reforzar un Blocker listo en turno crítico defensivo
+      }
+      if (dangerInfo.enemyHasSmasherThreat && (u.gear || []).length >= 1) {
+        score -= 22; // Evitar apilar 2 Gears en la misma unidad si Adam Smasher rival amenaza destruirla
       }
       if (cid === 'CP-030' && /^V(\s|$|\/\/)/i.test(String(u.name || '').trim())) {
         score += 25; // Dying Night sobre V endereza 2 Eddies
@@ -1627,15 +1640,20 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       const rawMaxCapacity = getBotMaxCapacity(bot);
       if (rawMaxCapacity <= 0) break;
 
+      // IA v4/v5: Analizar peligro mortal (supervivencia) y ventana de letal (7 Gigs este turno)
+      const dangerInfo = assessDangerAndSurvival(gameState);
+      const lethalPlan = findBotLethalPlan(gameState, bot, player);
+
       // Nivel 2+ (Edgerunner / Adam Smasher): reservar Eddies para 1 carta Quick defensiva si el jugador amenaza mesa
+      // (En ventana de letal confirmada, NO retener Eddies: cerrar la partida ya)
       let reservedQuickCost = 0;
-      if (botDifficulty >= 2 && (player.field || []).length > 0 && !gameState.overtime) {
+      if (!lethalPlan.isLethalWindow && botDifficulty >= 2 && (player.field || []).length > 0 && !gameState.overtime) {
         const defensiveQuick = (bot.hand || [])
           .filter(
             (c) =>
               hasKeyword(c, 'Quick') &&
               getCardType(c) === 'PROGRAM' &&
-              getEffectiveCardCost(c, bot, gameState) <= Math.max(2, rawMaxCapacity - 2)
+              getEffectiveCardCost(c, bot, gameState) <= Math.max(2, rawMaxCapacity - (dangerInfo.isDanger ? 1 : 2))
           )
           .sort((a, b) => getEffectiveCardCost(a, bot, gameState) - getEffectiveCardCost(b, bot, gameState))[0];
         if (defensiveQuick) {
@@ -1656,52 +1674,68 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       for (const card of bot.hand || []) {
         const cost = getEffectiveCardCost(card, bot, gameState);
         const type = getCardType(card);
-        // En Nivel 3 (Adam Smasher), permitir romper la reserva Quick si es Go Solo / Adrenaline / removal crítico
-        const effectiveCap =
-          botDifficulty >= 3 && (hasKeyword(card, 'Adrenaline') || type === 'PROGRAM')
-            ? rawMaxCapacity
-            : maxCapacity;
+        const isLethalPiece = lethalPlan.isLethalWindow && lethalPlan.priorityIds.has(card.instanceId);
+        // En Nivel 3 (Adam Smasher) o ventana de Letal, permitir romper la reserva Quick para jugadas decisivas
+        const allowBreakQuickReserve = Boolean(
+          isLethalPiece ||
+          (botDifficulty >= 3 && (hasKeyword(card, 'Adrenaline') || type === 'PROGRAM')) ||
+          (dangerInfo.isCriticalDanger && hasKeyword(card, 'Blocker'))
+        );
+        const effectiveCap = allowBreakQuickReserve ? rawMaxCapacity : maxCapacity;
         if (cost > effectiveCap) continue;
 
         if (type === 'UNIT') {
           const power = card.parsedPower || parseCardPower(card.power) || 0;
           let score = 62 + power * 4 + cost * 2.5;
           if (hasKeyword(card, 'Adrenaline')) score += botDifficulty >= 3 ? 24 : 14;
-          if (hasKeyword(card, 'Blocker') && (player.field || []).length > (bot.field || []).length) {
-            score += botDifficulty >= 2 ? 18 : 10;
+          if (hasKeyword(card, 'Blocker')) {
+            if (dangerInfo.isCriticalDanger) score += 34;
+            else if (dangerInfo.isDanger) score += 24;
+            else if ((player.field || []).length > (bot.field || []).length) score += botDifficulty >= 2 ? 18 : 10;
           }
           if (isJohnnyUnit(card) && (player.field || []).some(isCorpoUnit)) score += botDifficulty >= 2 ? 24 : 16;
+          if (dangerInfo.enemyHasJohnnyThreat && isCorpoUnit(card) && !hasKeyword(card, 'Blocker')) {
+            score -= 12; // Evitar regalar unidades CORPO blandas si Johnny rival amenaza en mesa
+          }
           if (botDifficulty >= 2 && power >= 5 && (bot.gigs?.length || 0) >= 4) score += 8;
+          if (isLethalPiece) score += 55;
           // En Turno 1 saliendo segundo, priorizar aún más desplegar Unidades fuertes en curva
           if (isBotTurn1GoingSecond) score += 15;
-          actions.push({ kind: 'CARD', card, cost, score, targetId: null });
+          actions.push({ kind: 'CARD', card, cost, score, targetId: null, allowBreakQuickReserve });
         } else if (type === 'GEAR') {
           const target = chooseBestGearTarget(card, bot, player, gameState);
           if (!target) continue; // Nunca jugar Gear sin portador válido útil
           const pBonus = parseCardPower(card.power) || 0;
           let score = 54 + pBonus * 5;
-          if (hasKeyword(card, 'Blocker') && !hasKeyword(target, 'Blocker')) score += 12;
+          if (hasKeyword(card, 'Blocker') && !hasKeyword(target, 'Blocker')) {
+            score += dangerInfo.isDanger ? 26 : 12;
+          }
           if (['CP-030', 'CP-039', 'CP-114', 'CP-116', 'CP-151'].includes(resolveCardId(card))) score += 10;
           // Nivel 2+: priorizar equipar Gear si permite superar al Blocker rival o alcanzar el umbral oficial de 2 Gigs (>= 10 fuerza)
           if (botDifficulty >= 2 && !target.isSpent && !target.isLagging) {
             const curPow = (target.currentPower || 0) + getAttackPowerBonus(target, bot).bonus;
             const newPow = curPow + pBonus;
-            if (curPow < 10 && newPow >= 10) score += 20;
+            if (curPow < 10 && newPow >= 10) score += 24;
             if (playerMaxBlockerPower > 0 && curPow <= playerMaxBlockerPower && newPow > playerMaxBlockerPower) {
-              score += botDifficulty >= 3 ? 20 : 12;
+              score += botDifficulty >= 3 ? 22 : 14;
             }
           }
-          actions.push({ kind: 'CARD', card, cost, score, targetId: target.instanceId, targetName: target.name });
+          if (isLethalPiece) score += 55;
+          actions.push({ kind: 'CARD', card, cost, score, targetId: target.instanceId, targetName: target.name, allowBreakQuickReserve });
         } else if (type === 'PROGRAM') {
           let score = evaluateProgramScore(card, bot, player, gameState);
           if (score > 0) {
-            // En Nivel 2+, valorar aún más removal/debuff contra amenazas grandes o Blockers del jugador
-            if (botDifficulty >= 2 && score >= 65 && (playerMaxBlockerPower >= 3 || (player.field || []).some((u) => (u.currentPower || 0) >= 5))) {
-              score += botDifficulty >= 3 ? 16 : 10;
+            // En Nivel 2+, valorar aún más removal/debuff contra amenazas grandes, peligro mortal o Blockers del jugador
+            if (botDifficulty >= 2 && score >= 65 && (dangerInfo.isDanger || playerMaxBlockerPower >= 3 || (player.field || []).some((u) => (u.currentPower || 0) >= 5))) {
+              score += (dangerInfo.isDanger ? 14 : 0) + (botDifficulty >= 3 ? 16 : 10);
             }
+            if (dangerInfo.enemyHasJohnnyThreat && (bot.field || []).some(isCorpoUnit) && score >= 65) {
+              score += 18;
+            }
+            if (isLethalPiece) score += 55;
             // En Turno 1 saliendo segundo, solo jugar Programas si son robo o removal real (>= 60)
             if (isBotTurn1GoingSecond && score < 60) continue;
-            actions.push({ kind: 'CARD', card, cost, score, targetId: null });
+            actions.push({ kind: 'CARD', card, cost, score, targetId: null, allowBreakQuickReserve });
           }
         }
       }
@@ -1712,11 +1746,13 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         const cost = getGoSoloEffectiveCost(gameState, 'bot', leg, true);
         if (cost <= 0 || cost > rawMaxCapacity) continue;
         const power = leg.parsedPower || parseCardPower(leg.power) || 0;
+        const isLethalPiece = lethalPlan.isLethalWindow && lethalPlan.priorityIds.has(leg.instanceId);
         let score = 66 + power * 4;
-        if (gameState.overtime && (bot.gigs?.length || 0) >= 5) score += 25;
+        if (gameState.overtime && (bot.gigs?.length || 0) >= 5) score += 30;
         if (botDifficulty >= 2 && (bot.gigs?.length || 0) >= 4) score += 10;
         if (botDifficulty >= 3 && (power > playerMaxBlockerPower || (player.field || []).length === 0)) score += 16;
-        actions.push({ kind: 'GO_SOLO', card: leg, cost, score });
+        if (isLethalPiece) score += 60;
+        actions.push({ kind: 'GO_SOLO', card: leg, cost, score, allowBreakQuickReserve: true });
       }
 
       if (actions.length === 0) {
@@ -1724,8 +1760,54 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         break;
       }
 
-      actions.sort((a, b) => b.score - a.score);
-      const best = actions[0];
+      // Optimizador de curva completa del turno (combos 1/2/3 cartas + robo primero)
+      let best = chooseBestActionFromCurvePlan(actions, maxCapacity, rawMaxCapacity, botDifficulty);
+
+      // IA v5 — Lookahead 1-ply sobre clones del motor (Nivel 2+):
+      // Simula los top 3 candidatos distintos en clones ligeros de gameState para verificar el impacto real en mesa
+      if (botDifficulty >= 2 && actions.length >= 2) {
+        try {
+          const baseBoard = evaluateBoardState(gameState);
+          const uniqueCandidates = [];
+          const seenIds = new Set();
+          for (const cand of [best, ...[...actions].sort((a, b) => b.score - a.score)]) {
+            if (!cand || seenIds.has(cand.card?.instanceId)) continue;
+            seenIds.add(cand.card?.instanceId);
+            uniqueCandidates.push(cand);
+            if (uniqueCandidates.length >= 3) break;
+          }
+
+          let bestCombined = -Infinity;
+          let bestVerified = best;
+          for (const cand of uniqueCandidates) {
+            const sim = JSON.parse(JSON.stringify(gameState));
+            const simBot = sim.bot;
+            botPrepareEddies(simBot, cand.cost, null, sim);
+            let simRes = { success: false };
+            if (cand.kind === 'GO_SOLO') {
+              simRes = playLegendToField(sim, 'bot', cand.card.instanceId, true);
+            } else {
+              const cType = getCardType(cand.card);
+              simRes =
+                cType === 'GEAR'
+                  ? playGearCard(sim, 'bot', cand.card.instanceId, cand.targetId)
+                  : playCard(sim, 'bot', cand.card.instanceId, cand.targetId);
+            }
+            if (!simRes?.success) continue;
+            const boardDelta = evaluateBoardState(sim) - baseBoard;
+            // Combinar la puntuación de curva/combo con la ganancia real verificada en el tablero
+            const curveTieBonus = cand === best ? 8 : 0;
+            const combined = cand.score + boardDelta * 0.55 + curveTieBonus;
+            if (combined > bestCombined) {
+              bestCombined = combined;
+              bestVerified = cand;
+            }
+          }
+          if (bestVerified) best = bestVerified;
+        } catch {
+          // Si falla la simulación en algún caso límite, mantener la elección del planificador de curva
+        }
+      }
 
       await wait(stepPreDelay);
       const logBefore = (gameState.actionLog || []).length;
@@ -1865,6 +1947,10 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
     if (gameState.isGameOver || gameState.activePlayer !== 'bot') return;
   }
 
+  const attackDanger = assessDangerAndSurvival(gameState);
+  const hasDrawTriggerGear = (u) =>
+    (u.gear || []).some((g) => ['CP-116', 'CP-151'].includes(resolveCardId(g)));
+
   const readyUnits = (bot.field || [])
     .filter((u) => canUnitAttack(u, bot, gameState))
     .sort((a, b) => {
@@ -1882,6 +1968,10 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         if (aJohnnyEdge !== bJohnnyEdge) return bJohnnyEdge - aJohnnyEdge;
         return getUnitStrategicValue(a) - getUnitStrategicValue(b);
       }
+      // Sin trampas activas: atacar primero con unidades que lleven Satori / Zetatech Faceplate para disparar robo/ajuste de Gig antes
+      const aUtil = hasDrawTriggerGear(a) ? 1 : 0;
+      const bUtil = hasDrawTriggerGear(b) ? 1 : 0;
+      if (aUtil !== bUtil) return bUtil - aUtil;
       return (b.currentPower || 0) - (a.currentPower || 0);
     });
 
@@ -1900,6 +1990,18 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       (bot.gigs?.length || 0) + gigsToSteal >= 7 &&
       (player.gigs?.length || 0) > 0 &&
       canUnitAttack(unit, bot, gameState, 'GIGS');
+
+    // IA v4 — Retención de Blockers en Peligro Mortal:
+    // Si el jugador amenaza cerrar la partida (7 Gigs) el próximo turno y esta unidad es un Blocker crítico reservado,
+    // NO la gires salvo que este ataque cierre la partida YA o la unidad esté provocada (mustAttackNextTurn).
+    const mustHoldForDefense =
+      attackDanger.mustHoldBlockerIds.has(unit.instanceId) &&
+      !unit.mustAttackNextTurn &&
+      !canOvertimeWin &&
+      (bot.gigs?.length || 0) + gigsToSteal < 7;
+    if (mustHoldForDefense) {
+      continue;
+    }
 
     if (canOvertimeWin) {
       const snapBeforeAtk = captureBotActionSnapshot(gameState);

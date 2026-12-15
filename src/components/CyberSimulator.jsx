@@ -48,6 +48,7 @@ import CyberLocalSideboardModal from './CyberLocalSideboardModal.jsx';
 import CyberMatchHistoryModal from './CyberMatchHistoryModal.jsx';
 import CyberTutorialOverlay from './CyberTutorialOverlay.jsx';
 import { createTutorialGameState } from '../utils/tutorialScenario.js';
+import { chooseBotSideboardAdjustments } from '../utils/botTactics.js';
 import CyberCardPlayStage from './CyberCardPlayStage.jsx';
 import {
   projectStateForSeat,
@@ -5167,7 +5168,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     forceNew = false,
     startingPlayer = null,
     isRematch = false,
-    overridePlayerDeck = null
+    overridePlayerDeck = null,
+    overrideBotDeck = null,
+    extraLogNote = ''
   ) => {
     handleCancelPendingBotAck();
     if (!forceNew) {
@@ -5225,6 +5228,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       availableDecks[pDeckIdx] ||
       availableDecks[0] || { deckList: [], legends: [] };
     const bDeck =
+      (overrideBotDeck ? normalizeDeckInput(overrideBotDeck) : null) ||
       activeBotDeck ||
       (isRematch ? reconstructDeckFromSide(gameState?.bot, 'Mazo Rival') : null) ||
       availableDecks[bDeckIdx] ||
@@ -5243,6 +5247,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       isRematch,
       botDifficulty: effectiveBotDiff
     });
+    if (extraLogNote && Array.isArray(initial.actionLog)) {
+      initial.actionLog.unshift(extraLogNote);
+    }
     setLastMatchRankingResult(null);
     setShowLobby(false);
     setHasResumableMatch(true);
@@ -5378,17 +5385,40 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     });
   };
 
-  // Iniciar siguiente partida (Juego 2 o Juego 3) dentro de una serie Ranked BO3 con los mismos mazos
+  // Iniciar siguiente partida (Juego 2 o Juego 3) dentro de una serie Ranked BO3 con banquillo inteligente del Bot
   const handleStartNextBO3Game = (starterKey, overrideDeck = null) => {
     if (!seriesState || seriesState.mode !== 'ranked_bo3') return;
     const nextGameNum = Math.min(3, (seriesState.currentGame || 1) + 1);
+
+    // Banquillo automático 1-a-1 del Bot adaptado a las Leyendas del jugador
+    let nextBotDeck = activeBotDeck;
+    let botSideNote = '';
+    try {
+      const currentBotBase = normalizeDeckInput(activeBotDeck || availableDecks[selectedBotDeckIdx]);
+      const pLegends = gameState?.player?.legends || activePlayerDeck?.legends || [];
+      const sbRes = chooseBotSideboardAdjustments(currentBotBase, pLegends, initialCards);
+      if (sbRes?.swapsCount > 0 && sbRes.updatedDeck) {
+        nextBotDeck = sbRes.updatedDeck;
+        botSideNote = `⚙️ [BANQUILLO RIVAL] AI Netrunner ha intercambiado ${sbRes.swapsCount} carta(s) de su banquillo para la Partida ${nextGameNum}/3.`;
+      }
+    } catch {}
+
     const updatedSeries = {
       ...seriesState,
       currentGame: nextGameNum,
       botChoseStarterForNext: null
     };
     setSeriesState(updatedSeries);
-    handleStartGame(selectedPlayerDeckIdx, selectedBotDeckIdx, true, starterKey, true, overrideDeck);
+    handleStartGame(
+      selectedPlayerDeckIdx,
+      selectedBotDeckIdx,
+      true,
+      starterKey,
+      true,
+      overrideDeck,
+      nextBotDeck,
+      botSideNote
+    );
   };
 
   // Acción directa para llamar a una Leyenda boca arriba gastando 1 €$

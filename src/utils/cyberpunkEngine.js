@@ -741,7 +741,29 @@ export function createInitialGameState(playerDeckInput, botDeckInput, allCards =
 
   // REGLA OFICIAL: Mano inicial de 6 CARTAS para ambos jugadores
   const playerHand = shuffledPlayerDeck.splice(0, 6);
-  const botHand = shuffledBotDeck.splice(0, 6);
+  let botDeckPool = shuffledBotDeck;
+  let botHand = botDeckPool.splice(0, 6);
+  let botDidMulligan = false;
+
+  // Mulligan inteligente del Bot (IA v4): si su mano de 6 cartas no tiene ninguna vendible (Sell Tag)
+  // o no tiene curva jugable temprana (coste <= 3 o unidad <= 4), realiza su único Mulligan oficial.
+  if (!options.isPvp && botHand.length === 6) {
+    const hasVendible = botHand.some((c) => isCardVendible(c));
+    const hasEarlyPlay = botHand.some((c) => {
+      const cost = Number(c?.parsedCost ?? c?.cost ?? 99);
+      const t = getCardType(c);
+      return cost <= 3 && (t === 'UNIT' || t === 'PROGRAM');
+    });
+    const hasUnitUnder5 = botHand.some((c) => {
+      const cost = Number(c?.parsedCost ?? c?.cost ?? 99);
+      return getCardType(c) === 'UNIT' && cost <= 4;
+    });
+    if (!hasVendible || (!hasEarlyPlay && !hasUnitUnder5)) {
+      botDeckPool = shuffleDeck([...botDeckPool, ...botHand]);
+      botHand = botDeckPool.splice(0, 6);
+      botDidMulligan = true;
+    }
+  }
 
   // Determinación de quién empieza:
   // Si se especifica startingPlayer (ej. en una revancha decidida por la IA):
@@ -801,6 +823,10 @@ export function createInitialGameState(playerDeckInput, botDeckInput, allCards =
     enrichLegend(l, 'b', idx, isBotFirst ? idx < 2 : false)
   );
 
+  if (botDidMulligan) {
+    initialLog.push('🔄 AI Netrunner (Bot) realiza Mulligan de su mano inicial buscando mejor curva.');
+  }
+
   const botDifficulty = Math.max(1, Math.min(3, Number(options.botDifficulty) || 1));
   const matchId = `match_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
@@ -840,7 +866,7 @@ export function createInitialGameState(playerDeckInput, botDeckInput, allCards =
     bot: {
       id: 'bot',
       name: 'AI Netrunner (Bot)',
-      deck: shuffledBotDeck,
+      deck: botDeckPool,
       hand: botHand,
       field: [],
       trash: [],
@@ -2566,9 +2592,30 @@ export function executeStartPhase(state, playerKey) {
         `🎲 ${p.name}: Elige un dado de tu Fixer para rodarlo a la zona de Gigs (el D20 será el último).`
       );
     } else {
-      // El bot escoge un dado elegible (cualquiera excepto D20 mientras queden otros)
+      // Selección táctica del dado del Fixer del Bot (IA v4):
+      // - Si el rival amenaza robo de Gigs sin bloquear -> rodar dado pequeño (D4/D6) para no regalar un D12.
+      // - Si el Bot domina mesa o necesita Street Cred -> rodar dado grande (D12/D10).
       const eligible = getEligibleFixerDice(p.fixerDice);
-      const chosen = eligible[0] || p.fixerDice[0];
+      const dieSize = (d) => Number(String(d || '').replace(/[^0-9]/g, '')) || 4;
+      const asc = [...eligible].sort((a, b) => dieSize(a) - dieSize(b));
+      const desc = [...asc].reverse();
+      const oppField = (state.player?.field || []).filter((u) => {
+        const cid = String(u?.id || '').toUpperCase();
+        return cid !== 'CP-019' && cid !== 'CP-077';
+      });
+      const myBlockers = (p.field || []).filter((u) => hasKeyword(u, 'Blocker'));
+      const oppThreatensSteal = oppField.length > myBlockers.length;
+      const myCred = calculateStreetCred(p.gigs || []);
+      const oppCred = calculateStreetCred(state.player?.gigs || []);
+
+      let chosen = asc[0] || p.fixerDice[0];
+      if (oppThreatensSteal) {
+        chosen = asc[0];
+      } else if ((p.field || []).length >= oppField.length || myCred < oppCred) {
+        chosen = desc[0];
+      } else {
+        chosen = desc[Math.min(1, desc.length - 1)] || asc[0];
+      }
       rollInGig(state, 'bot', chosen);
     }
   } else {
