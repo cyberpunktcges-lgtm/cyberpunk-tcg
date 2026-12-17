@@ -1891,7 +1891,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Helpers unificados de Fase 2 (Reacción del Defensor y Contra-Reacción [Quick] del Atacante)
+  // Helpers unificados de Fase 2 (React Step — Regla 9.7.1: solo el jugador defensor puede reaccionar)
   const getReactionResponderKey = (reaction) => {
     if (!reaction) return null;
     if (reaction.responderKey) return reaction.responderKey;
@@ -1901,47 +1901,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const isLocalPlayerInReaction = (stateObj = gameState) => {
     if (!stateObj?.pendingReaction) return false;
     return getReactionResponderKey(stateObj.pendingReaction) === 'player';
-  };
-
-  const markDefenderReactionAction = (stateObj) => {
-    if (
-      stateObj?.pendingReaction &&
-      !stateObj.pendingReaction.isAttackerResponse &&
-      getReactionResponderKey(stateObj.pendingReaction) === 'player'
-    ) {
-      stateObj.pendingReaction.defenderActed = true;
-    }
-  };
-
-  const hasAffordableQuickCard = (stateObj, sideKey = 'player') => {
-    const side = stateObj?.[sideKey];
-    if (!side) return false;
-    const totalEddies = getTotalAvailableEddies(side);
-    return (side.hand || []).some(
-      (c) => hasKeyword(c, 'Quick') && getEffectiveCardCost(c, side, stateObj) <= totalEddies
-    );
-  };
-
-  const hasLegalQuickReaction = (stateObj, sideKey = 'player') => {
-    const side = stateObj?.[sideKey];
-    if (!side) return false;
-    if (hasAffordableQuickCard(stateObj, sideKey)) return true;
-    const totalEddies = getTotalAvailableEddies(side);
-    const uncalledLegends = (side.legends || []).filter((l) => !l.isFaceUp);
-    if (!side.hasCalledLegendThisTurn && uncalledLegends.length > 0 && totalEddies >= 1) return true;
-    const faceUpLegends = (side.legends || []).filter((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
-    return (
-      faceUpLegends.some(
-        (l) =>
-          getCardActivatedAbilities(l, sideKey, stateObj).some((ab) => ab.isQuick && ab.canActivateNow) ||
-          (l.gear || []).some((g) => getCardActivatedAbilities(g, sideKey, stateObj).some((ab) => ab.isQuick && ab.canActivateNow))
-      ) ||
-      (side.field || []).some(
-        (u) =>
-          getCardActivatedAbilities(u, sideKey, stateObj).some((ab) => ab.isQuick && ab.canActivateNow) ||
-          (u.gear || []).some((g) => getCardActivatedAbilities(g, sideKey, stateObj).some((ab) => ab.isQuick && ab.canActivateNow))
-      )
-    );
   };
 
   // Historial de 1 solo paso para la función "DESHACER" (Undo - 1 sola vez por acción)
@@ -2114,7 +2073,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           type: 'warning'
         });
       } else if (leg) {
-        markDefenderReactionAction(gameState);
         setPreviewCard(leg);
         setHoveredCard(leg);
       }
@@ -2154,7 +2112,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     const playedHandCard = (gameState.player?.hand || []).find((c) => c.instanceId === cardInstanceId);
     const res = playCard(gameState, 'player', cardInstanceId, targetId);
     if (res.success) {
-      markDefenderReactionAction(gameState);
       if (playedHandCard) {
         const pType = getCardType(playedHandCard);
         if (pType === 'PROGRAM') {
@@ -2266,7 +2223,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     setPendingGearEquip(null);
     const res = playCard(gameState, 'player', cardInstanceId, targetId);
     if (res.success) {
-      markDefenderReactionAction(gameState);
       if (handCard) {
         const pType = getCardType(handCard);
         if (pType === 'PROGRAM') {
@@ -2391,7 +2347,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       });
       return;
     }
-    markDefenderReactionAction(gameState);
 
     if (res.type === 'RIVER_WARD_EQUIP') {
       const firstFaceUpLegend = (gameState.player.legends || []).find(
@@ -2453,7 +2408,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       });
       return;
     }
-    markDefenderReactionAction(gameState);
     if (res.type === 'RIVER_WARD_EQUIP') {
       const firstFaceUpLegend = (gameState.player.legends || []).find(
         (l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame
@@ -2867,8 +2821,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       gameState.pendingReaction = {
         attackerPlayerKey: attackerSideKey,
         responderKey: defenderSideKey,
-        isAttackerResponse: false,
-        defenderActed: false,
         attackerUnitId: attackerUnit.instanceId,
         attackerName: attackerUnit.name,
         attackerPower: pvpEffectiveAtkPower,
@@ -2891,68 +2843,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       return;
     }
 
-    const logCountBeforeBotReact = (gameState.actionLog || []).length;
+    // 2. FASE 2: REACT STEP DEL DEFENSOR (Regla oficial 9.7 & 9.7.1: solo el jugador defensor puede reaccionar)
     const botBlocker = executeBotReaction(gameState, attackerUnit, targetType, targetUnitId);
-    const newBotReactLogs = (gameState.actionLog || []).slice(0, Math.max(0, (gameState.actionLog || []).length - logCountBeforeBotReact));
-    const botActedInReaction = Boolean(
-      botBlocker ||
-      newBotReactLogs.some((l) => String(l).includes('⚡ [FASE 2: REACCIÓN]') || String(l).includes('👑 [FASE 2: REACCIÓN]'))
-    );
 
-    // Si el bot declaró Blocker, disparar sus triggers de giro / BLOCKER antes de abrir la Contra-Reacción del atacante
-    let blockerAlreadyCommitted = false;
-    if (botBlocker) {
-      executeCardSpentTriggers(gameState, 'bot', botBlocker);
-      executeBlockerUsedTrigger(gameState, 'bot', botBlocker);
-      blockerAlreadyCommitted = true;
-    }
-
-    // REGLA OFICIAL (Fase 2 - Ventana de Contra-Reacción del Atacante):
-    // Si el rival bloqueó o reaccionó y tienes cartas [Quick], Call o habilidades [Quick] disponibles
-    // (o si tienes una carta [Quick] jugable en mano antes del choque), abrir ventana de Contra-Reacción.
-    const shouldOpenAttackerCounterWindow = botActedInReaction
-      ? hasLegalQuickReaction(gameState, 'player')
-      : hasAffordableQuickCard(gameState, 'player');
-
-    if (shouldOpenAttackerCounterWindow) {
-      const targetUnitObj =
-        targetType === 'UNIT' && targetUnitId
-          ? (gameState.bot?.field || []).find((u) => u.instanceId === targetUnitId)
-          : null;
-      const atkBonus = getAttackPowerBonus(attackerUnit, gameState.player);
-      const effectiveAtkPower = Math.max(0, (attackerUnit.currentPower || 0) + atkBonus.bonus);
-      gameState.pendingReaction = {
-        attackerPlayerKey: 'player',
-        responderKey: 'player',
-        isAttackerResponse: true,
-        defenderActed: botActedInReaction,
-        attackerUnitId: attackerUnit.instanceId,
-        attackerName: attackerUnit.name,
-        attackerPower: effectiveAtkPower,
-        attackerBonusNotes: atkBonus.notes,
-        attackerImage: attackerUnit.image,
-        targetType,
-        targetUnitId: targetUnitId || null,
-        targetName: targetType === 'GIGS' ? 'Gigs del Rival' : targetUnitObj?.name || 'Unidad',
-        targetPower: targetUnitObj?.currentPower ?? null,
-        targetImage: targetUnitObj?.image || null,
-        preferredDice: Array.isArray(preferredDice) ? preferredDice : [],
-        hadPhase1Prompt: Boolean(attackParams.hadPhase1Prompt),
-        blockerUnitId: botBlocker ? botBlocker.instanceId : null,
-        blockerName: botBlocker ? botBlocker.name : null,
-        blockerAlreadyCommitted
-      };
-      (gameState.actionLog = gameState.actionLog || []).unshift(
-        botBlocker
-          ? `⚡ [FASE 2: CONTRA-REACCIÓN] "${botBlocker.name}" bloqueó a "${attackerUnit.name}". Puedes responder con cartas [Quick], Call o habilidades rápidas antes de resolver el combate.`
-          : `⚡ [FASE 2: CONTRA-REACCIÓN] Puedes jugar una carta [Quick] antes de resolver el ataque de "${attackerUnit.name}".`
-      );
-      setSelectedFieldUnit(null);
-      setGameState({ ...gameState });
-      return;
-    }
-
-    // 3. FASE 3: COMBATE / FASE 4: ROBO DE GIGS (sin respuestas Quick disponibles para el atacante)
+    // 3. FASE 3: COMBATE / FASE 4: ROBO DE GIGS (el atacante no tiene ventana de reacción Quick durante su ataque)
     finalizePlayerAttackAfterReaction({
       attackerUnitId: attackerUnit.instanceId,
       targetType,
@@ -2961,7 +2855,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       hadPhase1Prompt: Boolean(attackParams.hadPhase1Prompt),
       blockerUnitId: botBlocker ? botBlocker.instanceId : null,
       blockerName: botBlocker ? botBlocker.name : null,
-      blockerAlreadyCommitted
+      blockerAlreadyCommitted: false
     });
   };
 
@@ -4711,8 +4605,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       ...reaction,
       blockerUnitId: blocker.instanceId,
       blockerName: blocker.name,
-      blockerAlreadyCommitted: true,
-      defenderActed: true
+      blockerAlreadyCommitted: true
     };
     (gameState.actionLog = gameState.actionLog || []).unshift(
       prevBlockerName
@@ -4767,26 +4660,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     setLegendMenuId(null);
     setSelectedHandCard(null);
 
-    // En modo PvP Online, soportamos primero Reacción del Defensor y luego Contra-Reacción [Quick] del Atacante
+    // En modo PvP Online, tras finalizar la Reacción del Defensor (Regla 9.7.1: solo el defensor reacciona), resolver combate/asalto
     if (gameState.isPvp) {
       const reaction = gameState.pendingReaction;
-      if (!reaction.isAttackerResponse && reaction.attackerPlayerKey === 'bot') {
-        const attackerCanCounter = reaction.defenderActed
-          ? hasLegalQuickReaction(gameState, 'bot')
-          : hasAffordableQuickCard(gameState, 'bot');
-        if (attackerCanCounter) {
-          gameState.pendingReaction = {
-            ...reaction,
-            responderKey: 'bot',
-            isAttackerResponse: true
-          };
-          (gameState.actionLog = gameState.actionLog || []).unshift(
-            `⚡ [FASE 2: CONTRA-REACCIÓN PVP] ${gameState.player?.name || 'Defensor'} finalizó su respuesta. Ventana de contra-reacción [Quick] para ${gameState.bot?.name || 'Atacante'}...`
-          );
-          setGameState({ ...gameState });
-          return;
-        }
-      }
 
       const attKey = reaction.attackerPlayerKey === 'player' ? 'player' : 'bot';
       const defKey = attKey === 'player' ? 'bot' : 'player';
@@ -4864,23 +4740,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       }
       gameState.pendingReaction = null;
       setGameState({ ...gameState });
-      return;
-    }
-
-    // Contra-Reacción del jugador tras ataque propio vs Bot
-    if (gameState.pendingReaction.isAttackerResponse && gameState.pendingReaction.attackerPlayerKey === 'player') {
-      const reactionSnap = { ...gameState.pendingReaction };
-      gameState.pendingReaction = null;
-      finalizePlayerAttackAfterReaction({
-        attackerUnitId: reactionSnap.attackerUnitId,
-        targetType: reactionSnap.targetType,
-        targetUnitId: reactionSnap.targetUnitId,
-        preferredDice: reactionSnap.preferredDice,
-        hadPhase1Prompt: Boolean(reactionSnap.hadPhase1Prompt),
-        blockerUnitId: reactionSnap.blockerUnitId,
-        blockerName: reactionSnap.blockerName,
-        blockerAlreadyCommitted: Boolean(reactionSnap.blockerAlreadyCommitted)
-      });
       return;
     }
 
@@ -8824,7 +8683,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                               notifyInvalidTarget(getUnitInvalidTargetReason(unit, 'player'));
                               return;
                             }
-                            if (inMyReactionWindow && !gameState.pendingReaction?.isAttackerResponse) {
+                            if (inMyReactionWindow) {
                               if (isEligibleBlocker || isCurrentBlocker) {
                                 handleSelectBlocker(unit.instanceId);
                                 return;

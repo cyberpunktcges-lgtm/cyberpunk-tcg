@@ -1380,78 +1380,8 @@ export function tryBotOffensiveQuickPlay(gameState) {
   return null;
 }
 
-/**
- * Contra-Reacción [Quick] del Bot cuando el JUGADOR bloquea un ataque del Bot:
- * Si el Blocker del jugador va a derrotar al atacante del Bot, el Bot puede responder
- * jugando Safety Override (CP-112) o Floor It! (CP-036) antes de resolver el choque.
- */
-function tryBotCounterReactionQuickOnBlock(gameState, attackerUnit, playerBlocker) {
-  const bot = gameState?.bot;
-  const player = gameState?.player;
-  if (!bot || !player || !attackerUnit || !playerBlocker) return null;
-  const cap = getBotMaxCapacity(bot);
-  if (cap <= 0) return null;
-
-  const botPow = getEffectiveFightPower(attackerUnit, bot, playerBlocker, true).power;
-  const blkPow = getEffectiveFightPower(playerBlocker, player, attackerUnit, false).power;
-  const botLoses = (isJohnnyUnit(playerBlocker) && isCorpoUnit(attackerUnit)) || (!isJohnnyUnit(attackerUnit) && blkPow > botPow);
-  const gap = blkPow - botPow;
-
-  // 1. Floor It! si -1 fuerza salva al atacante o fuerza empate letal contra un Blocker peligroso
-  if (gap === 0 || gap === 1) {
-    const floorIt = (bot.hand || []).find(
-      (c) => resolveCardId(c) === 'CP-036' && getEffectiveCardCost(c, bot, gameState) <= cap
-    );
-    if (floorIt) {
-      const cost = getEffectiveCardCost(floorIt, bot, gameState);
-      const snap = captureBotActionSnapshot(gameState);
-      botPrepareEddies(bot, cost, null, gameState);
-      const res = playCard(gameState, 'bot', floorIt.instanceId);
-      if (res.success) {
-        recordBotActionArrows(snap, gameState, {
-          actionType: 'PROGRAM',
-          card: floorIt,
-          sourceAnchor: ['bot-trash', 'bot-pill']
-        });
-        gameState.actionLog.unshift(
-          `⚡ [CONTRA-REACCIÓN RIVAL] El rival responde a tu bloqueo jugando "${floorIt.name}"!`
-        );
-        return floorIt;
-      }
-    }
-  }
-
-  // 2. Safety Override si el Bot pierde el combate y el Blocker rival merece caer también
-  if (
-    botLoses &&
-    !bot.safetyOverrideActive &&
-    !playerBlocker.cannotBeDefeatedThisTurn &&
-    (blkPow >= 4 || getUnitStrategicValue(playerBlocker) >= 7)
-  ) {
-    const safety = (bot.hand || []).find(
-      (c) => resolveCardId(c) === 'CP-112' && getEffectiveCardCost(c, bot, gameState) <= cap
-    );
-    if (safety) {
-      const cost = getEffectiveCardCost(safety, bot, gameState);
-      const snap = captureBotActionSnapshot(gameState);
-      botPrepareEddies(bot, cost, null, gameState);
-      const res = playCard(gameState, 'bot', safety.instanceId);
-      if (res.success) {
-        recordBotActionArrows(snap, gameState, {
-          actionType: 'PROGRAM',
-          card: safety,
-          sourceAnchor: ['bot-trash', 'bot-pill']
-        });
-        gameState.actionLog.unshift(
-          `⚡ [CONTRA-REACCIÓN RIVAL] El rival responde a tu Blocker "${playerBlocker.name}" activando "${safety.name}"!`
-        );
-        return safety;
-      }
-    }
-  }
-
-  return null;
-}
+// Nota (Regla oficial 9.7 & 9.7.1 - React Step): solo el jugador DEFENSOR puede tomar reacciones
+// durante el React Step de un ataque; el atacante no puede jugar cartas [Quick] en respuesta a un Blocker.
 
 // =========================================================================
 // 2. TURNO PRINCIPAL DEL BOT (IA TÁCTICA v2)
@@ -2278,8 +2208,6 @@ export async function resolvePendingAttackAndContinueBot(gameState, updateCallba
             executeCardSpentTriggers(gameState, 'player', blocker);
             executeBlockerUsedTrigger(gameState, 'player', blocker);
           }
-          // Contra-reacción Quick del Bot ante el Blocker del jugador (Safety Override / Floor It!)
-          tryBotCounterReactionQuickOnBlock(gameState, attackerUnit, blocker);
           resolveFight(gameState, 'bot', attackerUnit, 'player', blocker);
         }
       } else {
@@ -2288,12 +2216,6 @@ export async function resolvePendingAttackAndContinueBot(gameState, updateCallba
         attackRivalGigs(gameState, 'bot', attackerUnit.instanceId, null, optimalDice);
       }
     } else if (reaction.targetType === 'UNIT') {
-      const activeBlocker = reaction.blockerUnitId
-        ? (player.field || []).find((u) => u.instanceId === reaction.blockerUnitId)
-        : null;
-      if (activeBlocker) {
-        tryBotCounterReactionQuickOnBlock(gameState, attackerUnit, activeBlocker);
-      }
       fightRivalUnit(
         gameState,
         'bot',
