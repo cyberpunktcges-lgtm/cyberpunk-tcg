@@ -5525,14 +5525,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
   };
 
-  // Capturar snapshot ligero por cada cambio de turno para el Visor de Replay (Fase 5)
+  // Capturar snapshot ligero por turno + keyframes visuales (~300 bytes/frame) para el Replay Visual jugada a jugada
   useEffect(() => {
     if (!gameState || gameState.isSpectator || gameState.isTutorial) return;
     const mId = gameState.matchId || `live_${gameState.roomCode || 'local'}`;
     if (matchTurnSnapshotsRef.current.matchId !== mId) {
-      matchTurnSnapshotsRef.current = { matchId: mId, snapshots: [] };
+      matchTurnSnapshotsRef.current = { matchId: mId, snapshots: [], visualFrames: [], lastLogLen: -1 };
     }
-    const snaps = matchTurnSnapshotsRef.current.snapshots;
+    const store = matchTurnSnapshotsRef.current;
+    const snaps = store.snapshots;
+    const frames = store.visualFrames || (store.visualFrames = []);
     const tNum = Number(gameState.turnNumber) || 1;
     const actP = gameState.activePlayer === 'bot' ? 'bot' : 'player';
     const nextSnap = {
@@ -5552,10 +5554,61 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     } else {
       snaps.push(nextSnap);
     }
+
+    // Capturar keyframe visual compacto cuando avanza el registro de acciones o termina la partida
+    const logLen = (gameState.actionLog || []).length;
+    const topLog = String((gameState.actionLog || [])[0] || '');
+    const isNoiseLog =
+      topLog.startsWith('// ====') ||
+      topLog.includes('Elige un dado de tu Fixer') ||
+      topLog.includes('Esperando respuesta de');
+    if ((logLen !== store.lastLogLen || gameState.isGameOver) && !isNoiseLog) {
+      store.lastLogLen = logLen;
+      const packUnit = (u) => ({
+        id: String(u?.id || u?.cardId || ''),
+        p: Number(u?.currentPower ?? u?.parsedPower ?? 0) || 0,
+        sp: u?.isSpent ? 1 : 0,
+        g: (u?.gear || []).map((g) => String(g?.id || g?.cardId || '')).filter(Boolean)
+      });
+      const packLegend = (l) => ({
+        id: String(l?.id || l?.cardId || ''),
+        u: l?.isFaceUp ? 1 : 0,
+        sp: l?.isSpent ? 1 : 0,
+        f: l?.isOnField ? 1 : 0
+      });
+      const packGig = (g) => ({
+        d: String(g?.die || 'd6'),
+        v: Number(g?.value) || 1,
+        s: g?.stolenFromOpponent ? 1 : 0
+      });
+      const frame = {
+        t: tNum,
+        ap: actP === 'bot' ? 'b' : 'p',
+        ev: topLog.slice(0, 150) || `Turno ${tNum}`,
+        pg: (gameState.player?.gigs || []).map(packGig),
+        bg: (gameState.bot?.gigs || []).map(packGig),
+        pf: (gameState.player?.field || []).map(packUnit),
+        bf: (gameState.bot?.field || []).map(packUnit),
+        pl: (gameState.player?.legends || []).slice(0, 3).map(packLegend),
+        bl: (gameState.bot?.legends || []).slice(0, 3).map(packLegend),
+        pe: (gameState.player?.eddies || []).length,
+        be: (gameState.bot?.eddies || []).length,
+        ph: (gameState.player?.hand || []).length,
+        bh: (gameState.bot?.hand || []).length,
+        pt: (gameState.player?.trash || []).length,
+        bt: (gameState.bot?.trash || []).length
+      };
+      const prevF = frames[frames.length - 1];
+      if (!prevF || prevF.ev !== frame.ev || prevF.pf.length !== frame.pf.length || prevF.bf.length !== frame.bf.length || prevF.pg.length !== frame.pg.length || prevF.bg.length !== frame.bg.length) {
+        frames.push(frame);
+        if (frames.length > 75) frames.shift();
+      }
+    }
   }, [
     gameState?.matchId,
     gameState?.turnNumber,
     gameState?.activePlayer,
+    gameState?.actionLog?.length,
     gameState?.player?.gigs?.length,
     gameState?.bot?.gigs?.length,
     gameState?.isGameOver
@@ -5597,6 +5650,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       matchTurnSnapshotsRef.current.matchId === (gameState.matchId || `live_${gameState.roomCode || 'local'}`)
         ? [...matchTurnSnapshotsRef.current.snapshots]
         : [];
+    const visualFrames =
+      matchTurnSnapshotsRef.current.matchId === (gameState.matchId || `live_${gameState.roomCode || 'local'}`)
+        ? [...(matchTurnSnapshotsRef.current.visualFrames || [])]
+        : [];
 
     saveUserMatchHistory(currentUser?.uid || null, {
       id: mId,
@@ -5615,7 +5672,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       opponentLegends: (gameState.bot?.legends || []).slice(0, 3),
       roomCode: gameState.isPvp ? pvpRoomCode || null : null,
       actionLog: gameState.actionLog || [],
-      turnSnapshots: snapshots
+      turnSnapshots: snapshots,
+      visualFrames
     }).catch(() => {});
   }, [gameState?.isGameOver, gameState?.winner, gameState?.matchId]);
 
@@ -14905,11 +14963,13 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         />
       )}
 
-      {/* Modal de Historial de Partidas, Replays y Estadísticas por Mazo */}
+      {/* Modal de Historial de Partidas, Replays Visuales y Estadísticas por Mazo */}
       <CyberMatchHistoryModal
         isOpen={showMatchHistoryModal}
         onClose={() => setShowMatchHistoryModal(false)}
         currentUser={currentUser}
+        initialCards={initialCards}
+        onInspectCard={(c) => setInspectedCard(c)}
       />
 
       {/* Modal de Reporte de Fallos Beta con Caja Negra Automática */}

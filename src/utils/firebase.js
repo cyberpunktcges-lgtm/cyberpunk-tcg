@@ -290,7 +290,7 @@ export async function saveUserTowerProgress(userId, towerSave = {}) {
 // =========================================================================
 
 const MATCH_HISTORY_LOCAL_PREFIX = 'cp_sim_match_history_';
-const MAX_LOCAL_HISTORY = 60;
+const MAX_LOCAL_HISTORY = 25;
 
 function readLocalMatchHistory(userId) {
   if (typeof window === 'undefined') return [];
@@ -360,6 +360,25 @@ export async function saveUserMatchHistory(userId, matchRecord = {}) {
           playerFieldCount: Number(s?.playerFieldCount) || 0,
           oppFieldCount: Number(s?.oppFieldCount) || 0,
           playerHandCount: Number(s?.playerHandCount) || 0
+        }))
+      : [],
+    visualFrames: Array.isArray(matchRecord.visualFrames)
+      ? matchRecord.visualFrames.slice(-75).map((f) => ({
+          t: Number(f?.t) || 1,
+          ap: f?.ap === 'b' ? 'b' : 'p',
+          ev: String(f?.ev || '').slice(0, 150),
+          pg: Array.isArray(f?.pg) ? f.pg.slice(0, 10).map((g) => ({ d: String(g?.d || 'd6'), v: Number(g?.v) || 1, s: g?.s ? 1 : 0 })) : [],
+          bg: Array.isArray(f?.bg) ? f.bg.slice(0, 10).map((g) => ({ d: String(g?.d || 'd6'), v: Number(g?.v) || 1, s: g?.s ? 1 : 0 })) : [],
+          pf: Array.isArray(f?.pf) ? f.pf.slice(0, 10).map((u) => ({ id: String(u?.id || ''), p: Number(u?.p) || 0, sp: u?.sp ? 1 : 0, g: Array.isArray(u?.g) ? u.g.slice(0, 6).map((x) => String(x || '')) : [] })) : [],
+          bf: Array.isArray(f?.bf) ? f.bf.slice(0, 10).map((u) => ({ id: String(u?.id || ''), p: Number(u?.p) || 0, sp: u?.sp ? 1 : 0, g: Array.isArray(u?.g) ? u.g.slice(0, 6).map((x) => String(x || '')) : [] })) : [],
+          pl: Array.isArray(f?.pl) ? f.pl.slice(0, 3).map((l) => ({ id: String(l?.id || ''), u: l?.u ? 1 : 0, sp: l?.sp ? 1 : 0, f: l?.f ? 1 : 0 })) : [],
+          bl: Array.isArray(f?.bl) ? f.bl.slice(0, 3).map((l) => ({ id: String(l?.id || ''), u: l?.u ? 1 : 0, sp: l?.sp ? 1 : 0, f: l?.f ? 1 : 0 })) : [],
+          pe: Number(f?.pe) || 0,
+          be: Number(f?.be) || 0,
+          ph: Number(f?.ph) || 0,
+          bh: Number(f?.bh) || 0,
+          pt: Number(f?.pt) || 0,
+          bt: Number(f?.bt) || 0
         }))
       : []
   };
