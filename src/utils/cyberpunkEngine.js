@@ -1003,6 +1003,63 @@ export function payEddieCostWithAutoTap(playerState, amount, excludedCardInstanc
 }
 
 /**
+ * Paga un coste en Eddies usando primero los flotantes (floatingEddies), luego cartas de la Zona de Eddies
+ * y, si aún falta coste, girando Leyendas listas en la Zona de Leyendas (priorizando boca abajo sin Gear,
+ * luego boca abajo, luego boca arriba sin Gear, y disparando sus triggers de giro).
+ */
+export function payEddieCostIncludingLegends(state, playerKey, amount, excludedCardInstanceId = null) {
+  const p = state?.[playerKey];
+  if (!p) return false;
+  const cost = Math.max(0, Number(amount) || 0);
+  if (cost === 0) return true;
+
+  if (getSpendableEddiesExcludingCard(p, excludedCardInstanceId) < cost) return false;
+
+  let needed = cost;
+  const floating = p.floatingEddies || 0;
+  if (floating > 0) {
+    const usedFloat = Math.min(floating, needed);
+    p.floatingEddies = floating - usedFloat;
+    needed -= usedFloat;
+  }
+
+  if (needed > 0) {
+    const readyEddies = (p.eddies || []).filter(
+      (e) => !e.isSpent && e.instanceId !== excludedCardInstanceId
+    );
+    for (const ed of readyEddies) {
+      if (needed <= 0) break;
+      ed.isSpent = true;
+      needed--;
+    }
+  }
+
+  if (needed > 0) {
+    const readyLegends = (p.legends || []).filter(
+      (l) => !l.isSpent && !l.isOnField && !l.isRemovedFromGame && l.instanceId !== excludedCardInstanceId
+    );
+    readyLegends.sort((a, b) => {
+      const scoreA = (a.isFaceUp ? 2 : 0) + ((a.gear || []).length > 0 ? 1 : 0);
+      const scoreB = (b.isFaceUp ? 2 : 0) + ((b.gear || []).length > 0 ? 1 : 0);
+      return scoreA - scoreB;
+    });
+    for (const leg of readyLegends) {
+      if (needed <= 0) break;
+      leg.isSpent = true;
+      const slotNum = (p.legends || []).findIndex((l) => l.instanceId === leg.instanceId) + 1;
+      const legLabel = leg.isFaceUp ? `"${leg.name}"` : `Leyenda #${slotNum} (boca abajo)`;
+      (state.actionLog = state.actionLog || []).unshift(
+        `👑 ${p.name} gira su ${legLabel} para pagar 1 €$.`
+      );
+      executeCardSpentTriggers(state, playerKey, leg);
+      needed--;
+    }
+  }
+
+  return needed === 0;
+}
+
+/**
  * Calcula el coste efectivo actual de una carta aplicando todos los descuentos oficiales activos
  * (ej: Alt Cunningham CP-008, Carnage at the Colosseum CP-016, Nocturne Op55N1 CP-085,
  *  MaxTac Heavy CP-071, Octant CP-086, Trauma Team CP-131, Zetatech Berserk CP-150, Viktor CP-140).

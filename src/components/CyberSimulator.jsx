@@ -123,6 +123,7 @@ import {
   getTotalAvailableEddies,
   spendEddies,
   payEddieCostWithAutoTap,
+  payEddieCostIncludingLegends,
   getEffectiveCardCost,
   sellCardForEddies,
   playCard,
@@ -2038,7 +2039,31 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     });
   };
 
-  // Confirmar pago manual: gira exactamente los Eddies/Leyendas elegidos y ejecuta la acción (Carta, Call Leyenda o Go Solo)
+  // Ejecuta un Programa recuperado de la Basura mediante Alt Cunningham (tras haber pagado su coste)
+  const resolveAltCunninghamTrashProgramPlay = (pKey, selected, finalCost) => {
+    const p = gameState[pKey];
+    if (!p || !selected) return;
+    const tIdx = (p.trash || []).findIndex((tc) => tc.instanceId === selected.instanceId);
+    if (tIdx !== -1) p.trash.splice(tIdx, 1);
+
+    if (p.altCunninghamDiscountStacks || p.altCunninghamProgramDiscount) {
+      delete p.altCunninghamDiscountStacks;
+      delete p.altCunninghamProgramDiscount;
+    }
+
+    p.programsPlayedThisTurn = (p.programsPlayedThisTurn || 0) + 1;
+    executeProgramEffect(gameState, pKey, selected);
+
+    if (!p.deck) p.deck = [];
+    p.deck.push(selected);
+
+    triggerCardPlayVisuals(gameState, { card: selected, destination: 'BOTTOM_DECK', badge: '🌐 ALT · AL FONDO DEL MAZO' });
+    gameState.actionLog.unshift(
+      `🌐 [Alt Cunningham] Has jugado "${selected.name}" desde la Basura pagando ${finalCost} €$ y ha sido colocada en el FONDO de tu mazo.`
+    );
+  };
+
+  // Confirmar pago manual: gira exactamente los Eddies/Leyendas elegidos y ejecuta la acción (Carta, Call Leyenda, Go Solo o Programa de Alt)
   const confirmManualPayment = () => {
     if (!pendingManualPayment || !gameState) return;
     const {
@@ -2048,6 +2073,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       legendInstanceId,
       isGoSolo = true,
       cost,
+      playerKey: payPlayerKey = 'player',
+      card: pendingCard,
       selectedSources = []
     } = pendingManualPayment;
     const totalReady = (gameState.player?.floatingEddies || 0) + selectedSources.length;
@@ -2061,6 +2088,19 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       }
     }
     setPendingManualPayment(null);
+
+    if (actionKind === 'ALT_TRASH_PROGRAM') {
+      const pKey = payPlayerKey || 'player';
+      const p = gameState[pKey];
+      const trashProg =
+        (p?.trash || []).find((tc) => tc.instanceId === cardInstanceId) || pendingCard;
+      if (p && trashProg && (p.floatingEddies || 0) >= cost) {
+        p.floatingEddies = Math.max(0, (p.floatingEddies || 0) - cost);
+        resolveAltCunninghamTrashProgramPlay(pKey, trashProg, cost);
+      }
+      setGameState({ ...gameState });
+      return;
+    }
 
     if (actionKind === 'CALL_LEGEND') {
       const leg = (gameState.player?.legends || []).find((l) => l.instanceId === legendInstanceId);
@@ -2987,12 +3027,34 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
 
     if (choice.type === 'ALT_CUNNINGHAM_PLAY_TRASH_PROGRAM') {
-      const p = gameState[choice.playerKey || 'player'];
+      const pKey = choice.playerKey || 'player';
+      const p = gameState[pKey];
       const selected = (choice.cards || []).find((c) => selectedCardIds.includes(c.instanceId));
+      const choiceSnapshot = { ...choice, selectedIds: [] };
       clearOrAdvanceCardChoice();
       if (selected) {
         const finalCost = getEffectiveCardCost(selected, p, gameState);
-        const paid = payEddieCostWithAutoTap(p, finalCost, null);
+        // En modo pago manual (✋ MAN), abrir la barra interactiva PAY X €$ para elegir Eddies/Leyendas
+        if (
+          pKey === 'player' &&
+          !autoPayEddies &&
+          (p.floatingEddies || 0) < finalCost &&
+          getTotalAvailableEddies(p) >= finalCost
+        ) {
+          setPendingManualPayment({
+            actionKind: 'ALT_TRASH_PROGRAM',
+            playerKey: pKey,
+            cardInstanceId: selected.instanceId,
+            card: selected,
+            cost: finalCost,
+            selectedSources: [],
+            restoreCardChoice: choiceSnapshot
+          });
+          setGameState({ ...gameState });
+          return;
+        }
+        // En modo AUTO (o si ya hay suficientes flotantes), pagar usando Eddies + Leyendas listas
+        const paid = payEddieCostIncludingLegends(gameState, pKey, finalCost, null);
         if (!paid) {
           setHolocall({
             title: 'EDDIES INSUFICIENTES',
@@ -3003,24 +3065,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           setGameState({ ...gameState });
           return;
         }
-        const tIdx = (p.trash || []).findIndex((tc) => tc.instanceId === selected.instanceId);
-        if (tIdx !== -1) p.trash.splice(tIdx, 1);
-
-        if (p.altCunninghamDiscountStacks || p.altCunninghamProgramDiscount) {
-          delete p.altCunninghamDiscountStacks;
-          delete p.altCunninghamProgramDiscount;
-        }
-
-        p.programsPlayedThisTurn = (p.programsPlayedThisTurn || 0) + 1;
-        executeProgramEffect(gameState, choice.playerKey || 'player', selected);
-
-        if (!p.deck) p.deck = [];
-        p.deck.push(selected);
-
-        triggerCardPlayVisuals(gameState, { card: selected, destination: 'BOTTOM_DECK', badge: '🌐 ALT · AL FONDO DEL MAZO' });
-        gameState.actionLog.unshift(
-          `🌐 [Alt Cunningham] Has jugado "${selected.name}" desde la Basura pagando ${finalCost} €$ y ha sido colocada en el FONDO de tu mazo.`
-        );
+        resolveAltCunninghamTrashProgramPlay(pKey, selected, finalCost);
       }
       setGameState({ ...gameState });
       return;
@@ -3508,7 +3553,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     // CP-050: Jackie Welles // Mama's Favorite (pagar 1 €$ y sacrificar a Jackie para salvar unidad derrotada)
     if (optionId === 'JACKIE_MAMA_SACRIFICE') {
       const savedUnit = choice.unitToSave;
-      const paid = payEddieCostWithAutoTap(p, 1, choice.jackieLegendInstanceId) || payEddieCostWithAutoTap(p, 1, null);
+      const pKey = choice.playerKey || 'player';
+      const paid =
+        payEddieCostIncludingLegends(gameState, pKey, 1, choice.jackieLegendInstanceId) ||
+        payEddieCostIncludingLegends(gameState, pKey, 1, null);
       if (paid && savedUnit) {
         if (!p.trash) p.trash = [];
         if (!p.removedFromGame) p.removedFromGame = [];
@@ -12491,6 +12539,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             ? 'Haz clic en 1 Eddie o Leyenda iluminado abajo para hacer CALL a tu Leyenda.'
             : pendingManualPayment.actionKind === 'GO_SOLO'
             ? `Haz clic en ${needed} Eddie(s) o Leyenda(s) iluminados abajo para activar GO SOLO con ${pendingManualPayment.card?.name}.`
+            : pendingManualPayment.actionKind === 'ALT_TRASH_PROGRAM'
+            ? `Haz clic en ${needed} Eddie(s) o Leyenda(s) iluminados abajo para jugar ${pendingManualPayment.card?.name} desde tu Basura.`
             : `Haz clic en ${needed} Eddie(s) o Leyenda(s) iluminados abajo para jugar ${pendingManualPayment.card?.name}.`;
         return (
           <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[55] w-[92vw] max-w-xl pointer-events-auto font-mono select-none">
@@ -12507,7 +12557,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 )}
                 <div className="min-w-0">
                   <span className="text-xs font-black uppercase text-[#FCEE0A] tracking-wider block">
-                    PAY {needed} €${' '}{pendingManualPayment.actionKind === 'CALL_LEGEND' ? '• CALL LEYENDA' : pendingManualPayment.actionKind === 'GO_SOLO' ? '• GO SOLO' : ''}
+                    PAY {needed} €${' '}
+                    {pendingManualPayment.actionKind === 'CALL_LEGEND'
+                      ? '• CALL LEYENDA'
+                      : pendingManualPayment.actionKind === 'GO_SOLO'
+                      ? '• GO SOLO'
+                      : pendingManualPayment.actionKind === 'ALT_TRASH_PROGRAM'
+                      ? '• ALT BASURA'
+                      : ''}
                   </span>
                   <p className="text-[11px] text-gray-300 font-sans truncate">
                     {actionPrompt}
@@ -12521,7 +12578,14 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setPendingManualPayment(null)}
+                  onClick={() => {
+                    const restore = pendingManualPayment.restoreCardChoice;
+                    setPendingManualPayment(null);
+                    if (restore && gameState) {
+                      gameState.pendingCardChoice = restore;
+                      setGameState({ ...gameState });
+                    }
+                  }}
                   className="px-2.5 py-1.5 bg-black border border-gray-700 hover:border-white text-gray-300 hover:text-white text-[10px] font-bold uppercase rounded-sm cursor-pointer"
                 >
                   CANCEL

@@ -149,8 +149,8 @@ export const ACTIVATED_ABILITIES_CONFIG = {
       },
       execute: (state, playerKey, card) => {
         const p = state[playerKey];
-        // Pagar 1 Eddie de activación sin girar a Alt, luego girar a Alt
-        const paid = payEddieCostWithAutoTap(p, 1, card.instanceId);
+        // Pagar 1 Eddie de activación sin girar a Alt (usando Eddies u otra Leyenda lista), luego girar a Alt
+        const paid = payOneEddieForActivatedAbility(state, playerKey, card.instanceId);
         if (!paid) return { success: false, reason: 'No tienes 1 €$ adicional para activar a Alt Cunningham.' };
         card.isSpent = true;
 
@@ -266,9 +266,9 @@ export const ACTIVATED_ABILITIES_CONFIG = {
       },
       execute: (state, playerKey, card) => {
         const p = state[playerKey];
-        const paid = payEddieCostWithAutoTap(p, 1, card.instanceId);
+        const paid = payOneEddieForActivatedAbility(state, playerKey, card.instanceId);
         if (!paid) {
-          return { success: false, reason: 'Gira primero 1 Eddie o Leyenda para tener 1 €$ en reserva antes de activar a Dum Dum.' };
+          return { success: false, reason: 'Necesitas al menos 1 €$ adicional (sin contar a Dum Dum) para activar a Dum Dum.' };
         }
         card.isSpent = true;
 
@@ -327,9 +327,9 @@ export const ACTIVATED_ABILITIES_CONFIG = {
       execute: (state, playerKey, card) => {
         const p = state[playerKey];
         const opp = state[playerKey === 'player' ? 'bot' : 'player'];
-        const paid = payEddieCostWithAutoTap(p, 1, card.instanceId);
+        const paid = payOneEddieForActivatedAbility(state, playerKey, card.instanceId);
         if (!paid) {
-          return { success: false, reason: 'Gira primero 1 Eddie o Leyenda para tener 1 €$ en reserva antes de activar a Evelyn.' };
+          return { success: false, reason: 'Necesitas al menos 1 €$ adicional (sin contar a Evelyn) para activar a Evelyn.' };
         }
         card.isSpent = true;
 
@@ -386,9 +386,9 @@ export const ACTIVATED_ABILITIES_CONFIG = {
       },
       execute: (state, playerKey, card) => {
         const p = state[playerKey];
-        const paid = payEddieCostWithAutoTap(p, 1, card.instanceId);
+        const paid = payOneEddieForActivatedAbility(state, playerKey, card.instanceId);
         if (!paid) {
-          return { success: false, reason: 'Gira primero 1 Eddie o Leyenda para tener 1 €$ en reserva antes de activar a Takemura.' };
+          return { success: false, reason: 'Necesitas al menos 1 €$ adicional (sin contar a Takemura) para activar a Takemura.' };
         }
         card.isSpent = true;
 
