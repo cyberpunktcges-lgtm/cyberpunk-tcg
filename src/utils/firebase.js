@@ -606,7 +606,12 @@ export async function recordLeaderboardMatch(userId, profileMeta = {}, matchResu
     localStorage.setItem(`cp_ranking_${userId}_${currentSeasonId}`, JSON.stringify(payload));
   } catch {}
 
-  await setDoc(ref, payload, { merge: true });
+  // Si es la primera partida de la nueva temporada, sobrescribir completamente para limpiar datos de temporadas previas
+  if (existing) {
+    await setDoc(ref, payload, { merge: true });
+  } else {
+    await setDoc(ref, payload);
+  }
   return { ...calc, savedProfile: payload };
 }
 
@@ -665,7 +670,12 @@ export async function recordLeaderboardTowerConquest(userId, profileMeta = {}, c
     localStorage.setItem(`cp_ranking_${userId}_${currentSeasonId}`, JSON.stringify(payload));
   } catch {}
 
-  await setDoc(ref, payload, { merge: true });
+  // Si es la primera partida de la nueva temporada, sobrescribir completamente para limpiar datos de temporadas previas
+  if (existing) {
+    await setDoc(ref, payload, { merge: true });
+  } else {
+    await setDoc(ref, payload);
+  }
   return { ...calc, savedProfile: payload };
 }
 

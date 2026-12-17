@@ -1324,7 +1324,8 @@ export default function CyberpunkPortal({
       badge: `${allCards.length}`
     },
     { id: 'mazos', name: 'Mazos', href: '/mazos', icon: Layers, badge: 'META' },
-    { id: 'torneos', name: 'Torneos', href: '/torneos', icon: Trophy }
+    { id: 'torneos', name: 'Torneos', href: '/torneos', icon: Trophy },
+    { id: 'simulador', name: 'Simulador', href: '/simulador', icon: Swords, badge: 'PLAY', highlight: true }
   ];
 
   // Categorías únicas de noticias
@@ -2566,6 +2567,8 @@ export default function CyberpunkPortal({
                       className={`group flex items-center gap-1.5 px-3 py-2 text-[11px] xl:text-xs font-mono font-bold tracking-wider uppercase whitespace-nowrap transition-all duration-200 rounded-none border ${
                         isActive
                           ? 'bg-[#FCEE0A] text-[#070a10] border-[#FCEE0A] shadow-[0_0_15px_rgba(252,238,10,0.45)]'
+                          : item.highlight
+                          ? 'bg-[#00F0FF]/12 text-[#00F0FF] border-[#00F0FF]/70 hover:bg-[#FCEE0A] hover:text-[#070a10] hover:border-[#FCEE0A] shadow-[0_0_14px_rgba(0,240,255,0.28)]'
                           : 'bg-[#000000]/70 text-gray-200 border-gray-800 hover:border-[#00F0FF] hover:text-[#00F0FF] hover:shadow-[0_0_15px_rgba(0,240,255,0.35)]'
                       }`}
                     >
@@ -2577,6 +2580,8 @@ export default function CyberpunkPortal({
                           className={`ml-0.5 px-1.5 py-0.5 text-[9px] font-mono font-black rounded-none ${
                             isActive
                               ? 'bg-[#070a10] text-[#FCEE0A]'
+                              : item.highlight
+                              ? 'bg-[#FCEE0A] text-[#070a10] group-hover:bg-[#070a10] group-hover:text-[#FCEE0A]'
                               : 'bg-[#FF003C] text-white'
                           }`}
                         >
@@ -2686,6 +2691,8 @@ export default function CyberpunkPortal({
                       className={`flex items-center justify-between px-4 py-3 text-xs font-mono font-bold uppercase border rounded-none ${
                         isActive
                           ? 'bg-[#FCEE0A] text-[#070a10] border-[#FCEE0A]'
+                          : item.highlight
+                          ? 'bg-[#00F0FF]/12 text-[#00F0FF] border-[#00F0FF]/70 hover:bg-[#FCEE0A] hover:text-[#070a10]'
                           : 'bg-[#070a10] text-gray-200 border-gray-800 hover:border-[#00F0FF]'
                       }`}
                     >
@@ -2694,7 +2701,11 @@ export default function CyberpunkPortal({
                         {item.name}
                       </span>
                       {item.badge && (
-                        <span className="px-2 py-0.5 text-[10px] bg-[#FF003C] text-white font-black rounded-none">
+                        <span
+                          className={`px-2 py-0.5 text-[10px] font-black rounded-none ${
+                            item.highlight ? 'bg-[#FCEE0A] text-[#070a10]' : 'bg-[#FF003C] text-white'
+                          }`}
+                        >
                           {item.badge}
                         </span>
                       )}

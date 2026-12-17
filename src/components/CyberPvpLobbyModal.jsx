@@ -13,9 +13,11 @@ import {
   LogOut,
   ShieldAlert,
   Minus,
-  Maximize2
+  Maximize2,
+  Award
 } from 'lucide-react';
 import CyberPvpChat from './CyberPvpChat.jsx';
+import { getBetaFounderBadge } from '../utils/rankingSystem.js';
 import {
   createPvpRoom,
   joinPvpRoom,
@@ -1327,8 +1329,22 @@ export default function CyberPvpLobbyModal({
                                 </div>
                               )}
                               <div className="min-w-0">
-                                <div className="text-xs font-black text-white truncate">
-                                  {u.name} {isSelf ? '(Tú)' : ''}
+                                <div className="text-xs font-black text-white truncate flex items-center gap-1.5">
+                                  <span className="truncate">
+                                    {u.name} {isSelf ? '(Tú)' : ''}
+                                  </span>
+                                  {(() => {
+                                    const fb = getBetaFounderBadge(u.uid, u.name);
+                                    return fb ? (
+                                      <span
+                                        className="px-1.5 py-0.5 bg-[#FCEE0A]/15 border border-[#FCEE0A]/80 text-[#FCEE0A] text-[8px] font-black rounded-sm inline-flex items-center gap-0.5 shrink-0"
+                                        title={`Insignia Especial · ${fb.badgeTitle}`}
+                                      >
+                                        <Award className="w-2.5 h-2.5" />
+                                        <span>{fb.badgeShort}</span>
+                                      </span>
+                                    ) : null;
+                                  })()}
                                 </div>
                                 <div className="text-[9px] text-gray-400 uppercase">
                                   {u.status === 'IN_ROOM'

@@ -779,7 +779,6 @@ function CyberDeckPile({
 // GESTIÓN DE PERSISTENCIA LOCAL (F5 / CERRAR Y REABRIR NAVEGADOR)
 // =========================================================================
 const CP_SIM_STORAGE_KEY = 'cp_sim_save';
-const CP_SIM_AUTH_KEY = 'cp_sim_auth';
 
 function loadSavedGame() {
   if (typeof window === 'undefined') return null;
@@ -810,11 +809,6 @@ function loadSavedGame() {
 export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Control de hidratación segura en el cliente (evita crash en React 19)
   const [isClient, setIsClient] = useState(false);
-
-  // Autenticación de la ALPHA (persiste entre sesiones en localStorage y sessionStorage)
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [passwordInput, setPasswordInput] = useState('');
-  const [authError, setAuthError] = useState(false);
 
   // Mazo seleccionado para Jugador y Bot (hidratado en vivo desde Firestore si hay cambios recientes en /admin)
   const [availableDecks, setAvailableDecks] = useState(() => initialCms.decks || []);
@@ -4846,14 +4840,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Inicialización segura en el cliente (evita hydration mismatch y render-loop en React 19)
   useEffect(() => {
     setIsClient(true);
-    try {
-      if (
-        sessionStorage.getItem(CP_SIM_AUTH_KEY) === 'true' ||
-        localStorage.getItem(CP_SIM_AUTH_KEY) === 'true'
-      ) {
-        setIsAuthenticated(true);
-      }
-    } catch {}
 
     const saved = loadSavedGame();
     if (saved && saved.gameState) {
@@ -5415,22 +5401,6 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       console.warn('Error al autoguardar en localStorage:', err);
     }
   }, [gameState, activePlayerDeck, activeBotDeck, seriesState, selectedPlayerDeckIdx, selectedBotDeckIdx, history]);
-
-  // Comprobar contraseña
-  const handleLogin = (e) => {
-    e.preventDefault();
-    if (passwordInput.trim().toLowerCase() === 'cyberpunk2077') {
-      setIsAuthenticated(true);
-      setAuthError(false);
-      try {
-        sessionStorage.setItem(CP_SIM_AUTH_KEY, 'true');
-        localStorage.setItem(CP_SIM_AUTH_KEY, 'true');
-      } catch {}
-      setShowLobby(true);
-    } else {
-      setAuthError(true);
-    }
-  };
 
   // Capturar snapshot ligero por turno + keyframes visuales (~300 bytes/frame) para el Replay Visual jugada a jugada
   useEffect(() => {
@@ -6030,94 +6000,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           </span>
         </div>
         <span className="text-[10px] text-gray-500 uppercase tracking-wider">
-          SISTEMA COMBATE ALPHA 1.0
+          SIMULADOR COMUNITARIO // TEMPORADA 1
         </span>
-      </div>
-    );
-  }
-
-  // Si no está autenticado, mostrar terminal de acceso
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#070a10] text-white flex items-center justify-center p-4 relative overflow-hidden font-mono">
-        <div
-          className="pointer-events-none fixed inset-0 z-0 bg-cover bg-[center_22%] opacity-[0.18] scale-[1.03] filter blur-[1px]"
-          style={{
-            backgroundImage:
-              "url('/images/pandart-studio-alt-cunningham-soulkiller-architect.webp')"
-          }}
-        />
-        <div className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#070a10]/80 via-[#070a10]/65 to-[#070a10]/95" />
-        <div
-          className="pointer-events-none fixed inset-0 z-0 opacity-15"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(13, 252, 235, 0.15) 1px, transparent 1px), linear-gradient(to bottom, rgba(252, 238, 10, 0.1) 1px, transparent 1px)',
-            backgroundSize: '40px 40px'
-          }}
-        />
-
-        <div
-          style={{ clipPath: CYBER_CLIP }}
-          className="max-w-md w-full bg-[#000000] border-2 border-[#0dfceb] p-8 shadow-[0_0_50px_rgba(13,252,235,0.35)] space-y-6 relative z-10"
-        >
-          <div className="flex items-center gap-3 border-b border-[#0dfceb]/30 pb-4">
-            <Lock className="w-6 h-6 text-[#FCEE0A]" />
-            <div>
-              <span className="text-[10px] text-[#0dfceb] uppercase tracking-widest block">
-                TERMINAL NETWATCH // NODO PRIVADO
-              </span>
-              <h1 className="text-xl font-black text-white uppercase">
-                SIMULADOR <span className="text-[#FCEE0A]">BETA</span>
-              </h1>
-            </div>
-          </div>
-
-          <p className="text-xs text-gray-400 leading-relaxed">
-            Área de pruebas interna para el motor de reglas y juego contra IA. Se requiere credencial de acceso para desbloquear el simulador.
-          </p>
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-[11px] text-gray-300 uppercase mb-1">
-                CONTRASEÑA DE ACCESO
-              </label>
-              <input
-                type="password"
-                required
-                autoFocus
-                value={passwordInput}
-                onChange={(e) => {
-                  setPasswordInput(e.target.value);
-                  setAuthError(false);
-                }}
-                placeholder="Ingresa la clave..."
-                className="w-full bg-[#070a10] border border-gray-700 focus:border-[#FCEE0A] px-4 py-2.5 text-white font-mono text-sm outline-none"
-              />
-            </div>
-
-            {authError && (
-              <div className="p-2.5 bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] text-xs flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Credencial incorrecta. Acceso denegado.</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              style={{ clipPath: CYBER_BUTTON }}
-              className="w-full py-3 bg-[#FCEE0A] hover:bg-[#0dfceb] text-[#070a10] font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all hover:shadow-[0_0_15px_rgba(13,252,235,0.4)]"
-            >
-              <Unlock className="w-4 h-4" />
-              <span>DESBLOQUEAR TERMINAL</span>
-            </button>
-          </form>
-
-          <div className="text-[10px] text-gray-500 border-t border-gray-900 pt-3 flex justify-between">
-            <span>SET 01 // WELCOME TO NIGHT CITY</span>
-            <span>BUILD 2026.11</span>
-          </div>
-        </div>
       </div>
     );
   }

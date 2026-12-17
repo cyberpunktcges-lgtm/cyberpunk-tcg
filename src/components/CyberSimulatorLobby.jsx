@@ -16,7 +16,8 @@ import {
   Edit3,
   Lock,
   BarChart3,
-  ChevronRight
+  ChevronRight,
+  Award
 } from 'lucide-react';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
 import CyberCookieBanner from './CyberCookieBanner.jsx';
@@ -24,6 +25,8 @@ import { AvatarDisplay } from './CyberDeckSelectorModal.jsx';
 import { getLeaderboardTop, saveUserTowerProgress } from '../utils/firebase.js';
 import {
   CURRENT_RANKING_SEASON,
+  BETA_FOUNDERS_HALL_OF_FAME,
+  getBetaFounderBadge,
   BOT_DIFFICULTY_LEVELS,
   getRankForPoints,
   getUnlockedBotDifficulty,
@@ -107,6 +110,7 @@ export default function CyberSimulatorLobby({
   const nextTowerRival = towerProgress.currentRival;
   const activeDiffMeta = getBotDifficultyMeta(selectedBotDifficulty);
   const publicNick = currentUser ? resolvePublicNickname(userProfile, currentUser) : 'Invitado';
+  const myFounderBadge = currentUser ? getBetaFounderBadge(currentUser.uid, publicNick) : null;
 
   const handleResetTowerClick = (e) => {
     if (e) e.stopPropagation();
@@ -212,8 +216,8 @@ export default function CyberSimulatorLobby({
               <span className="font-black text-sm sm:text-base uppercase tracking-[0.12em] text-white truncate">
                 CYBERPUNK TCG <span className="text-[#FCEE0A]">// SIMULADOR</span>
               </span>
-              <span className="hidden md:inline px-2 py-0.5 rounded-sm bg-[#FF003C]/20 border border-[#FF003C]/50 text-[#FF003C] text-[10px] font-black tracking-widest">
-                BETA
+              <span className="hidden md:inline px-2 py-0.5 rounded-sm bg-[#00FF9C]/15 border border-[#00FF9C]/50 text-[#00FF9C] text-[10px] font-black tracking-widest">
+                {CURRENT_RANKING_SEASON.label} · LIVE
               </span>
             </div>
           </div>
@@ -498,13 +502,25 @@ export default function CyberSimulatorLobby({
                           <AvatarDisplay avatar={av} fallbackType="player" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-black text-white uppercase truncate max-w-[160px] flex items-center gap-1.5">
+                          <div className="text-sm font-black text-white uppercase truncate max-w-[180px] flex items-center gap-1.5 flex-wrap">
                             <span className="truncate">{row.nickname || row.displayName || 'Netrunner'}</span>
                             {isMe && (
                               <span className="px-1.5 py-0.5 bg-[#0dfceb] text-black text-[10px] font-black rounded-sm">
                                 TÚ
                               </span>
                             )}
+                            {(() => {
+                              const fb = getBetaFounderBadge(row.userId, row.nickname || row.displayName);
+                              return fb ? (
+                                <span
+                                  className="px-1.5 py-0.5 bg-[#FCEE0A]/15 border border-[#FCEE0A]/80 text-[#FCEE0A] text-[9px] font-black rounded-sm inline-flex items-center gap-0.5"
+                                  title={`Insignia Especial · ${fb.badgeTitle}: Colaborador del testeo Beta`}
+                                >
+                                  <Award className="w-2.5 h-2.5 shrink-0" />
+                                  <span>{fb.badgeShort}</span>
+                                </span>
+                              ) : null;
+                            })()}
                             {(row.towerConquests || 0) > 0 && <span title="Torre Arasaka">🗼</span>}
                           </div>
                           <div className="text-xs text-gray-400">
@@ -537,8 +553,17 @@ export default function CyberSimulatorLobby({
                   <AvatarDisplay avatar={playerAvatar} fallbackType="player" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-base sm:text-lg font-black text-white uppercase truncate flex items-center gap-2">
+                  <div className="text-base sm:text-lg font-black text-white uppercase truncate flex items-center gap-2 flex-wrap">
                     <span>{publicNick}</span>
+                    {myFounderBadge && (
+                      <span
+                        className="px-2 py-0.5 bg-gradient-to-r from-[#FCEE0A]/25 to-[#0dfceb]/20 border border-[#FCEE0A] text-[#FCEE0A] text-[10px] font-black rounded inline-flex items-center gap-1 shadow-[0_0_12px_rgba(252,238,10,0.3)]"
+                        title={`Insignia Especial Permanente: ${myFounderBadge.badgeTitle} — Gracias por colaborar en el testeo de la Fase Beta`}
+                      >
+                        <Award className="w-3 h-3 shrink-0" />
+                        <span>{myFounderBadge.badgeTitle}</span>
+                      </span>
+                    )}
                     {myStreak >= 3 && (
                       <span className="px-2 py-0.5 bg-[#FF003C]/20 border border-[#FF003C] text-[#FF003C] text-xs font-black rounded flex items-center gap-1">
                         <Flame className="w-3.5 h-3.5" /> {myStreak}
@@ -628,6 +653,94 @@ export default function CyberSimulatorLobby({
             </div>
           </div>
         </div>
+
+        {/* Mención de Honor Permanente: Los 3 Pioneros de la Fase Beta */}
+        <section className="bg-gradient-to-r from-[#FCEE0A]/[0.07] via-[#080d17]/95 to-[#0dfceb]/[0.07] backdrop-blur-xl border border-[#FCEE0A]/35 rounded-xl p-5 space-y-4 shadow-[0_0_35px_rgba(252,238,10,0.08)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-lg bg-[#FCEE0A]/15 border border-[#FCEE0A]/70 flex items-center justify-center text-[#FCEE0A] shrink-0">
+                <Award className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-black uppercase tracking-wider text-white">
+                  MENCIÓN DE HONOR // <span className="text-[#FCEE0A]">PIONEROS DE LA FASE BETA</span>
+                </h3>
+                <p className="text-xs text-gray-300 font-sans">
+                  Reconocimiento especial a los 3 Netrunners del Ranking Beta que probaron el simulador, cazaron bugs y nos ayudaron a llegar al lanzamiento.
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded bg-[#FCEE0A]/15 border border-[#FCEE0A]/60 text-[#FCEE0A] text-[10px] font-black uppercase tracking-widest shrink-0">
+              ★ INSIGNIA ESPECIAL PERMANENTE
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {BETA_FOUNDERS_HALL_OF_FAME.map((founder) => {
+              const av = founder.avatarImage
+                ? { image: founder.avatarImage, name: founder.nickname }
+                : AVATARS.find((a) => a.id === founder.avatarId) || AVATARS[0];
+              return (
+                <div
+                  key={founder.userId}
+                  className="p-3.5 rounded-lg bg-black/65 border flex items-start gap-3 transition-transform hover:-translate-y-0.5"
+                  style={{ borderColor: `${founder.accentColor}66` }}
+                >
+                  <div className="relative shrink-0">
+                    <div
+                      className="w-12 h-12 rounded-lg bg-black border-2 overflow-hidden"
+                      style={{ borderColor: founder.accentColor }}
+                    >
+                      <AvatarDisplay avatar={av} fallbackType="player" />
+                    </div>
+                    <span
+                      className="absolute -top-2 -left-2 w-6 h-6 rounded-full text-[10px] font-black flex items-center justify-center shadow-lg"
+                      style={{
+                        backgroundColor: founder.accentColor,
+                        color: founder.rank === 3 ? '#ffffff' : '#05080f'
+                      }}
+                    >
+                      #{founder.rank}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-black text-white uppercase truncate">
+                        {founder.nickname}
+                      </span>
+                      {founder.towerConquests > 0 && (
+                        <span title="Conquistó los 11 pisos de la Torre Arasaka en Fase Beta">🗼</span>
+                      )}
+                    </div>
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-black uppercase rounded border"
+                      style={{
+                        color: founder.accentColor,
+                        borderColor: `${founder.accentColor}88`,
+                        backgroundColor: `${founder.accentColor}1c`
+                      }}
+                    >
+                      <Award className="w-3 h-3 shrink-0" />
+                      <span>{founder.badgeTitle}</span>
+                    </span>
+                    <div className="text-xs font-bold text-gray-200 pt-0.5">
+                      <span className="text-[#FCEE0A]">{founder.points} ⭐</span>
+                      <span className="text-gray-500 mx-1.5">·</span>
+                      <span className="text-[#00FF9C]">{founder.wins}V</span>
+                      <span className="text-gray-500">-</span>
+                      <span className="text-[#FF003C]">{founder.losses}D</span>
+                      <span className="text-gray-500 mx-1.5">·</span>
+                      <span className="text-gray-400">{founder.favoriteDeck}</span>
+                    </div>
+                    <p className="text-xs text-gray-400 font-sans leading-snug">
+                      {founder.honorNote}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </main>
 
       {/* Pie Legal y de Derechos de Autor (NO OFICIAL) */}

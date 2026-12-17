@@ -13,11 +13,14 @@ import {
   Sparkles,
   Swords,
   Edit3,
-  Check
+  Check,
+  Award
 } from 'lucide-react';
 import { getLeaderboardTop, updateUserPublicNickname } from '../utils/firebase.js';
 import {
   CURRENT_RANKING_SEASON,
+  BETA_FOUNDERS_HALL_OF_FAME,
+  getBetaFounderBadge,
   BOT_DIFFICULTY_LEVELS,
   ARASAKA_TOWER_CONQUEST_POINTS,
   getRankForPoints,
@@ -137,7 +140,13 @@ export default function CyberLeaderboardModal({
                 <h2 className="font-black text-sm sm:text-lg uppercase tracking-wider text-white truncate">
                   // NIGHT CITY // <span className="text-[#FCEE0A]">RANKING STREET CRED</span>
                 </h2>
-                <span className="px-2 py-0.5 bg-[#FF003C] text-white text-[9px] font-black uppercase tracking-widest shrink-0">
+                <span
+                  className={`px-2 py-0.5 text-[9px] font-black uppercase tracking-widest shrink-0 ${
+                    CURRENT_RANKING_SEASON.isBeta
+                      ? 'bg-[#FF003C] text-white'
+                      : 'bg-[#00FF9C] text-black'
+                  }`}
+                >
                   {CURRENT_RANKING_SEASON.label}
                 </span>
               </div>
@@ -169,13 +178,21 @@ export default function CyberLeaderboardModal({
           </div>
         </div>
 
-        {/* Aviso de Reinicio de Temporada Beta + Editor Rápido de Nick Público */}
+        {/* Aviso de Temporada + Editor Rápido de Nick Público */}
         <div className="mt-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
-          {CURRENT_RANKING_SEASON.isBeta && (
+          {CURRENT_RANKING_SEASON.isBeta ? (
             <div className="flex-1 px-3 py-1.5 bg-[#FF003C]/10 border border-[#FF003C]/40 rounded text-[10px] text-gray-200 flex items-center gap-2">
               <AlertTriangle className="w-3.5 h-3.5 text-[#FF003C] shrink-0" />
               <span>
                 <strong className="text-[#FCEE0A] uppercase">TEMPORADA BETA:</strong>{' '}
+                {CURRENT_RANKING_SEASON.resetNotice}
+              </span>
+            </div>
+          ) : (
+            <div className="flex-1 px-3 py-1.5 bg-[#00FF9C]/10 border border-[#00FF9C]/35 rounded text-[10px] text-gray-200 flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-[#00FF9C] shrink-0" />
+              <span>
+                <strong className="text-[#00FF9C] uppercase">{CURRENT_RANKING_SEASON.label}:</strong>{' '}
                 {CURRENT_RANKING_SEASON.resetNotice}
               </span>
             </div>
@@ -291,13 +308,13 @@ export default function CyberLeaderboardModal({
               Conectando con el servidor de Ranking de Night City...
             </div>
           ) : rows.length === 0 && !errorMsg ? (
-            <div className="text-center py-12 px-4 bg-black border border-dashed border-gray-800 rounded space-y-2">
+            <div className="text-center py-8 px-4 bg-black border border-dashed border-gray-800 rounded space-y-2">
               <Sparkles className="w-8 h-8 text-[#FCEE0A] mx-auto opacity-75" />
               <p className="text-sm font-black uppercase text-white">
-                ¡LA TABLA ESTÁ ABIERTA — SÉ EL PRIMER #1 DE NIGHT CITY!
+                ¡{CURRENT_RANKING_SEASON.label} INAUGURADA — SÉ EL PRIMER #1 DE NIGHT CITY!
               </p>
               <p className="text-xs text-gray-400 max-w-md mx-auto">
-                Termina tu primera partida contra el Bot con sesión iniciada para estrenar el Ranking de la Beta.
+                Los contadores del ranking se han reiniciado para el lanzamiento. Termina tu primera serie Ranked BO3 o conquista la Torre Arasaka para liderar la clasificación.
               </p>
             </div>
           ) : (
@@ -307,6 +324,7 @@ export default function CyberLeaderboardModal({
                 const rankMeta = getRankForPoints(row.points);
                 const botTier = getBotDifficultyMeta(row.unlockedBotLevel || 1);
                 const avatar = resolveAvatar(row);
+                const founderBadge = getBetaFounderBadge(row.userId, row.nickname || row.displayName);
 
                 const podiumBorder =
                   row.rank === 1
@@ -352,6 +370,15 @@ export default function CyberLeaderboardModal({
                           {isMe && (
                             <span className="px-1.5 py-0.2 bg-[#0dfceb] text-black text-[8px] font-black uppercase">
                               TÚ
+                            </span>
+                          )}
+                          {founderBadge && (
+                            <span
+                              className="px-1.5 py-0.5 bg-gradient-to-r from-[#FCEE0A]/25 to-[#0dfceb]/20 border border-[#FCEE0A] text-[#FCEE0A] text-[8px] sm:text-[9px] font-black uppercase flex items-center gap-0.5 shadow-[0_0_10px_rgba(252,238,10,0.35)]"
+                              title={`Insignia Especial · ${founderBadge.badgeTitle}: Colaborador del testeo Beta (${founderBadge.points} ⭐ · ${founderBadge.wins}V-${founderBadge.losses}D)`}
+                            >
+                              <Award className="w-2.5 h-2.5 shrink-0" />
+                              <span>{founderBadge.badgeTitle}</span>
                             </span>
                           )}
                           {(row.towerConquests || 0) > 0 && (
@@ -431,6 +458,75 @@ export default function CyberLeaderboardModal({
               })}
             </div>
           )}
+
+          {/* Mención de Honor Permanente — Pioneros de la Fase Beta */}
+          <div className="mt-4 pt-3 border-t border-[#FCEE0A]/30 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Award className="w-4 h-4 text-[#FCEE0A] shrink-0" />
+                <span className="text-[11px] font-black uppercase tracking-wider text-[#FCEE0A]">
+                  MENCIÓN DE HONOR // PIONEROS DE LA FASE BETA (TOP 3 HISTÓRICO)
+                </span>
+              </div>
+              <span className="text-[9px] px-2 py-0.5 bg-[#FCEE0A]/15 border border-[#FCEE0A]/50 text-[#FCEE0A] font-black uppercase">
+                INSIGNIA PERMANENTE
+              </span>
+            </div>
+            <p className="text-[11px] text-gray-300 font-sans leading-relaxed">
+              Gracias a estos 3 Netrunners que colaboraron activamente probando el simulador, reportando bugs y puliendo reglas durante la Fase Beta. Todos portan la insignia especial permanente <strong className="text-[#FCEE0A]">PIONERO BETA</strong>.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {BETA_FOUNDERS_HALL_OF_FAME.map((founder) => {
+                const av = resolveAvatar(founder);
+                return (
+                  <div
+                    key={founder.userId}
+                    className="p-2.5 rounded border bg-gradient-to-br from-[#FCEE0A]/[0.07] via-black/90 to-[#0dfceb]/[0.05] flex items-start gap-2.5"
+                    style={{ borderColor: `${founder.accentColor}66` }}
+                  >
+                    <div className="relative shrink-0">
+                      <div className="w-10 h-10 rounded bg-black border overflow-hidden" style={{ borderColor: founder.accentColor }}>
+                        <AvatarDisplay avatar={av} fallbackType="player" />
+                      </div>
+                      <span
+                        className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full text-[9px] font-black flex items-center justify-center shadow"
+                        style={{
+                          backgroundColor: founder.accentColor,
+                          color: founder.rank === 3 ? '#ffffff' : '#05080f'
+                        }}
+                      >
+                        #{founder.rank}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <span className="text-xs font-black text-white uppercase truncate">
+                          {founder.nickname}
+                        </span>
+                        {founder.towerConquests > 0 && <span title="Conquistó la Torre Arasaka en Beta">🗼</span>}
+                      </div>
+                      <span
+                        className="inline-flex items-center gap-0.5 mt-0.5 px-1.5 py-0.5 text-[8px] font-black uppercase rounded-sm border"
+                        style={{
+                          color: founder.accentColor,
+                          borderColor: `${founder.accentColor}88`,
+                          backgroundColor: `${founder.accentColor}1a`
+                        }}
+                      >
+                        <Award className="w-2.5 h-2.5" /> {founder.badgeTitle}
+                      </span>
+                      <div className="text-[10px] text-gray-300 mt-1 font-bold">
+                        <span className="text-[#FCEE0A]">{founder.points} ⭐</span> · {founder.wins}V-{founder.losses}D
+                      </div>
+                      <p className="text-[9.5px] text-gray-400 font-sans leading-snug mt-0.5">
+                        {founder.honorNote}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         {/* Pie fijo: Tu posición actual o invitación a iniciar sesión */}

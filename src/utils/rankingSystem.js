@@ -15,12 +15,88 @@
  */
 
 export const CURRENT_RANKING_SEASON = {
-  id: 'beta-0',
-  label: 'TEMPORADA BETA',
-  isBeta: true,
+  id: 'season-1',
+  label: 'TEMPORADA 1',
+  isBeta: false,
   resetNotice:
-    'Fase Beta abierta de pruebas: la clasificación y puntos de esta temporada se reiniciarán al lanzamiento oficial (Temporada 1).'
+    'Temporada 1 en marcha: los contadores del Ranking se han reiniciado para el lanzamiento público del simulador.'
 };
+
+/**
+ * Mención de Honor permanente a los 3 pioneros del Ranking de la Fase Beta (beta-0)
+ * que ayudaron a testear, reportar bugs y pulir el simulador comunitario.
+ */
+export const BETA_FOUNDERS_HALL_OF_FAME = [
+  {
+    rank: 1,
+    userId: 'Gk34YuKt7qO0ONvB4HNOglJFrWy2',
+    nickname: 'Salsamander',
+    points: 720,
+    wins: 13,
+    losses: 0,
+    cleanSweeps: 11,
+    bestStreak: 13,
+    towerConquests: 0,
+    favoriteDeck: 'YYR',
+    avatarId: 'rebecca',
+    avatarImage: '',
+    badgeTitle: 'PIONERO BETA #1',
+    badgeShort: 'BETA #1',
+    accentColor: '#FCEE0A',
+    honorNote: 'Campeón invicto de la Fase Beta (13-0) y colaborador clave en el testeo de reglas.'
+  },
+  {
+    rank: 2,
+    userId: 'cbhdtP3iulesjK5OFBgAQGSXaoz2',
+    nickname: 'Ju4Nj0_2K',
+    points: 620,
+    wins: 12,
+    losses: 0,
+    cleanSweeps: 7,
+    bestStreak: 12,
+    towerConquests: 0,
+    favoriteDeck: 'RRY - Muamar',
+    avatarId: 'v-chico',
+    avatarImage: '/images/avatars/v-chico.png',
+    badgeTitle: 'PIONERO BETA #2',
+    badgeShort: 'BETA #2',
+    accentColor: '#0dfceb',
+    honorNote: 'Invicto en Ranked Beta (12-0) y clave en el pulido de reglas, Quick y PvP.'
+  },
+  {
+    rank: 3,
+    userId: 'vVD6lqMP73O7E7uwplqT663vnMz1',
+    nickname: 'Mon',
+    points: 580,
+    wins: 10,
+    losses: 4,
+    cleanSweeps: 8,
+    bestStreak: 5,
+    towerConquests: 1,
+    favoriteDeck: 'YYB',
+    avatarId: 'placide',
+    avatarImage: '/images/avatars/placide.png',
+    badgeTitle: 'PIONERO BETA #3',
+    badgeShort: 'BETA #3',
+    accentColor: '#FF003C',
+    honorNote: 'Conquistador de la Torre Arasaka (11/11) e impulsor del simulador comunitario.'
+  }
+];
+
+export function getBetaFounderBadge(userId = null, nickname = null) {
+  if (userId) {
+    const byUid = BETA_FOUNDERS_HALL_OF_FAME.find((f) => f.userId === userId);
+    if (byUid) return byUid;
+  }
+  if (nickname) {
+    const norm = String(nickname).trim().toLowerCase();
+    if (norm) {
+      const byNick = BETA_FOUNDERS_HALL_OF_FAME.find((f) => f.nickname.toLowerCase() === norm);
+      if (byNick) return byNick;
+    }
+  }
+  return null;
+}
 
 export const STREET_CRED_RANKS = [
   { id: 'street_kid', name: 'Street Kid', minPoints: 0, color: '#9ca3af', emoji: '🕶️' },
