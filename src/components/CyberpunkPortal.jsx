@@ -5162,8 +5162,13 @@ export default function CyberpunkPortal({
             </div>
           </div>
 
-          <div className="border-t border-gray-900 pt-4 text-[11px] text-gray-500 font-sans leading-relaxed text-center md:text-left">
-            <strong className="text-gray-300">Aviso de Fan Site NO OFICIAL:</strong> Esta web y su simulador son un proyecto comunitario independiente, gratuito y sin ánimo de lucro creado por fans, no afiliado, patrocinado ni aprobado por Weird Co. ni por CD PROJEKT RED S.A. <em>Cyberpunk Trading Card Game</em> es producido por <strong>Weird Co. © 2026</strong> bajo licencia de <strong>CD PROJEKT RED S.A.</strong> Todos los derechos reservados. CD PROJEKT, CD PROJEKT RED, Cyberpunk, Cyberpunk 2077 y sus respectivos logotipos son marcas comerciales y/o marcas registradas de CD PROJEKT RED S.A. El universo Cyberpunk fue creado originalmente por <strong>Mike Pondsmith</strong>. Todas las cartas e ilustraciones pertenecen a sus respectivos propietarios.
+          <div className="border-t border-gray-900 pt-4 text-[11px] text-gray-500 font-sans leading-relaxed text-center md:text-left space-y-1.5">
+            <p>
+              <strong className="text-gray-300">Aviso de Fan Site NO OFICIAL:</strong> Esta web y su simulador son un proyecto comunitario independiente, gratuito y sin ánimo de lucro creado por fans, no afiliado, patrocinado ni aprobado por Weird Co. ni por CD PROJEKT RED S.A. <em>Cyberpunk Trading Card Game</em> es producido por <strong>Weird Co. © 2026</strong> bajo licencia de <strong>CD PROJEKT RED S.A.</strong> Todos los derechos reservados. CD PROJEKT, CD PROJEKT RED, Cyberpunk, Cyberpunk 2077 y sus respectivos logotipos son marcas comerciales y/o marcas registradas de CD PROJEKT RED S.A. El universo Cyberpunk fue creado originalmente por <strong>Mike Pondsmith</strong>. Todas las cartas e ilustraciones pertenecen a sus respectivos propietarios.
+            </p>
+            <p className="text-[10.5px] text-gray-500/90">
+              <strong className="text-gray-400">Unofficial Fan Site Notice (EN):</strong> This website and simulator are an unofficial, free, non-commercial fan project not affiliated with, endorsed by, or sponsored by Weird Co. or CD PROJEKT RED S.A. Produced by Weird Co. © 2026 Licensed by CD PROJEKT RED S.A. All rights reserved. CD PROJEKT, CD PROJEKT RED, Cyberpunk, Cyberpunk 2077 and their logos are trademarks/registered trademarks of CD PROJEKT RED S.A. Universe originally created by Mike Pondsmith. (<a href="/aviso-legal?lang=en" className="text-[#0dfceb] hover:underline">Legal Notice EN</a>)
+            </p>
           </div>
         </div>
       </footer>

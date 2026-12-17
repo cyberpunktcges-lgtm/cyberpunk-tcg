@@ -7,118 +7,202 @@ import '../styles/global.css';
     <meta charset="utf-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Política de Privacidad // Cyberpunk TCG España (No Oficial)</title>
+    <title>Política de Privacidad / Privacy Policy // Cyberpunk TCG España (Unofficial)</title>
   </head>
   <body class="bg-[#05080f] text-gray-200 antialiased font-sans min-h-screen flex flex-col">
     <header class="border-b border-white/10 bg-[#04060c]/90 backdrop-blur-md sticky top-0 z-20">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between font-mono text-xs">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
         <a href="/" class="text-[#0dfceb] hover:text-white font-black uppercase tracking-wider">
-          ← VOLVER AL PORTAL
+          ← PORTAL
         </a>
-        <div class="flex items-center gap-4 text-[11px]">
-          <a href="/aviso-legal" class="text-gray-400 hover:text-white uppercase">Aviso Legal</a>
-          <a href="/privacidad" class="text-[#FCEE0A] font-black uppercase">Privacidad</a>
+        <div class="flex flex-wrap items-center gap-3 text-[11px]">
+          <a href="/aviso-legal" class="text-gray-400 hover:text-white uppercase">Aviso Legal / Legal</a>
+          <a href="/privacidad" class="text-[#FCEE0A] font-black uppercase">Privacidad / Privacy</a>
           <a href="/cookies" class="text-gray-400 hover:text-white uppercase">Cookies</a>
+          <div class="flex items-center rounded border border-white/20 bg-black/70 overflow-hidden ml-1">
+            <button type="button" data-lang-btn="es" class="px-2.5 py-1 font-black bg-[#FCEE0A] text-black cursor-pointer">ES</button>
+            <button type="button" data-lang-btn="en" class="px-2.5 py-1 font-black text-gray-300 hover:text-white cursor-pointer">EN</button>
+          </div>
         </div>
       </div>
     </header>
 
-    <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 space-y-8 flex-1">
-      <div class="border-b border-white/10 pb-6 space-y-2">
-        <span class="font-mono text-xs font-black uppercase tracking-[0.2em] text-[#0dfceb]">
-          // PROTECCIÓN DE DATOS · RGPD (UE) 2016/679 & LOPDGDD //
-        </span>
-        <h1 class="font-mono text-2xl sm:text-4xl font-black uppercase text-white">
-          POLÍTICA DE PRIVACIDAD
-        </h1>
-        <p class="text-xs text-gray-400 font-mono">
-          Última actualización: Diciembre de 2026
-        </p>
+    <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 flex-1">
+      {/* ==================== VERSIÓN EN ESPAÑOL ==================== */}
+      <div data-lang-panel="es" class="space-y-8">
+        <div class="border-b border-white/10 pb-6 space-y-2">
+          <span class="font-mono text-xs font-black uppercase tracking-[0.2em] text-[#0dfceb]">
+            // PROTECCIÓN DE DATOS · RGPD (UE) 2016/679 &amp; LOPDGDD //
+          </span>
+          <h1 class="font-mono text-2xl sm:text-4xl font-black uppercase text-white">
+            POLÍTICA DE PRIVACIDAD
+          </h1>
+          <p class="text-xs text-gray-400 font-mono">
+            Última actualización: Diciembre de 2026
+          </p>
+        </div>
+
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            1. RESPONSABLE DEL TRATAMIENTO
+          </h2>
+          <div class="bg-black/50 border border-white/10 rounded-lg p-4 text-sm space-y-1.5">
+            <p><strong class="text-white">Responsable:</strong> Juan Ramón Grande Vallejo</p>
+            <p><strong class="text-white">Ubicación:</strong> Ávila, España</p>
+            <p><strong class="text-white">Correo electrónico para privacidad y derechos:</strong> <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline">cyberpunktcges@gmail.com</a></p>
+            <p><strong class="text-white">Sitio web:</strong> https://www.cyberpunktcg.es</p>
+          </div>
+        </section>
+
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            2. QUÉ DATOS PERSONALES RECOPILAMOS Y PARA QUÉ
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            Puedes navegar por el catálogo de cartas, noticias y probar el simulador en modo invitado sin facilitar ningún dato personal. Solo tratamos datos personales si decides crear voluntariamente una cuenta o enviar un reporte de fallo:
+          </p>
+          <ul class="list-disc pl-5 space-y-2 text-sm text-gray-300">
+            <li><strong class="text-white">Cuenta de usuario (Firebase Authentication):</strong> dirección de correo electrónico, identificador único (UID) y, si inicias sesión con Google, el nombre y foto asociados a tu cuenta de Google. <em>Finalidad:</em> gestionar tu acceso y sincronizar tus mazos, progreso de Torre Arasaka, ranking y partidas online entre dispositivos.</li>
+            <li><strong class="text-white">Perfil y datos de juego (Cloud Firestore):</strong> apodo público (<em>nickname</em>), avatar elegido, usuario opcional de Melee.gg, listas de mazos guardados, clasificación pública en el Ranking comunitario, historial/replays de partidas, inscripciones a torneos comunitarios y mensajes enviados en el chat de salas PvP.</li>
+            <li><strong class="text-white">Reportes de errores (Beta Bug Report):</strong> nombre/apodo, correo opcional y registro técnico de la partida enviados voluntariamente por el usuario para corregir fallos del simulador.</li>
+            <li><strong class="text-white">Métricas agregadas anónimas:</strong> contadores diarios puramente estadísticos (visitas totales y partidas iniciadas por modo) sin direcciones IP, sin identificadores personales y sin perfiles de usuario.</li>
+          </ul>
+        </section>
+
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            3. BASE JURÍDICA DEL TRATAMIENTO
+          </h2>
+          <ul class="list-disc pl-5 space-y-1.5 text-sm text-gray-300">
+            <li><strong>Ejecución del servicio solicitado (Art. 6.1.b RGPD):</strong> necesario para permitir el inicio de sesión, guardar tus mazos en la nube, jugar partidas PvP y participar en torneos comunitarios.</li>
+            <li><strong>Consentimiento del interesado (Art. 6.1.a RGPD):</strong> al registrarte voluntariamente, completar tu perfil opcional o enviar un reporte de bug.</li>
+          </ul>
+        </section>
+
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            4. DESTINATARIOS Y TRANSFERENCIAS INTERNACIONALES
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            <strong>No vendemos, alquilamos ni cedemos tus datos personales a terceros con fines comerciales ni publicitarios.</strong>
+            Para la infraestructura de autenticación y base de datos utilizamos <strong>Google Firebase (Google LLC / Google Cloud)</strong>, entidad adherida al Marco de Privacidad de Datos UE-EE. UU. (<em>EU-U.S. Data Privacy Framework</em>) y Cláusulas Contractuales Tipo de la Comisión Europea.
+          </p>
+        </section>
+
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            5. CONSERVACIÓN Y TUS DERECHOS (RGPD / LOPDGDD)
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            Conservaremos tus datos mientras mantengas activa tu cuenta o no solicites su borrado. Puedes ejercer gratuitamente tus derechos de <strong>acceso, rectificación, supresión (eliminación total de cuenta y datos), oposición, limitación y portabilidad</strong> escribiendo a
+            <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline font-semibold">cyberpunktcges@gmail.com</a>.
+            También puedes reclamar ante la <strong>Agencia Española de Protección de Datos (AEPD)</strong> en
+            <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer" class="text-[#0dfceb] underline">www.aepd.es</a>.
+          </p>
+        </section>
       </div>
 
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          1. RESPONSABLE DEL TRATAMIENTO
-        </h2>
-        <div class="bg-black/50 border border-white/10 rounded-lg p-4 text-sm space-y-1.5">
-          <p><strong class="text-white">Responsable:</strong> Juan Ramón Grande Vallejo</p>
-          <p><strong class="text-white">Ubicación:</strong> Ávila, España</p>
-          <p><strong class="text-white">Correo electrónico para privacidad y derechos:</strong> <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline">cyberpunktcges@gmail.com</a></p>
-          <p><strong class="text-white">Sitio web:</strong> https://www.cyberpunktcg.es</p>
+      {/* ==================== ENGLISH VERSION ==================== */}
+      <div data-lang-panel="en" class="space-y-8 hidden">
+        <div class="border-b border-white/10 pb-6 space-y-2">
+          <span class="font-mono text-xs font-black uppercase tracking-[0.2em] text-[#0dfceb]">
+            // DATA PROTECTION · EU GDPR (2016/679) &amp; SPANISH LOPDGDD //
+          </span>
+          <h1 class="font-mono text-2xl sm:text-4xl font-black uppercase text-white">
+            PRIVACY POLICY
+          </h1>
+          <p class="text-xs text-gray-400 font-mono">
+            Last updated: December 2026
+          </p>
         </div>
-      </section>
 
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          2. QUÉ DATOS PERSONALES RECOPILAMOS Y PARA QUÉ
-        </h2>
-        <p class="text-sm text-gray-300 leading-relaxed">
-          Puedes navegar por el catálogo de cartas, noticias y probar el simulador en modo invitado sin facilitar ningún dato personal. Solo tratamos datos personales si decides crear voluntariamente una cuenta o enviar un reporte de fallo:
-        </p>
-        <ul class="list-disc pl-5 space-y-2 text-sm text-gray-300">
-          <li><strong class="text-white">Cuenta de usuario (Firebase Authentication):</strong> dirección de correo electrónico, identificador único (UID) y, si inicias sesión con Google, el nombre y foto asociados a tu cuenta de Google. <em>Finalidad:</em> gestionar tu acceso y sincronizar tus mazos, progreso de Torre Arasaka, ranking y partidas online entre dispositivos.</li>
-          <li><strong class="text-white">Perfil y datos de juego (Cloud Firestore):</strong> apodo público (<em>nickname</em>), avatar elegido, usuario opcional de Melee.gg, listas de mazos guardados, clasificación pública en el Ranking comunitario, historial de partidas/replays, inscripciones a torneos comunitarios y mensajes enviados en el chat de salas PvP.</li>
-          <li><strong class="text-white">Reportes de errores (Beta Bug Report):</strong> nombre/apodo, correo opcional y registro técnico de la partida enviados voluntariamente por el usuario para corregir fallos del simulador.</li>
-          <li><strong class="text-white">Métricas agregadas anónimas:</strong> contadores diarios puramente estadísticos (visitas totales y partidas iniciadas por modo) sin direcciones IP, sin identificadores personales y sin perfiles de usuario.</li>
-        </ul>
-      </section>
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            1. DATA CONTROLLER
+          </h2>
+          <div class="bg-black/50 border border-white/10 rounded-lg p-4 text-sm space-y-1.5">
+            <p><strong class="text-white">Controller:</strong> Juan Ramón Grande Vallejo</p>
+            <p><strong class="text-white">Location:</strong> Ávila, Spain</p>
+            <p><strong class="text-white">Privacy &amp; Data Rights Email:</strong> <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline">cyberpunktcges@gmail.com</a></p>
+            <p><strong class="text-white">Website:</strong> https://www.cyberpunktcg.es</p>
+          </div>
+        </section>
 
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          3. BASE JURÍDICA DEL TRATAMIENTO
-        </h2>
-        <ul class="list-disc pl-5 space-y-1.5 text-sm text-gray-300">
-          <li><strong>Ejecución del servicio solicitado (Art. 6.1.b RGPD):</strong> necesario para permitir el inicio de sesión, guardar tus mazos en la nube, jugar partidas PvP y participar en torneos comunitarios.</li>
-          <li><strong>Consentimiento del interesado (Art. 6.1.a RGPD):</strong> al registrarte voluntariamente, completar tu perfil opcional o enviar un reporte de bug.</li>
-        </ul>
-      </section>
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            2. WHAT PERSONAL DATA WE COLLECT AND WHY
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            You can browse the card catalog, read news, and try the simulator as a guest without providing any personal data. Personal data is only processed if you voluntarily create an account or submit a bug report:
+          </p>
+          <ul class="list-disc pl-5 space-y-2 text-sm text-gray-300">
+            <li><strong class="text-white">User Account (Firebase Authentication):</strong> email address, unique user ID (UID), and if signing in with Google, your Google display name and profile picture. <em>Purpose:</em> authentication and cross-device syncing of your decks, Arasaka Tower progress, leaderboard rank, and online matches.</li>
+            <li><strong class="text-white">Profile &amp; Gameplay Data (Cloud Firestore):</strong> public nickname, chosen avatar, optional Melee.gg handle, saved decklists, community leaderboard stats, match history/replays, community tournament registrations, and PvP room chat messages.</li>
+            <li><strong class="text-white">Bug Reports:</strong> name/nickname, optional email, and match state log voluntarily submitted to help fix simulator bugs.</li>
+            <li><strong class="text-white">Anonymous Aggregate Counters:</strong> daily page-view and match-count totals with no IP addresses, no personal identifiers, and no user profiling.</li>
+          </ul>
+        </section>
 
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          4. DESTINATARIOS Y TRANSFERENCIAS INTERNACIONALES
-        </h2>
-        <p class="text-sm text-gray-300 leading-relaxed">
-          <strong>No vendemos, alquilamos ni cedemos tus datos personales a terceros con fines comerciales ni publicitarios.</strong>
-        </p>
-        <p class="text-sm text-gray-300 leading-relaxed">
-          Para prestar la infraestructura técnica de autenticación y base de datos utilizamos los servicios de <strong>Google Firebase (Google LLC / Google Cloud)</strong>, entidad adherida al Marco de Privacidad de Datos UE-EE. UU. (<em>EU-U.S. Data Privacy Framework</em>) y con Cláusulas Contractuales Tipo aprobadas por la Comisión Europea.
-        </p>
-      </section>
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            3. LEGAL BASIS &amp; DATA PROCESSORS
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            Processing is based on <strong>performance of the requested service (GDPR Art. 6(1)(b))</strong> and your <strong>voluntary consent (GDPR Art. 6(1)(a))</strong>.
+            <strong>We never sell, rent, or share your personal data for advertising or marketing purposes.</strong>
+            Technical hosting for authentication and database is provided by <strong>Google Firebase (Google LLC)</strong> under the EU-U.S. Data Privacy Framework and EU Standard Contractual Clauses.
+          </p>
+        </section>
 
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          5. PLAZO DE CONSERVACIÓN
-        </h2>
-        <p class="text-sm text-gray-300 leading-relaxed">
-          Conservaremos tus datos mientras mantengas activa tu cuenta o no solicites su supresión. Las salas PvP finalizadas y mensajes de chat asociados podrán purgarse periódicamente por mantenimiento técnico.
-        </p>
-      </section>
-
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          6. TUS DERECHOS (RGPD / LOPDGDD)
-        </h2>
-        <p class="text-sm text-gray-300 leading-relaxed">
-          En cualquier momento puedes ejercer gratuitamente tus derechos de <strong>acceso, rectificación, supresión (borrado total de cuenta y datos), oposición, limitación del tratamiento y portabilidad</strong> enviando un correo electrónico a
-          <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline font-semibold">cyberpunktcges@gmail.com</a>
-          desde la dirección asociada a tu cuenta (o indicando tu solicitud).
-        </p>
-        <p class="text-sm text-gray-300 leading-relaxed">
-          Asimismo, tienes derecho a presentar una reclamación ante la <strong>Agencia Española de Protección de Datos (AEPD)</strong> en
-          <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer" class="text-[#0dfceb] underline">www.aepd.es</a>
-          si consideras que el tratamiento no se ajusta a la normativa vigente.
-        </p>
-      </section>
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            4. RETENTION &amp; YOUR GDPR RIGHTS
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            We retain your account data only for as long as your account remains active. You may exercise your rights of <strong>access, rectification, erasure (full account &amp; data deletion), objection, restriction, and data portability</strong> at any time free of charge by emailing
+            <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline font-semibold">cyberpunktcges@gmail.com</a>.
+            You also have the right to lodge a complaint with the Spanish Data Protection Agency (<strong>AEPD</strong>) at
+            <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer" class="text-[#0dfceb] underline">www.aepd.es</a>
+            or your local EU supervisory authority.
+          </p>
+        </section>
+      </div>
     </main>
 
     <footer class="border-t border-white/10 bg-[#04060c] py-6 px-4 text-center font-mono text-xs text-gray-500 space-y-1">
-      <div>Cyberpunk TCG España · Proyecto comunitario NO OFICIAL sin ánimo de lucro</div>
+      <div>Cyberpunk TCG España · Proyecto comunitario NO OFICIAL / Unofficial Non-Commercial Fan Project</div>
       <div>
-        <a href="/aviso-legal" class="text-gray-400 hover:text-white hover:underline">Aviso Legal</a> ·
-        <a href="/privacidad" class="text-[#FCEE0A] hover:underline">Privacidad</a> ·
+        <a href="/aviso-legal" class="text-gray-400 hover:text-white hover:underline">Aviso Legal / Legal</a> ·
+        <a href="/privacidad" class="text-[#FCEE0A] hover:underline">Privacidad / Privacy</a> ·
         <a href="/cookies" class="text-gray-400 hover:text-white hover:underline">Cookies</a> ·
         <a href="mailto:cyberpunktcges@gmail.com" class="text-[#0dfceb] hover:underline">cyberpunktcges@gmail.com</a>
       </div>
     </footer>
+
+    <script is:inline>
+      (function () {
+        var btns = document.querySelectorAll('[data-lang-btn]');
+        var panels = document.querySelectorAll('[data-lang-panel]');
+        function setLang(lang) {
+          panels.forEach(function (p) {
+            p.classList.toggle('hidden', p.getAttribute('data-lang-panel') !== lang);
+          });
+          btns.forEach(function (b) {
+            var act = b.getAttribute('data-lang-btn') === lang;
+            b.className = act
+              ? 'px-2.5 py-1 font-black bg-[#FCEE0A] text-black cursor-pointer'
+              : 'px-2.5 py-1 font-black text-gray-300 hover:text-white cursor-pointer';
+          });
+          document.documentElement.lang = lang;
+        }
+        btns.forEach(function (b) {
+          b.addEventListener('click', function () {
+            setLang(b.getAttribute('data-lang-btn'));
+          });
+        });
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('lang') === 'en') setLang('en');
+      })();
+    </script>
   </body>
 </html>

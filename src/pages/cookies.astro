@@ -7,116 +7,218 @@ import '../styles/global.css';
     <meta charset="utf-8" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Política de Cookies // Cyberpunk TCG España (No Oficial)</title>
+    <title>Política de Cookies / Cookie Policy // Cyberpunk TCG España (Unofficial)</title>
   </head>
   <body class="bg-[#05080f] text-gray-200 antialiased font-sans min-h-screen flex flex-col">
     <header class="border-b border-white/10 bg-[#04060c]/90 backdrop-blur-md sticky top-0 z-20">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between font-mono text-xs">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
         <a href="/" class="text-[#0dfceb] hover:text-white font-black uppercase tracking-wider">
-          ← VOLVER AL PORTAL
+          ← PORTAL
         </a>
-        <div class="flex items-center gap-4 text-[11px]">
-          <a href="/aviso-legal" class="text-gray-400 hover:text-white uppercase">Aviso Legal</a>
-          <a href="/privacidad" class="text-gray-400 hover:text-white uppercase">Privacidad</a>
+        <div class="flex flex-wrap items-center gap-3 text-[11px]">
+          <a href="/aviso-legal" class="text-gray-400 hover:text-white uppercase">Aviso Legal / Legal</a>
+          <a href="/privacidad" class="text-gray-400 hover:text-white uppercase">Privacidad / Privacy</a>
           <a href="/cookies" class="text-[#FCEE0A] font-black uppercase">Cookies</a>
+          <div class="flex items-center rounded border border-white/20 bg-black/70 overflow-hidden ml-1">
+            <button type="button" data-lang-btn="es" class="px-2.5 py-1 font-black bg-[#FCEE0A] text-black cursor-pointer">ES</button>
+            <button type="button" data-lang-btn="en" class="px-2.5 py-1 font-black text-gray-300 hover:text-white cursor-pointer">EN</button>
+          </div>
         </div>
       </div>
     </header>
 
-    <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 space-y-8 flex-1">
-      <div class="border-b border-white/10 pb-6 space-y-2">
-        <span class="font-mono text-xs font-black uppercase tracking-[0.2em] text-[#00FF9C]">
-          // TRANSPARENCIA · ART. 22.2 LSSI-CE //
-        </span>
-        <h1 class="font-mono text-2xl sm:text-4xl font-black uppercase text-white">
-          POLÍTICA DE COOKIES Y ALMACENAMIENTO LOCAL
-        </h1>
-        <p class="text-xs text-gray-400 font-mono">
-          Última actualización: Diciembre de 2026
-        </p>
+    <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-10 flex-1">
+      {/* ==================== VERSIÓN EN ESPAÑOL ==================== */}
+      <div data-lang-panel="es" class="space-y-8">
+        <div class="border-b border-white/10 pb-6 space-y-2">
+          <span class="font-mono text-xs font-black uppercase tracking-[0.2em] text-[#00FF9C]">
+            // TRANSPARENCIA · ART. 22.2 LSSI-CE //
+          </span>
+          <h1 class="font-mono text-2xl sm:text-4xl font-black uppercase text-white">
+            POLÍTICA DE COOKIES Y ALMACENAMIENTO LOCAL
+          </h1>
+          <p class="text-xs text-gray-400 font-mono">
+            Última actualización: Diciembre de 2026
+          </p>
+        </div>
+
+        <section class="bg-[#081713] border border-[#00FF9C]/45 rounded-xl p-5 space-y-2">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#00FF9C]">
+            RESUMEN CLARO: CERO COOKIES PUBLICITARIAS NI DE RASTREO
+          </h2>
+          <p class="text-sm text-gray-200 leading-relaxed">
+            En <strong>https://www.cyberpunktcg.es</strong> <strong>no instalamos cookies publicitarias, ni cookies de redes sociales, ni rastreadores de terceros</strong> (como Google Analytics, Meta Pixel o AdSense). Únicamente utilizamos almacenamiento técnico estrictamente necesario para que el simulador, tus mazos y tu sesión funcionen correctamente.
+          </p>
+        </section>
+
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            1. QUÉ TECNOLOGÍAS TÉCNICAS UTILIZAMOS
+          </h2>
+          <div class="overflow-x-auto border border-white/10 rounded-lg">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-black/80 font-mono text-xs text-gray-400 uppercase">
+                <tr>
+                  <th class="px-4 py-3">Tecnología / Clave</th>
+                  <th class="px-4 py-3">Proveedor</th>
+                  <th class="px-4 py-3">Finalidad (Estrictamente Necesaria)</th>
+                  <th class="px-4 py-3">Duración</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/10 bg-black/40 text-gray-300">
+                <tr>
+                  <td class="px-4 py-3 font-mono text-white">IndexedDB / Token Firebase Auth</td>
+                  <td class="px-4 py-3">Google Firebase</td>
+                  <td class="px-4 py-3">Mantener iniciada tu sesión de usuario de forma segura y sincronizar mazos y partidas PvP.</td>
+                  <td class="px-4 py-3">Hasta cerrar sesión</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-mono text-white">localStorage (`cp_sim_*`, `cp_tcg_*`, `cyber_sim_*`)</td>
+                  <td class="px-4 py-3">Propia (local en tu navegador)</td>
+                  <td class="px-4 py-3">Guardar partida en curso, preferencias de sonido/zoom/pago automático, borrador del constructor de mazos, progreso local de Torre Arasaka e historial local.</td>
+                  <td class="px-4 py-3">Persistente hasta borrado por el usuario</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-mono text-white">sessionStorage (`cp_sim_pvp_session`)</td>
+                  <td class="px-4 py-3">Propia (pestaña actual)</td>
+                  <td class="px-4 py-3">Permitir la reconexión automática a tu sala PvP si recargas la página durante un duelo online.</td>
+                  <td class="px-4 py-3">Solo durante la sesión/pestaña</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-mono text-white">localStorage (`cp_tcg_cookies_ack_v1`)</td>
+                  <td class="px-4 py-3">Propia</td>
+                  <td class="px-4 py-3">Recordar que ya has leído y cerrado el aviso informativo de cookies.</td>
+                  <td class="px-4 py-3">Persistente</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            2. CÓMO ELIMINAR ESTOS DATOS Y CONTACTO
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            Puedes eliminar en cualquier momento todas las cookies y el almacenamiento local desde los ajustes de privacidad de tu navegador. Si en el futuro incorporáramos cookies analíticas o de terceros no esenciales, solicitaríamos tu consentimiento previo antes de activarlas. Contacto:
+            <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline font-semibold">cyberpunktcges@gmail.com</a>.
+          </p>
+        </section>
       </div>
 
-      <section class="bg-[#081713] border border-[#00FF9C]/45 rounded-xl p-5 space-y-2">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#00FF9C]">
-          RESUMEN CLARO: CERO COOKIES PUBLICITARIAS NI DE RASTREO
-        </h2>
-        <p class="text-sm text-gray-200 leading-relaxed">
-          En <strong>https://www.cyberpunktcg.es</strong> <strong>no instalamos cookies publicitarias, ni cookies de redes sociales, ni rastreadores de terceros</strong> (como Google Analytics, Meta Pixel o AdSense). Únicamente utilizamos almacenamiento técnico estrictamente necesario para que el simulador, tus mazos y tu sesión funcionen correctamente.
-        </p>
-      </section>
-
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          1. QUÉ TECNOLOGÍAS TÉCNICAS UTILIZAMOS
-        </h2>
-        <div class="overflow-x-auto border border-white/10 rounded-lg">
-          <table class="w-full text-left text-xs sm:text-sm">
-            <thead class="bg-black/80 font-mono text-xs text-gray-400 uppercase">
-              <tr>
-                <th class="px-4 py-3">Tecnología / Clave</th>
-                <th class="px-4 py-3">Proveedor</th>
-                <th class="px-4 py-3">Finalidad (Estrictamente Necesaria)</th>
-                <th class="px-4 py-3">Duración</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-white/10 bg-black/40 text-gray-300">
-              <tr>
-                <td class="px-4 py-3 font-mono text-white">IndexedDB / Token Firebase Auth</td>
-                <td class="px-4 py-3">Google Firebase</td>
-                <td class="px-4 py-3">Mantener iniciada tu sesión de usuario de forma segura y sincronizar mazos y partidas PvP.</td>
-                <td class="px-4 py-3">Hasta cerrar sesión</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-3 font-mono text-white">localStorage (`cp_sim_*`, `cp_tcg_*`, `cyber_sim_*`)</td>
-                <td class="px-4 py-3">Propia (local en tu navegador)</td>
-                <td class="px-4 py-3">Guardar partida en curso, preferencias de sonido/zoom/pago automático, borrador del constructor de mazos, progreso local de Torre Arasaka e historial local.</td>
-                <td class="px-4 py-3">Persistente hasta borrado por el usuario</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-3 font-mono text-white">sessionStorage (`cp_sim_pvp_session`)</td>
-                <td class="px-4 py-3">Propia (pestaña actual)</td>
-                <td class="px-4 py-3">Permitir la reconexión automática a tu sala PvP si recargas la página durante un duelo online.</td>
-                <td class="px-4 py-3">Solo durante la sesión/pestaña</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-3 font-mono text-white">localStorage (`cp_tcg_cookies_ack_v1`)</td>
-                <td class="px-4 py-3">Propia</td>
-                <td class="px-4 py-3">Recordar que ya has leído y cerrado el aviso informativo de cookies.</td>
-                <td class="px-4 py-3">Persistente</td>
-              </tr>
-            </tbody>
-          </table>
+      {/* ==================== ENGLISH VERSION ==================== */}
+      <div data-lang-panel="en" class="space-y-8 hidden">
+        <div class="border-b border-white/10 pb-6 space-y-2">
+          <span class="font-mono text-xs font-black uppercase tracking-[0.2em] text-[#00FF9C]">
+            // TRANSPARENCY · EU ePRIVACY &amp; SPANISH LSSI-CE //
+          </span>
+          <h1 class="font-mono text-2xl sm:text-4xl font-black uppercase text-white">
+            COOKIE &amp; LOCAL STORAGE POLICY
+          </h1>
+          <p class="text-xs text-gray-400 font-mono">
+            Last updated: December 2026
+          </p>
         </div>
-      </section>
 
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          2. CÓMO DESACTIVAR O ELIMINAR EL ALMACENAMIENTO LOCAL Y COOKIES
-        </h2>
-        <p class="text-sm text-gray-300 leading-relaxed">
-          Puedes eliminar en cualquier momento todas las cookies y datos almacenados localmente desde los ajustes de privacidad de tu navegador (Chrome, Firefox, Safari, Edge o navegador móvil). Ten en cuenta que, al borrar los datos técnicos del sitio, se cerrará tu sesión y se perderán las preferencias o borradores locales no guardados en tu cuenta en la nube.
-        </p>
-      </section>
+        <section class="bg-[#081713] border border-[#00FF9C]/45 rounded-xl p-5 space-y-2">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#00FF9C]">
+            PLAIN SUMMARY: ZERO ADVERTISING OR TRACKING COOKIES
+          </h2>
+          <p class="text-sm text-gray-200 leading-relaxed">
+            <strong>https://www.cyberpunktcg.es</strong> does <strong>not use advertising cookies, social media pixels, or third-party behavioral trackers</strong> (no Google Analytics, Meta Pixel, or AdSense). We only use strictly necessary technical storage so authentication, decks, and the simulator work properly.
+          </p>
+        </section>
 
-      <section class="space-y-3">
-        <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
-          3. ACTUALIZACIONES Y CONTACTO
-        </h2>
-        <p class="text-sm text-gray-300 leading-relaxed">
-          Si en el futuro incorporáramos cookies analíticas o de terceros no esenciales, actualizaríamos esta política y solicitaríamos previamente tu consentimiento expreso antes de activarlas. Para cualquier duda puedes escribir a
-          <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline font-semibold">cyberpunktcges@gmail.com</a>.
-        </p>
-      </section>
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            1. STRICTLY NECESSARY TECHNICAL STORAGE WE USE
+          </h2>
+          <div class="overflow-x-auto border border-white/10 rounded-lg">
+            <table class="w-full text-left text-xs sm:text-sm">
+              <thead class="bg-black/80 font-mono text-xs text-gray-400 uppercase">
+                <tr>
+                  <th class="px-4 py-3">Technology / Key</th>
+                  <th class="px-4 py-3">Provider</th>
+                  <th class="px-4 py-3">Purpose (Strictly Necessary)</th>
+                  <th class="px-4 py-3">Duration</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/10 bg-black/40 text-gray-300">
+                <tr>
+                  <td class="px-4 py-3 font-mono text-white">IndexedDB / Firebase Auth Token</td>
+                  <td class="px-4 py-3">Google Firebase</td>
+                  <td class="px-4 py-3">Keeps your user session securely signed in and syncs cloud decks and PvP matches.</td>
+                  <td class="px-4 py-3">Until sign out</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-mono text-white">localStorage (`cp_sim_*`, `cp_tcg_*`, `cyber_sim_*`)</td>
+                  <td class="px-4 py-3">First-party (local browser)</td>
+                  <td class="px-4 py-3">Saves ongoing match state, sound/zoom/auto-pay settings, deckbuilder draft, local Arasaka Tower progress, and local match history.</td>
+                  <td class="px-4 py-3">Persistent until cleared by user</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-mono text-white">sessionStorage (`cp_sim_pvp_session`)</td>
+                  <td class="px-4 py-3">First-party (current tab)</td>
+                  <td class="px-4 py-3">Automatically reconnects you to your active PvP room if you refresh the page during a match.</td>
+                  <td class="px-4 py-3">Current tab session only</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-3 font-mono text-white">localStorage (`cp_tcg_cookies_ack_v1`)</td>
+                  <td class="px-4 py-3">First-party</td>
+                  <td class="px-4 py-3">Remembers that you dismissed the informational cookie banner.</td>
+                  <td class="px-4 py-3">Persistent</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="space-y-3">
+          <h2 class="font-mono text-sm sm:text-base font-black uppercase text-[#0dfceb]">
+            2. MANAGING STORAGE &amp; CONTACT
+          </h2>
+          <p class="text-sm text-gray-300 leading-relaxed">
+            You can clear all browser cookies and local storage at any time via your browser privacy settings. Should we ever introduce non-essential analytics or third-party cookies in the future, we will update this policy and ask for your explicit opt-in consent first. Contact:
+            <a href="mailto:cyberpunktcges@gmail.com" class="text-[#FCEE0A] underline font-semibold">cyberpunktcges@gmail.com</a>.
+          </p>
+        </section>
+      </div>
     </main>
 
     <footer class="border-t border-white/10 bg-[#04060c] py-6 px-4 text-center font-mono text-xs text-gray-500 space-y-1">
-      <div>Cyberpunk TCG España · Proyecto comunitario NO OFICIAL sin ánimo de lucro</div>
+      <div>Cyberpunk TCG España · Proyecto comunitario NO OFICIAL / Unofficial Non-Commercial Fan Project</div>
       <div>
-        <a href="/aviso-legal" class="text-gray-400 hover:text-white hover:underline">Aviso Legal</a> ·
-        <a href="/privacidad" class="text-gray-400 hover:text-white hover:underline">Privacidad</a> ·
+        <a href="/aviso-legal" class="text-gray-400 hover:text-white hover:underline">Aviso Legal / Legal</a> ·
+        <a href="/privacidad" class="text-gray-400 hover:text-white hover:underline">Privacidad / Privacy</a> ·
         <a href="/cookies" class="text-[#FCEE0A] hover:underline">Cookies</a> ·
         <a href="mailto:cyberpunktcges@gmail.com" class="text-[#0dfceb] hover:underline">cyberpunktcges@gmail.com</a>
       </div>
     </footer>
+
+    <script is:inline>
+      (function () {
+        var btns = document.querySelectorAll('[data-lang-btn]');
+        var panels = document.querySelectorAll('[data-lang-panel]');
+        function setLang(lang) {
+          panels.forEach(function (p) {
+            p.classList.toggle('hidden', p.getAttribute('data-lang-panel') !== lang);
+          });
+          btns.forEach(function (b) {
+            var act = b.getAttribute('data-lang-btn') === lang;
+            b.className = act
+              ? 'px-2.5 py-1 font-black bg-[#FCEE0A] text-black cursor-pointer'
+              : 'px-2.5 py-1 font-black text-gray-300 hover:text-white cursor-pointer';
+          });
+          document.documentElement.lang = lang;
+        }
+        btns.forEach(function (b) {
+          b.addEventListener('click', function () {
+            setLang(b.getAttribute('data-lang-btn'));
+          });
+        });
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('lang') === 'en') setLang('en');
+      })();
+    </script>
   </body>
 </html>

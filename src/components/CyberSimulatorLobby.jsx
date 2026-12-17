@@ -657,6 +657,12 @@ export default function CyberSimulatorLobby({
           <p className="text-[11px] text-gray-500 font-sans leading-relaxed max-w-5xl mx-auto">
             Proyecto fan <strong className="text-gray-300">NO OFICIAL</strong>, gratuito y sin ánimo de lucro, no afiliado ni respaldado por Weird Co. ni CD PROJEKT RED S.A. <em>Cyberpunk Trading Card Game</em> es producido por <strong>Weird Co. © 2026</strong> bajo licencia de <strong>CD PROJEKT RED S.A.</strong> Todos los derechos reservados. CD PROJEKT, CD PROJEKT RED, Cyberpunk, Cyberpunk 2077 y sus logotipos son marcas registradas de CD PROJEKT RED S.A. Universo Cyberpunk creado originalmente por <strong>Mike Pondsmith</strong>.
           </p>
+          <p className="text-[10.5px] text-gray-500/85 font-sans leading-relaxed max-w-5xl mx-auto">
+            <strong className="text-gray-400">Unofficial Fan Project (EN):</strong> Free, non-commercial community simulator not affiliated with or endorsed by Weird Co. or CD PROJEKT RED S.A. All card art, names &amp; trademarks belong to their respective owners.{' '}
+            <a href="/aviso-legal?lang=en" className="text-[#0dfceb] hover:underline">Legal Notice (EN)</a> ·{' '}
+            <a href="/privacidad?lang=en" className="text-gray-400 hover:text-white hover:underline">Privacy (EN)</a> ·{' '}
+            <a href="/cookies?lang=en" className="text-gray-400 hover:text-white hover:underline">Cookies (EN)</a>
+          </p>
         </div>
       </footer>
 
