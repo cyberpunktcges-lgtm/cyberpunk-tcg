@@ -11526,7 +11526,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   <div className="bg-black/90 border border-[#FCEE0A]/60 p-3 rounded flex flex-wrap items-center justify-between gap-2 text-left">
                     <div>
                       <span className="text-[10px] font-black text-[#FCEE0A] uppercase block">
-                        ⚙️ BANQUILLO OFICIAL BO3 (PARTIDA {nextGameNumber}/3)
+                        ⚙️ BANQUILLO BO3 (PARTIDA {nextGameNumber}/3)
                       </span>
                       <span className="text-[10px] text-gray-300 font-sans">
                         {seriesState?.sideboardAdjustedForGame === nextGameNumber

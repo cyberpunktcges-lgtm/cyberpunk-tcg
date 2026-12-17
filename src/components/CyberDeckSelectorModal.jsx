@@ -871,7 +871,7 @@ export default function CyberDeckSelectorModal({
                     </div>
                   ) : (
                     <p className="text-[11px] text-gray-300 font-sans leading-relaxed">
-                      Este jefe defiende su piso con un mazo del Meta Oficial.
+                      Este jefe defiende su piso con un mazo del Meta Comunitario.
                     </p>
                   )}
                   <div className="bg-black/80 border border-gray-800 rounded p-2.5 text-[10px] text-gray-400 space-y-1 text-left">
@@ -887,11 +887,11 @@ export default function CyberDeckSelectorModal({
                   <Shuffle className="w-6 h-6" />
                 </div>
                 <h3 className="text-xs sm:text-sm font-black uppercase text-[#FCEE0A] tracking-wider">
-                  MAZO RIVAL ALEATORIO (META OFICIAL)
+                  MAZO RIVAL ALEATORIO (META)
                 </h3>
                 <p className="text-[11px] text-gray-300 font-sans leading-relaxed">
                   En <strong className="text-white">Ranked BO3</strong> el simulador sortea automáticamente uno de los{' '}
-                  <strong>{metaDecks.length} mazos oficiales del meta</strong> para el Bot al iniciar la serie.
+                  <strong>{metaDecks.length} mazos del meta</strong> para el Bot al iniciar la serie.
                 </p>
                 <div className="bg-black/80 border border-gray-800 rounded p-2.5 text-[10px] text-gray-400 space-y-1 text-left">
                   <div>• <strong className="text-[#0dfceb]">Formato Suizo BO3:</strong> gana 2 partidas (2-0 o 2-1) para llevarte la serie.</div>
@@ -977,7 +977,7 @@ export default function CyberDeckSelectorModal({
               {matchMode === 'arasaka_tower' && activeTowerMatchup?.rival
                 ? `🗼 Piso ${activeTowerMatchup.rival.stage}/11: ${activeTowerMatchup.rival.name} (${getTowerRivalDeck(activeTowerMatchup.rival.id)?.name || 'Mazo Exclusivo'})`
                 : matchMode === 'ranked_bo3'
-                ? '🎲 Rival Aleatorio (Meta Oficial)'
+                ? '🎲 Rival Aleatorio (Meta)'
                 : `${selectedBotAvatar.name.split('//')[0].trim()} (${selectedBotDeck?.name || 'Mazo'})`}
             </span>
           </div>

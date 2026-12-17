@@ -8,6 +8,7 @@ import CyberMyDecksModal from './CyberMyDecksModal.jsx';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
 import InstagramArticleShareModal from './InstagramArticleShareModal.jsx';
 import CyberCommunityTournaments from './CyberCommunityTournaments.jsx';
+import CyberCookieBanner from './CyberCookieBanner.jsx';
 import { trackPageView } from '../utils/siteMetrics.js';
 import {
   subscribeToAuth,
@@ -719,7 +720,7 @@ export default function CyberpunkPortal({
       `👑 Leyendas (${cat.counts.legends}) | 🤖 Unidades (${cat.counts.units}) | 💾 Programas (${cat.counts.programs}) | ⚙️ Gears (${cat.counts.gears})`,
       cat.counts.sideboard > 0 ? `🔄 Banquillo (${cat.counts.sideboard} cartas tech)` : '',
       '',
-      '💥 Creado con el Constructor Oficial de Cyberpunk TCG España',
+      '💥 Creado con el Deckbuilder Comunitario (No Oficial) de Cyberpunk TCG España',
       '#CyberpunkTCG #Cyberpunk2077 #NightCity #CardGame #Decklist'
     ].filter(Boolean).join('\n');
 
@@ -1799,7 +1800,7 @@ export default function CyberpunkPortal({
             >
               <div className="space-y-1">
                 <span className="text-[10px] font-mono text-[#FCEE0A] uppercase tracking-widest block">
-                  ESTRUCTURA COMPETITIVA OFICIAL
+                  ESTRUCTURA COMPETITIVA DE MAZO
                 </span>
                 <h4 className="text-lg sm:text-xl font-black text-white uppercase">
                   3 Leyendas + {totalMainCards} Cartas en Baraja Principal + {totalSideCards} en Banquillo
@@ -2209,7 +2210,7 @@ export default function CyberpunkPortal({
             </a>
           ) : (
             <div className="text-xs font-mono text-[#00F0FF] uppercase tracking-wider">
-              [CALENDARIO OFICIAL & HISTÓRICO DE CAMPEONES]
+              [CALENDARIO COMUNITARIO & HISTÓRICO DE CAMPEONES]
             </div>
           )}
         </div>
@@ -3864,7 +3865,7 @@ export default function CyberpunkPortal({
                               value:
                                 heroArticle.category ||
                                 heroArticle.stats?.[0]?.value ||
-                                'NOTICIA OFICIAL',
+                                'NOTICIA',
                               color: 'text-[#00F0FF]'
                             },
                             {
@@ -4230,7 +4231,7 @@ export default function CyberpunkPortal({
               <div>
                 <div className="flex items-center gap-2 text-xs font-mono text-[#FCEE0A] uppercase tracking-widest mb-1">
                   <Database className="w-4 h-4 text-[#00F0FF]" />
-                  <span>CATÁLOGO OFICIAL ({allCards.length} CARTAS) + DECKBUILDER</span>
+                  <span>CATÁLOGO DE CARTAS ({allCards.length} CARTAS) + DECKBUILDER</span>
                 </div>
                 <h1 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
                   BASE DE <span className="text-[#00F0FF]">CARTAS</span> &{' '}
@@ -5118,37 +5119,56 @@ export default function CyberpunkPortal({
         />
       )}
 
-      {/* Footer Geométrico Cyberpulse + Cyberpunk 2077 */}
+      {/* Footer Legal y de Propiedad Intelectual (Fan Site NO OFICIAL) */}
       <footer className="relative z-10 border-t border-gray-800 bg-[#000000] mt-16 py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6 text-xs font-mono text-gray-400">
-          <div className="flex items-center gap-3">
-            <img
-              src="/images/logo-cyberpunk-tcg-españa.jpg"
-              alt="Cyberpunk TCG España"
-              className="h-10 w-auto object-contain"
-            />
-            <div>
-              <span className="text-white font-bold uppercase tracking-wider block">
-                CYBERPUNK TCG ESPAÑA
-              </span>
-              <span className="text-[10px] text-gray-500 uppercase tracking-widest block">
-                PORTAL Y HERRAMIENTAS DE LA COMUNIDAD (NO OFICIAL)
-              </span>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 text-xs font-mono text-gray-400">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-3">
+              <img
+                src="/images/logo-cyberpunk-tcg-españa.jpg"
+                alt="Cyberpunk TCG España"
+                className="h-10 w-auto object-contain"
+              />
+              <div>
+                <span className="text-white font-bold uppercase tracking-wider block">
+                  CYBERPUNK TCG ESPAÑA <span className="text-[#FF003C]">(NO OFICIAL)</span>
+                </span>
+                <span className="text-[11px] text-gray-400 uppercase tracking-wider block">
+                  PORTAL Y SIMULADOR COMUNITARIO GRATUITO · SIN ÁNIMO DE LUCRO
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-3 sm:gap-4">
+              <a href="/aviso-legal" className="text-gray-300 hover:text-[#FCEE0A] font-bold uppercase transition-colors">
+                Aviso Legal
+              </a>
+              <span className="text-gray-700">·</span>
+              <a href="/privacidad" className="text-gray-300 hover:text-[#0dfceb] font-bold uppercase transition-colors">
+                Privacidad
+              </a>
+              <span className="text-gray-700">·</span>
+              <a href="/cookies" className="text-gray-300 hover:text-[#00FF9C] font-bold uppercase transition-colors">
+                Cookies
+              </a>
+              <a
+                href="mailto:cyberpunktcges@gmail.com"
+                className="text-gray-300 hover:text-[#FCEE0A] font-bold transition-colors flex items-center gap-1.5 bg-[#070a10] border border-gray-800 hover:border-[#FCEE0A] px-3 py-1.5"
+                title="Contacto comunitario y derechos de autor"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#FCEE0A]" />
+                <span>CONTACTO / DERECHOS: <span className="text-white underline">cyberpunktcges@gmail.com</span></span>
+              </a>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center md:justify-end gap-5">
-            <a
-              href="mailto:cyberpunktcges@gmail.com"
-              className="text-gray-300 hover:text-[#FCEE0A] font-bold transition-colors flex items-center gap-1.5 bg-[#070a10] border border-gray-800 hover:border-[#FCEE0A] px-3 py-1.5"
-              title="Contacto para colaboraciones o publicidad"
-            >
-              <Mail className="w-3.5 h-3.5 text-[#FCEE0A]" />
-              <span>CONTACTO / PUBLICIDAD: <span className="text-white underline">cyberpunktcges@gmail.com</span></span>
-            </a>
+          <div className="border-t border-gray-900 pt-4 text-[11px] text-gray-500 font-sans leading-relaxed text-center md:text-left">
+            <strong className="text-gray-300">Aviso de Fan Site NO OFICIAL:</strong> Esta web y su simulador son un proyecto comunitario independiente, gratuito y sin ánimo de lucro creado por fans, no afiliado, patrocinado ni aprobado por Weird Co. ni por CD PROJEKT RED S.A. <em>Cyberpunk Trading Card Game</em> es producido por <strong>Weird Co. © 2026</strong> bajo licencia de <strong>CD PROJEKT RED S.A.</strong> Todos los derechos reservados. CD PROJEKT, CD PROJEKT RED, Cyberpunk, Cyberpunk 2077 y sus respectivos logotipos son marcas comerciales y/o marcas registradas de CD PROJEKT RED S.A. El universo Cyberpunk fue creado originalmente por <strong>Mike Pondsmith</strong>. Todas las cartas e ilustraciones pertenecen a sus respectivos propietarios.
           </div>
         </div>
       </footer>
+
+      <CyberCookieBanner />
     </div>
   );
 }

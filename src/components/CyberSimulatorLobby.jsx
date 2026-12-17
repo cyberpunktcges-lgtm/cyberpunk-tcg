@@ -19,6 +19,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import CyberUserDropdown from './CyberUserDropdown.jsx';
+import CyberCookieBanner from './CyberCookieBanner.jsx';
 import { AvatarDisplay } from './CyberDeckSelectorModal.jsx';
 import { getLeaderboardTop, saveUserTowerProgress } from '../utils/firebase.js';
 import {
@@ -629,17 +630,37 @@ export default function CyberSimulatorLobby({
         </div>
       </main>
 
-      {/* Pie discreto */}
-      <footer className="relative z-10 border-t border-white/10 bg-[#05080f]/80 py-4 px-4 sm:px-6 text-center text-xs text-gray-400">
-        Cyberpunk TCG España · Simulador Oficial Comunitario (Set 01) ·{' '}
-        <a href="/torneos" className="text-[#FCEE0A] hover:underline font-bold">
-          Torneos BO3
-        </a>{' '}
-        ·{' '}
-        <a href="/cartas" className="text-[#0dfceb] hover:underline font-bold">
-          Catálogo de 151 Cartas
-        </a>
+      {/* Pie Legal y de Derechos de Autor (NO OFICIAL) */}
+      <footer className="relative z-10 border-t border-white/10 bg-[#05080f]/90 py-6 px-4 sm:px-6 text-xs text-gray-400">
+        <div className="max-w-[1380px] mx-auto space-y-3 text-center">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 font-mono">
+            <span className="text-white font-black uppercase">
+              Cyberpunk TCG España · Simulador Comunitario <span className="text-[#FF003C]">(NO OFICIAL)</span>
+            </span>
+            <span className="text-gray-600">·</span>
+            <a href="/aviso-legal" className="text-gray-300 hover:text-[#FCEE0A] font-bold uppercase">
+              Aviso Legal
+            </a>
+            <span className="text-gray-600">·</span>
+            <a href="/privacidad" className="text-gray-300 hover:text-[#0dfceb] font-bold uppercase">
+              Privacidad
+            </a>
+            <span className="text-gray-600">·</span>
+            <a href="/cookies" className="text-gray-300 hover:text-[#00FF9C] font-bold uppercase">
+              Cookies
+            </a>
+            <span className="text-gray-600">·</span>
+            <a href="mailto:cyberpunktcges@gmail.com" className="text-[#FCEE0A] hover:underline font-bold">
+              cyberpunktcges@gmail.com
+            </a>
+          </div>
+          <p className="text-[11px] text-gray-500 font-sans leading-relaxed max-w-5xl mx-auto">
+            Proyecto fan <strong className="text-gray-300">NO OFICIAL</strong>, gratuito y sin ánimo de lucro, no afiliado ni respaldado por Weird Co. ni CD PROJEKT RED S.A. <em>Cyberpunk Trading Card Game</em> es producido por <strong>Weird Co. © 2026</strong> bajo licencia de <strong>CD PROJEKT RED S.A.</strong> Todos los derechos reservados. CD PROJEKT, CD PROJEKT RED, Cyberpunk, Cyberpunk 2077 y sus logotipos son marcas registradas de CD PROJEKT RED S.A. Universo Cyberpunk creado originalmente por <strong>Mike Pondsmith</strong>.
+          </p>
+        </div>
       </footer>
+
+      <CyberCookieBanner />
     </div>
   );
 }

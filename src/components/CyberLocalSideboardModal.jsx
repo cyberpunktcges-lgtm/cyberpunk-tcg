@@ -33,7 +33,7 @@ export default function CyberLocalSideboardModal({
   isOpen,
   title = 'AJUSTAR BANQUILLO (SIDEBOARD)',
   subtitle = 'Intercambio 1 a 1 obligatorio: tu banquillo debe mantener exactamente 7 cartas.',
-  badge = '⚙️ BANQUILLO OFICIAL // 1 A 1',
+  badge = '⚙️ BANQUILLO // REGLA 1 A 1',
   confirmLabel = '✓ CONFIRMAR BANQUILLO',
   deck,
   initialCards = [],
