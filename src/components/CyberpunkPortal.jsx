@@ -3085,11 +3085,6 @@ export default function CyberpunkPortal({
                         {readingArticle.keywords}
                       </span>
                     )}
-                    {readingArticle.extraValue && (
-                      <span className="px-2.5 py-1 bg-[#000000]/80 border border-[#FF003C]/50 text-[#FF003C] font-mono font-bold text-[11px] uppercase">
-                        {readingArticle.extraValue}
-                      </span>
-                    )}
                   </div>
                 </div>
 
@@ -3857,8 +3852,8 @@ export default function CyberpunkPortal({
                           {getShortExcerpt(heroArticle, 220)}
                         </p>
 
-                        {/* 3 Cajas de Metadatos de la Noticia Destacada (Categoría, Palabras Clave y Formato/Set) */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                        {/* 2 Cajas de Metadatos de la Noticia Destacada (Categoría y Palabras Clave) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                           {[
                             {
                               label: 'CATEGORÍA',
@@ -3875,17 +3870,6 @@ export default function CyberpunkPortal({
                                 heroArticle.stats?.[1]?.value ||
                                 '#CyberpunkTCG #NightCity',
                               color: 'text-[#FCEE0A]'
-                            },
-                            {
-                              label:
-                                heroArticle.extraLabel ||
-                                heroArticle.stats?.[2]?.label ||
-                                'FORMATO / SET',
-                              value:
-                                heroArticle.extraValue ||
-                                heroArticle.stats?.[2]?.value ||
-                                'SET 01 // NIGHT CITY',
-                              color: 'text-[#FF003C]'
                             }
                           ].map((stat, idx) => (
                             <div

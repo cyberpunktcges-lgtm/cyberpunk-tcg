@@ -2051,27 +2051,15 @@ score: '6 - 0',
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[#FCEE0A] mb-1">PALABRAS CLAVE / TAGS</label>
-                    <input
-                      type="text"
-                      value={newsForm.keywords || ''}
-                      onChange={(e) => setNewsForm({ ...newsForm, keywords: e.target.value })}
-                      placeholder="Ej: #Torneos #Meta #Set01"
-                      className="w-full bg-[#070a10] border border-gray-800 focus:border-[#FCEE0A] px-3 py-2 text-[#FCEE0A] font-bold focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#FF003C] mb-1">FORMATO / SET</label>
-                    <input
-                      type="text"
-                      value={newsForm.extraValue || ''}
-                      onChange={(e) => setNewsForm({ ...newsForm, extraValue: e.target.value })}
-                      placeholder="Ej: SET 01 // NIGHT CITY"
-                      className="w-full bg-[#070a10] border border-gray-800 focus:border-[#FF003C] px-3 py-2 text-[#FF003C] font-bold focus:outline-none"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-[#FCEE0A] mb-1">PALABRAS CLAVE / TAGS</label>
+                  <input
+                    type="text"
+                    value={newsForm.keywords || ''}
+                    onChange={(e) => setNewsForm({ ...newsForm, keywords: e.target.value })}
+                    placeholder="Ej: #Torneos #Meta #NightCity"
+                    className="w-full bg-[#070a10] border border-gray-800 focus:border-[#FCEE0A] px-3 py-2 text-[#FCEE0A] font-bold focus:outline-none"
+                  />
                 </div>
 
                 <HtmlArticleEditor
@@ -2442,18 +2430,18 @@ score: '6 - 0',
               {/* Las 3 Cajas Destacadas (Categoría, Palabras Clave y 3º Dato Personalizable) */}
               <div className="bg-[#070a10] border border-gray-800 p-4 space-y-3">
                 <span className="text-[11px] font-mono font-bold text-[#FCEE0A] uppercase block">
-                  LAS 3 CAJAS DESTACADAS DEL HERO (CATEGORÍA, PALABRAS CLAVE Y DATO EXTRA)
+                  LAS 2 CAJAS DESTACADAS DEL HERO (CATEGORÍA Y PALABRAS CLAVE)
                 </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[#00F0FF] mb-1">
                       CAJA 1: CATEGORÍA
                     </label>
                     <input
                       type="text"
-                      value={heroForm.category ?? heroForm.stats?.[0]?.value ?? 'REGLAMENTO OFICIAL'}
+                      value={heroForm.category ?? heroForm.stats?.[0]?.value ?? 'NOTICIA'}
                       onChange={(e) => setHeroForm({ ...heroForm, category: e.target.value })}
-                      placeholder="Ej: REGLAMENTO OFICIAL"
+                      placeholder="Ej: NOTICIA / TORNEOS"
                       className="w-full bg-[#000000] border border-gray-800 px-3 py-2 text-[#00F0FF] font-bold"
                     />
                   </div>
@@ -2467,22 +2455,6 @@ score: '6 - 0',
                       onChange={(e) => setHeroForm({ ...heroForm, keywords: e.target.value })}
                       placeholder="Ej: #Torneos #Jueces #Banquillo"
                       className="w-full bg-[#000000] border border-gray-800 px-3 py-2 text-[#FCEE0A] font-bold"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <input
-                      type="text"
-                      value={heroForm.extraLabel ?? heroForm.stats?.[2]?.label ?? 'FORMATO / SET'}
-                      onChange={(e) => setHeroForm({ ...heroForm, extraLabel: e.target.value })}
-                      placeholder="Título Caja 3 (ej: FORMATO / SET)"
-                      className="w-full bg-[#000000] border border-gray-800 px-2.5 py-1 text-[10px] text-gray-300 uppercase"
-                    />
-                    <input
-                      type="text"
-                      value={heroForm.extraValue ?? heroForm.stats?.[2]?.value ?? 'SET 01 // NIGHT CITY'}
-                      onChange={(e) => setHeroForm({ ...heroForm, extraValue: e.target.value })}
-                      placeholder="Valor Caja 3 (ej: SET 01 // NIGHT CITY)"
-                      className="w-full bg-[#000000] border border-gray-800 px-3 py-2 text-[#FF003C] font-bold"
                     />
                   </div>
                 </div>
