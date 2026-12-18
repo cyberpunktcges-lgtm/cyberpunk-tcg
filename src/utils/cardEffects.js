@@ -4429,6 +4429,122 @@ export function executeStartOfTurnTriggers(state, playerKey) {
 export function executeEndOfTurnTriggers(state, playerKey) {
   if (!state) return;
   const p = state[playerKey];
+  const oppKey = playerKey === 'player' ? 'bot' : 'player';
+  const opp = state[oppKey];
+
+  const isUnitReadyBlocked = (u) =>
+    typeof u.cannotReadyUntilTurn === 'number'
+      ? state.turnNumber < u.cannotReadyUntilTurn
+      : Boolean(u.cannotReadyUntilNextTurn);
+
+  // CP-072: MaxTac Squadron
+  // "At the end of your turn, if this Unit is spent, ready a friendly face-up Legend."
+  // (Se evalúa antes de Sandevistan para que si MaxTac Squadron estaba girada con Sandevistan también dispare.)
+  const spentMaxTacSquadrons = (p.field || []).filter(
+    (u) =>
+      u.isSpent &&
+      (resolveCardId(u) === 'CP-072' ||
+        String(u.slug || '').toLowerCase() === 'maxtac-squadron' ||
+        String(u.name || '').toLowerCase() === 'maxtac squadron')
+  );
+  if (spentMaxTacSquadrons.length > 0) {
+    const spentFaceUpLegends = [
+      ...(p.legends || []).filter((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame && l.isSpent),
+      ...(p.field || []).filter(
+        (u) =>
+          (u.isLegendUnit || u.officialType === 'LEGEND' || u.isLegend) &&
+          u.isSpent &&
+          !isUnitReadyBlocked(u)
+      )
+    ];
+
+    if (spentFaceUpLegends.length > 0) {
+      const countToReady = Math.min(spentMaxTacSquadrons.length, spentFaceUpLegends.length);
+      if (isHumanSide(state, playerKey) && spentFaceUpLegends.length > countToReady) {
+        queueCardChoice(state, {
+          type: 'MAXTAC_SQUADRON_READY_LEGEND',
+          playerKey,
+          sourceCardId: 'CP-072',
+          sourceCardName: 'MaxTac Squadron',
+          sourceCardImage: spentMaxTacSquadrons[0].image || '',
+          title: '🚓 MAXTAC SQUADRON // FIN DE TURNO',
+          prompt:
+            countToReady === 1
+              ? 'MaxTac Squadron está girada al final de tu turno. Elige 1 Leyenda aliada boca arriba para enderezarla:'
+              : `Tienes ${countToReady} MaxTac Squadron giradas al final de tu turno. Elige ${countToReady} Leyendas aliadas boca arriba para enderezarlas:`,
+          cards: spentFaceUpLegends,
+          eligibleIds: spentFaceUpLegends.map((l) => l.instanceId),
+          maxChoices: countToReady,
+          minChoices: countToReady,
+          selectedIds: [],
+          filterDescription: `Elige ${countToReady} Leyenda(s) boca arriba girada(s) para enderezar`
+        });
+        state.actionLog.unshift(
+          `🚓 [MaxTac Squadron] Fin de turno: al estar girada, elige ${countToReady} Leyenda(s) boca arriba para enderezar.`
+        );
+      } else {
+        const chosenLegends = spentFaceUpLegends.slice(0, countToReady);
+        chosenLegends.forEach((leg) => {
+          leg.isSpent = false;
+          (leg.gear || []).forEach((g) => (g.isSpent = false));
+        });
+        const names = chosenLegends.map((l) => `"${l.name}"`).join(', ');
+        state.actionLog.unshift(
+          `🚓 [MaxTac Squadron] Fin de turno: al estar girada, endereza ${names}.`
+        );
+        recordLegendTriggerBanner(state, {
+          playerKey,
+          phaseLabel: 'FIN DE TURNO',
+          cardId: 'CP-072',
+          instanceId: spentMaxTacSquadrons[0].instanceId,
+          cardName: 'MaxTac Squadron',
+          cardImage: spentMaxTacSquadrons[0].image || '',
+          icon: '🚓',
+          summary: `Endereza ${names} al final del turno.`,
+          accent: '#0dfceb',
+          didResolveEffect: true
+        });
+      }
+    }
+  }
+
+  // CP-023: Delamain Cab ("At the end of your turn, if this Unit stole a Gig this turn, ready 1 Eddie.")
+  const delamains = (p.field || []).filter(
+    (u) => u.stoleGigThisTurn && (resolveCardId(u) === 'CP-023' || String(u.slug || '').toLowerCase() === 'delamain-cab')
+  );
+  if (delamains.length > 0) {
+    let readied = 0;
+    for (const ed of p.eddies || []) {
+      if (ed.isSpent && readied < delamains.length) {
+        ed.isSpent = false;
+        readied++;
+      }
+    }
+    if (readied > 0) {
+      state.actionLog.unshift(
+        `🚕 [Delamain Cab] Fin de turno: robó Gig este turno y endereza ${readied} Eddie(s).`
+      );
+    }
+  }
+
+  // CP-079: Modded Muramasa ("At the end of your turn, if you have less ☆ (Street Cred) than a Rival, ready this Unit.")
+  const myCred = (p.gigs || []).reduce((s, g) => s + (Number(g.value) || 0), 0);
+  const oppCred = (opp?.gigs || []).reduce((s, g) => s + (Number(g.value) || 0), 0);
+  if (myCred < oppCred) {
+    (p.field || []).forEach((u) => {
+      if (
+        u.isSpent &&
+        !isUnitReadyBlocked(u) &&
+        (resolveCardId(u) === 'CP-079' || String(u.slug || '').toLowerCase() === 'modded-muramasa')
+      ) {
+        u.isSpent = false;
+        (u.gear || []).forEach((g) => (g.isSpent = false));
+        state.actionLog.unshift(
+          `🏍️ [Modded Muramasa] Fin de turno: tienes menos Street Cred (${myCred} < ${oppCred}) y se endereza.`
+        );
+      }
+    });
+  }
 
   // CP-078: Modded Kusanagi (devuelve a la mano al final del turno)
   const kusanagiIdx = (p.field || []).findIndex((u) => u.id === 'CP-078');
@@ -4545,6 +4661,114 @@ export function executeEndOfTurnTriggers(state, playerKey) {
         accent: '#FCEE0A',
         didResolveEffect: true
       });
+    }
+  }
+
+  // CP-117: Saul Bright // Stormrider ("At the end of your turn, ready up to 3 friendly Units.")
+  const sauls = (p.field || []).filter(
+    (u) => resolveCardId(u) === 'CP-117' || String(u.slug || '').toLowerCase().includes('saul-bright')
+  );
+  if (sauls.length > 0) {
+    const spentUnits = (p.field || []).filter((u) => u.isSpent && !isUnitReadyBlocked(u));
+    const maxToReady = Math.min(3 * sauls.length, spentUnits.length);
+    if (maxToReady > 0) {
+      if (isHumanSide(state, playerKey) && spentUnits.length > maxToReady) {
+        queueCardChoice(state, {
+          type: 'SAUL_BRIGHT_READY_UNITS',
+          playerKey,
+          sourceCardId: 'CP-117',
+          sourceCardName: 'Saul Bright // Stormrider',
+          sourceCardImage: sauls[0].image || '',
+          title: '🏜️ SAUL BRIGHT // FIN DE TURNO',
+          prompt: `Selecciona hasta ${maxToReady} Unidad(es) aliadas giradas para enderezarlas al final de tu turno:`,
+          cards: spentUnits,
+          eligibleIds: spentUnits.map((u) => u.instanceId),
+          maxChoices: maxToReady,
+          minChoices: 0,
+          selectedIds: [],
+          filterDescription: `Elige hasta ${maxToReady} Unidad(es) para enderezar`
+        });
+      } else {
+        const chosen = [...spentUnits]
+          .sort((a, b) => getNumericUnitPower(b) - getNumericUnitPower(a))
+          .slice(0, maxToReady);
+        chosen.forEach((u) => {
+          u.isSpent = false;
+          (u.gear || []).forEach((g) => (g.isSpent = false));
+        });
+        state.actionLog.unshift(
+          `🏜️ [Saul Bright] Fin de turno: endereza ${chosen.length} Unidad(es): ${chosen.map((u) => u.name).join(', ')}.`
+        );
+      }
+    }
+  }
+
+  // CP-077: Misty Olszewski // Mender of Broken Spirits
+  // "At the end of your turn, choose a card type. Then, reveal the top card of your deck. If it's the chosen type, add it to your hand and ready 1 Eddie. Otherwise, trash it."
+  const mistys = (p.field || []).filter(
+    (u) => resolveCardId(u) === 'CP-077' || String(u.slug || '').toLowerCase().includes('misty-olszewski')
+  );
+  for (const misty of mistys) {
+    if (!p.deck || p.deck.length === 0) break;
+    if (isHumanSide(state, playerKey)) {
+      queueModalChoice(state, {
+        playerKey,
+        sourceCardId: 'CP-077',
+        sourceCardName: 'Misty Olszewski // Mender of Broken Spirits',
+        sourceCardImage: misty.image || '',
+        title: '🔮 MISTY OLSZEWSKI // FIN DE TURNO (ELIGE TIPO)',
+        prompt:
+          'Elige un tipo de carta. Revelarás la carta superior de tu mazo: si coincide, va a tu mano y enderezas 1 Eddie; si no, va a la Basura (Trash).',
+        options: [
+          {
+            id: 'MISTY_TYPE_UNIT',
+            title: '👤 UNIDAD (UNIT)',
+            description: 'Acierta si la carta superior de tu mazo es una Unidad.',
+            isEligible: true
+          },
+          {
+            id: 'MISTY_TYPE_GEAR',
+            title: '🔧 EQUIPO (GEAR)',
+            description: 'Acierta si la carta superior de tu mazo es un Gear.',
+            isEligible: true
+          },
+          {
+            id: 'MISTY_TYPE_PROGRAM',
+            title: '💾 PROGRAMA (PROGRAM)',
+            description: 'Acierta si la carta superior de tu mazo es un Programa.',
+            isEligible: true
+          }
+        ]
+      });
+    } else {
+      // Bot AI: declara el tipo más abundante en su mazo restante
+      const counts = { UNIT: 0, GEAR: 0, PROGRAM: 0 };
+      p.deck.forEach((c) => {
+        const t = String(c.officialType || '').toUpperCase();
+        if (counts[t] !== undefined) counts[t]++;
+      });
+      const guessed = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'UNIT';
+      const top = p.deck.shift();
+      if (top) {
+        const topType = String(top.officialType || top.type || '').toUpperCase();
+        const isMatch = topType.includes(guessed);
+        if (isMatch) {
+          top.isJustDrawn = true;
+          if (!p.hand) p.hand = [];
+          p.hand.push(top);
+          const spentEd = (p.eddies || []).find((e) => e.isSpent);
+          if (spentEd) spentEd.isSpent = false;
+          state.actionLog.unshift(
+            `🔮 [Misty Olszewski Rival] Fin de turno: declaró ${guessed} y reveló "${top.name}" (¡acierto! Va a su mano${spentEd ? ' y endereza 1 Eddie' : ''}).`
+          );
+        } else {
+          if (!p.trash) p.trash = [];
+          p.trash.push(top);
+          state.actionLog.unshift(
+            `🔮 [Misty Olszewski Rival] Fin de turno: declaró ${guessed} y reveló "${top.name}" (fallo → Basura).`
+          );
+        }
+      }
     }
   }
 

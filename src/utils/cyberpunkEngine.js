@@ -1947,8 +1947,9 @@ export function attackRivalGigs(
   // Comprobar victoria inmediata en Overtime
   checkOvertimeInstantWin(state);
 
-  // Disparadores al robar Gigs (CP-001 6th Street Recruits, CP-136 V // Roamer, CP-039 Gorilla Arms)
+  // Disparadores al robar Gigs (CP-001 6th Street Recruits, CP-136 V // Roamer, CP-039 Gorilla Arms, CP-023 Delamain Cab)
   if (stolenDice.length > 0 && !state.isGameOver) {
+    unit.stoleGigThisTurn = true;
     executeOnGigsStolenTriggers(state, attackerPlayerKey, unit, stolenDice);
   }
 
@@ -2700,12 +2701,33 @@ export function executeStartPhase(state, playerKey) {
 
 /**
  * Finaliza el turno actual y pasa el control al siguiente jugador ejecutando su Start Phase.
+ * Si algún disparador de Fin de Turno (ej: MaxTac Squadron, Saul Bright, Misty Olszewski)
+ * requiere elección interactiva del jugador, pausa en `state.pendingEndTurnFinish` hasta que responda.
  */
 export function passTurn(state, options = {}) {
   if (state.isGameOver) return state;
 
   // Disparar habilidades de fin de turno (End of Turn Triggers)
   executeEndOfTurnTriggers(state, state.activePlayer);
+
+  if (
+    state.pendingCardChoice ||
+    state.pendingModalChoice ||
+    state.pendingTargetSelection
+  ) {
+    state.pendingEndTurnFinish = { options: { ...(options || {}) } };
+    return state;
+  }
+
+  return finishPassTurn(state, options);
+}
+
+/**
+ * Completa la transición de fin de turno una vez resueltos todos los triggers interactivos de Fin de Turno.
+ */
+export function finishPassTurn(state, options = {}) {
+  if (state.isGameOver) return state;
+  delete state.pendingEndTurnFinish;
 
   // Limpiar mustAttackNextTurn de las unidades del jugador que acaba de terminar su turno
   (state[state.activePlayer]?.field || []).forEach((u) => {
@@ -2743,6 +2765,7 @@ export function passTurn(state, options = {}) {
       delete u.tempPowerMod;
       delete u.cannotBeDefeatedThisTurn;
       delete u.hasReadiedThisTurn;
+      delete u.stoleGigThisTurn;
       delete u.usedYorinobuArasakaDrawThisTurn;
       delete u.usedRitaSpentTriggerThisTurn;
       delete u.stolenReduction;

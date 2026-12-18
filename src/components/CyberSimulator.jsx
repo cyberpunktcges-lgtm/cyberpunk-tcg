@@ -135,6 +135,7 @@ import {
   attackRivalGigs,
   fightRivalUnit,
   passTurn,
+  finishPassTurn,
   executeStartPhase,
   mulliganHand,
   keepHand,
@@ -2972,6 +2973,71 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       }
     };
 
+    const maybeFinishPendingEndTurn = () => {
+      if (
+        gameState.pendingEndTurnFinish &&
+        !gameState.pendingCardChoice &&
+        !gameState.pendingModalChoice &&
+        !gameState.pendingTargetSelection
+      ) {
+        const opts = gameState.pendingEndTurnFinish.options || {};
+        finishPassTurn(gameState, opts);
+      }
+    };
+
+    if (choice.type === 'MAXTAC_SQUADRON_READY_LEGEND') {
+      const pKey = choice.playerKey || 'player';
+      const p = gameState[pKey];
+      const chosenIds = new Set(selectedCardIds);
+      const readiedNames = [];
+      (p.legends || []).forEach((l) => {
+        if (chosenIds.has(l.instanceId) && l.isFaceUp && !l.isOnField && !l.isRemovedFromGame) {
+          l.isSpent = false;
+          (l.gear || []).forEach((g) => (g.isSpent = false));
+          readiedNames.push(`"${l.name}"`);
+        }
+      });
+      (p.field || []).forEach((u) => {
+        if (chosenIds.has(u.instanceId) && (u.isLegendUnit || u.officialType === 'LEGEND' || u.isLegend)) {
+          u.isSpent = false;
+          (u.gear || []).forEach((g) => (g.isSpent = false));
+          readiedNames.push(`"${u.name}"`);
+        }
+      });
+      if (readiedNames.length > 0) {
+        gameState.actionLog.unshift(
+          `🚓 [MaxTac Squadron] Fin de turno: endereza ${readiedNames.join(', ')}.`
+        );
+      }
+      clearOrAdvanceCardChoice();
+      maybeFinishPendingEndTurn();
+      setGameState({ ...gameState });
+      return;
+    }
+
+    if (choice.type === 'SAUL_BRIGHT_READY_UNITS') {
+      const pKey = choice.playerKey || 'player';
+      const p = gameState[pKey];
+      const chosenIds = new Set(selectedCardIds);
+      const readiedNames = [];
+      (p.field || []).forEach((u) => {
+        if (chosenIds.has(u.instanceId)) {
+          u.isSpent = false;
+          (u.gear || []).forEach((g) => (g.isSpent = false));
+          readiedNames.push(u.name);
+        }
+      });
+      if (readiedNames.length > 0) {
+        gameState.actionLog.unshift(
+          `🏜️ [Saul Bright] Fin de turno: endereza ${readiedNames.length} Unidad(es): ${readiedNames.join(', ')}.`
+        );
+      }
+      clearOrAdvanceCardChoice();
+      maybeFinishPendingEndTurn();
+      setGameState({ ...gameState });
+      return;
+    }
+
     if (choice.type === 'FORCED_DISCARD_HAND') {
       const p = gameState[choice.playerKey || 'player'];
       const chosenIds = new Set(selectedCardIds);
@@ -3513,6 +3579,53 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         gameState.pendingTargetSelectionQueue.push(selection);
       }
     };
+
+    // CP-077: Misty Olszewski // Mender of Broken Spirits (Fin de turno: elegir UNIT / GEAR / PROGRAM)
+    if (
+      optionId === 'MISTY_TYPE_UNIT' ||
+      optionId === 'MISTY_TYPE_GEAR' ||
+      optionId === 'MISTY_TYPE_PROGRAM'
+    ) {
+      const pKey = choice.playerKey || 'player';
+      const side = gameState[pKey] || p;
+      const declaredType =
+        optionId === 'MISTY_TYPE_UNIT'
+          ? 'UNIT'
+          : optionId === 'MISTY_TYPE_GEAR'
+          ? 'GEAR'
+          : 'PROGRAM';
+      const top = (side.deck || []).shift();
+      if (top) {
+        const topType = getCardType(top);
+        if (topType === declaredType) {
+          top.isJustDrawn = true;
+          if (!side.hand) side.hand = [];
+          side.hand.push(top);
+          const spentEd = (side.eddies || []).find((e) => e.isSpent);
+          if (spentEd) spentEd.isSpent = false;
+          gameState.actionLog.unshift(
+            `🔮 [Misty Olszewski] Fin de turno: declaraste ${declaredType} y revelaste "${top.name}" (¡acierto! Se añade a tu mano${spentEd ? ' y enderezas 1 Eddie' : ''}).`
+          );
+        } else {
+          if (!side.trash) side.trash = [];
+          side.trash.push(top);
+          gameState.actionLog.unshift(
+            `🔮 [Misty Olszewski] Fin de turno: declaraste ${declaredType} y revelaste "${top.name}" (${topType}) → enviada a la Basura.`
+          );
+        }
+      }
+      clearOrAdvanceModalChoice();
+      if (
+        gameState.pendingEndTurnFinish &&
+        !gameState.pendingCardChoice &&
+        !gameState.pendingModalChoice &&
+        !gameState.pendingTargetSelection
+      ) {
+        finishPassTurn(gameState, gameState.pendingEndTurnFinish.options || {});
+      }
+      setGameState({ ...gameState });
+      return;
+    }
 
     // CP-037: Fool on the Hill jugado por el Rival -> TÚ decides si se queda las 2 cartas reveladas o las tira y roba 2
     if (optionId === 'FOOL_BOT_ADD_HAND') {
