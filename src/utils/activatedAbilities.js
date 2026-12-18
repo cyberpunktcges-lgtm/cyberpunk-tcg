@@ -225,8 +225,22 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           );
           return { success: true, requiresModal: true, message: 'Selecciona el Gig a aumentar (+1 o +2).' };
         }
-        // Bot AI: aumenta su propio Gig con más margen (respetando el máximo de caras del dado)
-        const targetGig = (p.gigs || [])[0] || (state.player?.gigs || [])[0];
+        // Bot AI: aumenta el Gig propio que mejor ventaja genere (pareja, cruzar 8+ o máximo margen)
+        const ownUpgradable = (p.gigs || []).filter((g) => (g.value || 1) < getGigMaxFace(g));
+        const valCounts = new Map();
+        (p.gigs || []).forEach((g) => valCounts.set(g.value, (valCounts.get(g.value) || 0) + 1));
+        const targetGig = ownUpgradable.sort((a, b) => {
+          const scoreGig = (g) => {
+            const maxF = getGigMaxFace(g);
+            const delta = Math.min(2, maxF - (g.value || 1));
+            const newV = (g.value || 1) + delta;
+            let s = delta * 10;
+            if ((valCounts.get(newV) || 0) >= 1 && (valCounts.get(g.value) || 0) === 1) s += 18;
+            if ((g.value || 1) < 8 && newV >= 8) s += 15;
+            return s;
+          };
+          return scoreGig(b) - scoreGig(a);
+        })[0];
         if (targetGig) {
           const dieStr = String(targetGig.die || targetGig.dieType || 'd20');
           const maxFace = getGigMaxFace(targetGig);
@@ -701,21 +715,46 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           );
           return { success: true, requiresModal: true, message: 'Selecciona el Gig a ajustar en +1 o -1.' };
         }
-        const targetGig = (p.gigs && p.gigs.length > 0) ? p.gigs[0] : (state.player?.gigs || [])[0];
-        if (targetGig) {
-          const isOwn = (p.gigs || []).includes(targetGig);
+        // Bot AI: elige el ajuste ±1 de mayor ventaja real (crear pareja, romper pareja rival, umbral 8+, o nunca +0)
+        const oppGigs = state.player?.gigs || [];
+        const ownGigs = p.gigs || [];
+        const ownCounts = new Map();
+        ownGigs.forEach((g) => ownCounts.set(g.value, (ownCounts.get(g.value) || 0) + 1));
+        const oppCounts = new Map();
+        oppGigs.forEach((g) => oppCounts.set(g.value, (oppCounts.get(g.value) || 0) + 1));
+
+        let bestMove = null;
+        for (const g of ownGigs) {
+          const maxF = getGigMaxFace(g);
+          if ((g.value || 1) < maxF) {
+            const newV = (g.value || 1) + 1;
+            let score = 5;
+            if ((ownCounts.get(newV) || 0) >= 1 && (ownCounts.get(g.value) || 0) === 1) score += 25;
+            if (g.value === 7 && newV === 8) score += 20;
+            if (!bestMove || score > bestMove.score) bestMove = { gig: g, isOwn: true, newVal: newV, score };
+          }
+        }
+        for (const g of oppGigs) {
+          if ((g.value || 1) > 1) {
+            const newV = (g.value || 1) - 1;
+            let score = 4;
+            if ((oppCounts.get(g.value) || 0) >= 2 && (oppCounts.get(newV) || 0) === 0) score += 24;
+            if (g.value === 8 && newV === 7) score += 18;
+            if (!bestMove || score > bestMove.score) bestMove = { gig: g, isOwn: false, newVal: newV, score };
+          }
+        }
+        if (bestMove) {
+          const targetGig = bestMove.gig;
           const dieLabel = String(targetGig.die || targetGig.dieType || 'GIG').toUpperCase();
           const oldVal = targetGig.value;
-          targetGig.value = isOwn
-            ? Math.min(getGigMaxFace(targetGig), (targetGig.value || 1) + 1)
-            : Math.max(1, (targetGig.value || 1) - 1);
+          targetGig.value = bestMove.newVal;
           state.actionLog.unshift(
-            `🚗 [Muamar Reyes Rival] Activa (↷): Ajustó el Gig ${dieLabel} de ${oldVal} a ${targetGig.value}.`
+            `🚗 [Muamar Reyes Rival] Activa (↷): Ajustó el Gig ${dieLabel} (${bestMove.isOwn ? 'propio' : 'tuyo'}) de ${oldVal} a ${targetGig.value}.`
           );
-          if (!isOwn) triggerMeredithStoutOnRivalGigModify(state, 'player');
+          if (!bestMove.isOwn) triggerMeredithStoutOnRivalGigModify(state, 'player');
           return { success: true, message: `Gig ${dieLabel} ajustado a ${targetGig.value}.` };
         }
-        return { success: false, reason: 'No se encontró un Gig válido.' };
+        return { success: false, reason: 'No se encontró un Gig válido para mejorar.' };
       }
     }
   ],
@@ -899,20 +938,40 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           return { success: true, requiresModal: true, message: 'Selecciona el Gig a modificar y luego el Gig del otro jugador.' };
         }
 
-        // Bot AI: copia el mayor Gig del jugador a un Gig propio con espacio, respetando maxFace
-        const highestOpp = [...(opp.gigs || [])].sort((a, b) => b.value - a.value)[0];
-        const ownTarget = [...(p.gigs || [])].sort((a, b) => a.value - b.value)[0];
-        if (highestOpp && ownTarget) {
-          const oldVal = ownTarget.value;
-          ownTarget.value = Math.max(1, Math.min(getGigMaxFace(ownTarget), highestOpp.value));
-          const tLabel = String(ownTarget.die || ownTarget.dieType || 'GIG').toUpperCase();
-          const sLabel = String(highestOpp.die || highestOpp.dieType || 'GIG').toUpperCase();
-          state.actionLog.unshift(
-            `✝️ [Padre Rival] Activa (↷): Establece su Gig ${tLabel} de ${oldVal} a ${ownTarget.value} (igualando a tu Gig ${sLabel}).`
-          );
-          return { success: true, message: `Gig ${tLabel} igualado a ${ownTarget.value}.` };
+        // Bot AI: evalúa tanto subir un Gig propio (respetando maxFace) como hundir un Gig rival enorme
+        let bestPadreMove = null;
+        for (const ownG of p.gigs || []) {
+          const maxF = getGigMaxFace(ownG);
+          for (const oppG of opp.gigs || []) {
+            // Opción 1: copiar valor rival al Gig propio
+            const newOwnVal = Math.max(1, Math.min(maxF, oppG.value || 1));
+            const ownGain = newOwnVal - (ownG.value || 1);
+            if (ownGain > 0 && (!bestPadreMove || ownGain > bestPadreMove.swing)) {
+              bestPadreMove = { target: ownG, source: oppG, isTargetOwn: true, newVal: newOwnVal, swing: ownGain };
+            }
+            // Opción 2: copiar valor bajo propio al Gig alto del rival
+            const oppMaxF = getGigMaxFace(oppG);
+            const newOppVal = Math.max(1, Math.min(oppMaxF, ownG.value || 1));
+            const oppDrop = (oppG.value || 1) - newOppVal;
+            if (oppDrop > 0 && (!bestPadreMove || oppDrop > bestPadreMove.swing)) {
+              bestPadreMove = { target: oppG, source: ownG, isTargetOwn: false, newVal: newOppVal, swing: oppDrop };
+            }
+          }
         }
-        return { success: false, reason: 'No se encontraron Gigs válidos.' };
+        if (bestPadreMove) {
+          const oldVal = bestPadreMove.target.value;
+          bestPadreMove.target.value = bestPadreMove.newVal;
+          const tLabel = String(bestPadreMove.target.die || bestPadreMove.target.dieType || 'GIG').toUpperCase();
+          const sLabel = String(bestPadreMove.source.die || bestPadreMove.source.dieType || 'GIG').toUpperCase();
+          state.actionLog.unshift(
+            bestPadreMove.isTargetOwn
+              ? `✝️ [Padre Rival] Activa (↷): Establece su Gig ${tLabel} de ${oldVal} a ${bestPadreMove.newVal} (igualando a tu Gig ${sLabel}).`
+              : `✝️ [Padre Rival] Activa (↷): Reduce tu Gig ${tLabel} de ${oldVal} a ${bestPadreMove.newVal} (igualando a su Gig ${sLabel}).`
+          );
+          if (!bestPadreMove.isTargetOwn) triggerMeredithStoutOnRivalGigModify(state, oppKey);
+          return { success: true, message: `Gig ${tLabel} igualado a ${bestPadreMove.newVal}.` };
+        }
+        return { success: false, reason: 'No se encontraron Gigs válidos con ganancia real.' };
       }
     }
   ],
@@ -1164,21 +1223,33 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           return { success: true, requiresModal: true, message: 'Selecciona el Gig a reducir (-1 o -2).' };
         }
 
-        const targetGig =
-          (opp.gigs && opp.gigs.length > 0 ? [...opp.gigs].sort((a, b) => b.value - a.value)[0] : null) ||
-          (p.gigs || [])[0];
+        // Bot AI: reduce el Gig rival de mayor valor (> 1), priorizando romper parejas o bajar de 8+
+        const oppCounts = new Map();
+        (opp.gigs || []).forEach((g) => oppCounts.set(g.value, (oppCounts.get(g.value) || 0) + 1));
+        const targetGig = [...(opp.gigs || [])]
+          .filter((g) => (g.value || 1) > 1)
+          .sort((a, b) => {
+            const scoreOpp = (g) => {
+              const drop = Math.min(2, (g.value || 1) - 1);
+              const newV = (g.value || 1) - drop;
+              let s = drop * 10 + (g.value || 1);
+              if ((oppCounts.get(g.value) || 0) >= 2 && (oppCounts.get(newV) || 0) === 0) s += 20;
+              if ((g.value || 1) >= 8 && newV < 8) s += 16;
+              return s;
+            };
+            return scoreOpp(b) - scoreOpp(a);
+          })[0];
         if (targetGig) {
-          const isOpp = (opp.gigs || []).includes(targetGig);
           const dieLabel = String(targetGig.die || targetGig.dieType || 'GIG').toUpperCase();
           const oldVal = targetGig.value;
           targetGig.value = Math.max(1, (targetGig.value || 1) - 2);
           state.actionLog.unshift(
-            `🌸 [Wakako Okada Rival] Activa (↷): Redujo el Gig ${dieLabel} de ${oldVal} a ${targetGig.value}.`
+            `🌸 [Wakako Okada Rival] Activa (↷): Redujo tu Gig ${dieLabel} de ${oldVal} a ${targetGig.value}.`
           );
-          if (isOpp) triggerMeredithStoutOnRivalGigModify(state, oppKey);
+          triggerMeredithStoutOnRivalGigModify(state, oppKey);
           return { success: true, message: `Gig ${dieLabel} reducido a ${targetGig.value}.` };
         }
-        return { success: false, reason: 'No se encontró un Gig válido.' };
+        return { success: false, reason: 'No se encontró un Gig rival válido para reducir.' };
       }
     }
   ]

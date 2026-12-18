@@ -572,13 +572,28 @@ function _executeCardSpentTriggers(state, playerKey, spentCard) {
         secondaryEffect: 'ZETATECH_3_DIFF_DRAW'
       });
     } else {
-      const targetGig = (p.gigs || [])[0];
-      if (targetGig) {
-        const maxFace = getGigMaxFace(targetGig);
-        const oldVal = targetGig.value;
-        targetGig.value = Math.min(maxFace, (targetGig.value || 1) + 1);
+      // Bot AI: prioriza ajustar un Gig para conseguir 3 valores distintos (y robar carta) o subir uno que no esté al máximo
+      const ownGigs = p.gigs || [];
+      let chosenMove = null;
+      const curDistinct = new Set(ownGigs.map((g) => Number(g.value))).size;
+      for (const g of ownGigs) {
+        const maxFace = getGigMaxFace(g);
+        const candidates = [];
+        if ((g.value || 1) < maxFace) candidates.push((g.value || 1) + 1);
+        if ((g.value || 1) > 1) candidates.push((g.value || 1) - 1);
+        for (const nv of candidates) {
+          const nextDistinct = new Set(ownGigs.map((x) => (x === g ? nv : Number(x.value)))).size;
+          let sc = nv > g.value ? 10 : 2;
+          if (curDistinct < 3 && nextDistinct >= 3) sc += 50;
+          else if (nextDistinct > curDistinct) sc += 15;
+          if (!chosenMove || sc > chosenMove.sc) chosenMove = { gig: g, newVal: nv, sc };
+        }
+      }
+      if (chosenMove) {
+        const oldVal = chosenMove.gig.value;
+        chosenMove.gig.value = chosenMove.newVal;
         state.actionLog.unshift(
-          `🎭 [Zetatech Faceplate Rival] "${spentCard.name}" girada: ajusta su Gig ${String(targetGig.die || targetGig.dieType || 'GIG').toUpperCase()} de ${oldVal} a ${targetGig.value}.`
+          `🎭 [Zetatech Faceplate Rival] "${spentCard.name}" girada: ajusta su Gig ${String(chosenMove.gig.die || chosenMove.gig.dieType || 'GIG').toUpperCase()} de ${oldVal} a ${chosenMove.newVal}.`
         );
       }
       const distinct = new Set((p.gigs || []).map((g) => Number(g.value))).size;

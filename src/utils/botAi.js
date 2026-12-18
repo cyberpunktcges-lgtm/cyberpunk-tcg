@@ -961,10 +961,44 @@ function recordBotActionArrows(
 }
 
 /**
- * Evalúa si conviene activar una habilidad (↷) gratuita o rentable de una Leyenda/Unidad del bot.
+ * Evalúa si conviene activar una habilidad (↷) de una Leyenda/Unidad del bot.
+ * Regla clave: si activar la habilidad NO genera una ventaja táctica real (o rompe la reserva
+ * de Eddies para cartas [Quick] defensivas), NO se activa y la Leyenda se conserva lista.
  */
-function tryActivateBotAbilities(gameState, bot, player) {
+function tryActivateBotAbilities(gameState, bot, player, options = {}) {
+  const { phase = 'POST_PLAY', reservedQuickCost = 0 } = options;
   let activatedAny = false;
+  const openCapacity = getBotMaxCapacity(bot);
+  const botCred = (bot.gigs || []).reduce((s, g) => s + (Number(g.value) || 0), 0);
+  const playerCred = (player.gigs || []).reduce((s, g) => s + (Number(g.value) || 0), 0);
+  const playerHasMeredithPunish = (player.field || []).some(
+    (u) => resolveCardId(u) === 'CP-075' || String(u.slug || '').toLowerCase().includes('meredith-stout')
+  );
+  const botHasAltMinGigSynergy = (bot.legends || []).some(
+    (l) => l.isFaceUp && !l.isRemovedFromGame && resolveCardId(l) === 'CP-008'
+  );
+  const dangerSnap = assessDangerAndSurvival(gameState);
+  const mustAttackForGigs = (player.gigs || []).length >= 7 || dangerSnap.isCriticalDanger;
+
+  const hasValuePair = (gigs) => {
+    const seen = new Set();
+    for (const g of gigs || []) {
+      const v = Number(g.value);
+      if (seen.has(v)) return true;
+      seen.add(v);
+    }
+    return false;
+  };
+  const wouldCreateOwnPair = (targetGig, newVal) => {
+    if (hasValuePair(bot.gigs)) return false;
+    return (bot.gigs || []).some((g) => g !== targetGig && Number(g.value) === Number(newVal));
+  };
+  const wouldBreakOppPair = (targetGig, newVal) => {
+    const counts = new Map();
+    (player.gigs || []).forEach((g) => counts.set(Number(g.value), (counts.get(Number(g.value)) || 0) + 1));
+    return (counts.get(Number(targetGig.value)) || 0) >= 2 && (counts.get(Number(newVal)) || 0) === 0;
+  };
+
   const candidates = [
     ...(bot.legends || []).filter((l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame),
     ...(bot.field || []).filter((u) => !u.isSpent && !u.isLagging)
@@ -972,39 +1006,130 @@ function tryActivateBotAbilities(gameState, bot, player) {
 
   for (const card of candidates) {
     const cid = resolveCardId(card);
+    const isLegendCard = (bot.legends || []).some((l) => l.instanceId === card.instanceId);
+    // Si es una Leyenda y girarla rompería la reserva de Eddies para un [Quick] defensivo, NO gastarla
+    if (isLegendCard && reservedQuickCost > 0 && openCapacity - 1 < reservedQuickCost) {
+      continue;
+    }
+
     const abilities = getCardActivatedAbilities(card, 'bot', gameState);
     for (const ab of abilities) {
       if (!ab.canActivateNow) continue;
-      // Solo activar habilidades gratuitas (costEddie === 0) o de alto impacto cuando realmente convenga
       if (ab.costEddie > 0) continue;
 
       let shouldUse = false;
-      if (cid === 'CP-059') shouldUse = true; // Kerry Unit: robar 2 si Gig >= 8
-      else if (cid === 'CP-057') shouldUse = true; // Judy Legend: filtrar top deck (si Programa -> mano)
-      else if (cid === 'CP-026') {
-        // Dexter Legend: +2 a Gig si alguno no está al máximo
-        shouldUse = (bot.gigs || []).some((g) => (g.value || 1) < getGigMaxFace(g));
-      } else if (cid === 'CP-082') {
-        // Muamar Reyes: +1 a Gig si alguno puede subir
-        shouldUse = (bot.gigs || []).some((g) => (g.value || 1) < getGigMaxFace(g));
-      } else if (cid === 'CP-143') {
-        // Wakako: -2 a un Gig rival con valor > 1
-        shouldUse = (player.gigs || []).some((g) => (g.value || 1) > 1);
-      } else if (cid === 'CP-045') {
-        // Hanako: intercambiar solo si el mayor Gig del jugador es superior al menor Gig del bot
-        const minBot = Math.min(...(bot.gigs || []).map((g) => g.value || 99));
-        const maxPlayer = Math.max(0, ...(player.gigs || []).map((g) => g.value || 0));
-        shouldUse = maxPlayer > minBot + 1;
-      } else if (cid === 'CP-091') {
-        // Padre: igualar Gig propio al mayor del jugador si mejora valor
-        const minBot = Math.min(...(bot.gigs || []).map((g) => g.value || 99));
-        const maxPlayer = Math.max(0, ...(player.gigs || []).map((g) => g.value || 0));
-        shouldUse = maxPlayer > minBot + 1;
-      } else if (cid === 'CP-008' && ab.id === 'CP-008-DISCOUNT') {
-        // Alt Cunningham: solo activar descuento si tiene un Programa jugable en mano y algún min Gig
-        const hasMinGig = (bot.gigs || []).some((g) => Number(g.value) === 1);
-        const hasProg = (bot.hand || []).some((c) => getCardType(c) === 'PROGRAM');
-        shouldUse = hasMinGig && hasProg;
+
+      if (phase === 'PRE_PLAY') {
+        // ANTES de jugar cartas de la mano, solo activar habilidades que generen ventaja neta inmediata para el turno
+        if (cid === 'CP-008' && ab.id === 'CP-008-DISCOUNT') {
+          // Girar a Alt cuesta 1 €$ de capacidad: solo da ganancia neta si hay >= 2 min Gigs (descuento >= 2 €$)
+          // y un Programa en mano de coste >= 3 que el Bot podrá pagar este turno.
+          const minGigs = (bot.gigs || []).filter((g) => Number(g.value) === 1).length;
+          if (minGigs >= 2) {
+            shouldUse = (bot.hand || []).some((c) => {
+              if (getCardType(c) !== 'PROGRAM') return false;
+              const curCost = getEffectiveCardCost(c, bot, gameState);
+              const discounted = Math.max(1, curCost - minGigs);
+              return curCost - discounted >= 2 && discounted <= openCapacity - 1;
+            });
+          }
+        } else if (cid === 'CP-059') {
+          // Kerry Unit: robar 2 cartas solo si no hace falta para atacar por supervivencia/letal y quedan cartas en mazo
+          shouldUse = !mustAttackForGigs && (bot.deck || []).length >= 2;
+        } else if (cid === 'CP-057') {
+          // Judy Legend: antes de jugar, solo si no hay ninguna jugada asequible en mano (para buscar Programa)
+          const hasAnyPlayable = (bot.hand || []).some(
+            (c) => getEffectiveCardCost(c, bot, gameState) <= openCapacity
+          );
+          shouldUse = !hasAnyPlayable && (bot.deck || []).length >= 1;
+        }
+      } else {
+        // POST_PLAY (tras jugar cartas y respetando reserva Quick):
+        // Solo activar habilidades de Leyendas si generan una VENTAJA REAL (nunca +0 ni ajustes irrelevantes).
+        if (cid === 'CP-059') {
+          shouldUse = !mustAttackForGigs && (bot.deck || []).length >= 1;
+        } else if (cid === 'CP-057') {
+          // Judy: filtrar top deck solo si quedan cartas en mazo y no compromete reserva Quick
+          shouldUse = (bot.deck || []).length >= 1;
+        } else if (cid === 'CP-026') {
+          // Dexter Legend (+2 a Gig): activar solo si genera +2 reales, crea pareja, cruza 8+ o da la vuelta al Street Cred
+          shouldUse = (bot.gigs || []).some((g) => {
+            const maxF = getGigMaxFace(g);
+            const delta = Math.min(2, maxF - (g.value || 1));
+            if (delta <= 0) return false;
+            const newV = (g.value || 1) + delta;
+            const flipsCred = botCred <= playerCred && botCred + delta > playerCred;
+            const crosses8 = (g.value || 1) < 8 && newV >= 8;
+            const makesPair = wouldCreateOwnPair(g, newV);
+            return delta >= 2 || flipsCred || crosses8 || makesPair;
+          });
+        } else if (cid === 'CP-082') {
+          // Muamar Reyes (±1 a Gig): activar SOLO si genera ventaja real (pareja, romper pareja rival, umbral 8+, min Gig para Alt o voltear Street Cred)
+          const ownAdv = (bot.gigs || []).some((g) => {
+            const maxF = getGigMaxFace(g);
+            if ((g.value || 1) < maxF) {
+              const nv = (g.value || 1) + 1;
+              if (wouldCreateOwnPair(g, nv)) return true;
+              if ((g.value || 1) === 7 && nv === 8) return true;
+              if (botCred <= playerCred && botCred + 1 > playerCred) return true;
+            }
+            if (botHasAltMinGigSynergy && (g.value || 1) === 2) return true;
+            return false;
+          });
+          const oppAdv =
+            !playerHasMeredithPunish &&
+            (player.gigs || []).some((g) => {
+              if ((g.value || 1) <= 1) return false;
+              const nv = (g.value || 1) - 1;
+              if (wouldBreakOppPair(g, nv)) return true;
+              if ((g.value || 1) === 8 && nv === 7) return true;
+              if (playerCred >= botCred && playerCred - 1 < botCred) return true;
+              return false;
+            });
+          shouldUse = ownAdv || oppAdv;
+        } else if (cid === 'CP-143') {
+          // Wakako (-2 a Gig rival): activar solo si resta 2 reales, rompe pareja, baja de 8+ o voltea Street Cred (evitando regalar trigger a Meredith)
+          shouldUse = (player.gigs || []).some((g) => {
+            const drop = Math.min(2, (g.value || 1) - 1);
+            if (drop <= 0) return false;
+            const nv = (g.value || 1) - drop;
+            const breaksPair = wouldBreakOppPair(g, nv);
+            const dropsBelow8 = (g.value || 1) >= 8 && nv < 8;
+            const flipsCred = playerCred >= botCred && playerCred - drop < botCred;
+            if (playerHasMeredithPunish) return breaksPair || dropsBelow8 || flipsCred;
+            return drop >= 2 || breaksPair || dropsBelow8 || flipsCred;
+          });
+        } else if (cid === 'CP-045') {
+          // Hanako (Swap Gig): solo si el intercambio aporta >= +2 Street Cred reales
+          const minBot = Math.min(...(bot.gigs || []).map((g) => g.value || 99));
+          const maxPlayer = Math.max(0, ...(player.gigs || []).map((g) => g.value || 0));
+          shouldUse = (bot.gigs || []).length > 0 && (player.gigs || []).length > 0 && maxPlayer - minBot >= 2;
+        } else if (cid === 'CP-091') {
+          // Padre (igualar Gig al del otro jugador): comprobar ganancia REAL respetando maxFace en ambas direcciones
+          let bestSwing = 0;
+          let tacticalHit = false;
+          for (const ownG of bot.gigs || []) {
+            const maxF = getGigMaxFace(ownG);
+            for (const oppG of player.gigs || []) {
+              const newOwn = Math.max(1, Math.min(maxF, oppG.value || 1));
+              const ownGain = newOwn - (ownG.value || 1);
+              if (ownGain > bestSwing) bestSwing = ownGain;
+              if (ownGain > 0 && (wouldCreateOwnPair(ownG, newOwn) || ((ownG.value || 1) < 8 && newOwn >= 8) || (botCred <= playerCred && botCred + ownGain > playerCred))) {
+                tacticalHit = true;
+              }
+              if (!playerHasMeredithPunish) {
+                const oppMaxF = getGigMaxFace(oppG);
+                const newOpp = Math.max(1, Math.min(oppMaxF, ownG.value || 1));
+                const oppDrop = (oppG.value || 1) - newOpp;
+                if (oppDrop > bestSwing) bestSwing = oppDrop;
+                if (oppDrop > 0 && (wouldBreakOppPair(oppG, newOpp) || ((oppG.value || 1) >= 8 && newOpp < 8) || (playerCred >= botCred && playerCred - oppDrop < botCred))) {
+                  tacticalHit = true;
+                }
+              }
+            }
+          }
+          shouldUse = bestSwing >= 3 || tacticalHit;
+        }
       }
 
       if (shouldUse) {
@@ -1547,9 +1672,9 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
     //   5. Habilidades activadas (↷) de Leyendas y Unidades
     // ---------------------------------------------------------------------
 
-    // 3.A: Activar habilidades (↷) gratuitas de robo/filtro/buff antes de jugar si convienen
+    // 3.A: Antes de jugar cartas, solo activar habilidades (↷) que generen ventaja inmediata para el turno (ej: descuento Alt rentable o robo)
     const logBeforeAb1 = (gameState.actionLog || []).length;
-    const activated1 = tryActivateBotAbilities(gameState, bot, player);
+    const activated1 = tryActivateBotAbilities(gameState, bot, player, { phase: 'PRE_PLAY' });
     if (activated1) {
       await wait(stepPreDelay);
       const cont = await pauseAfterPlay(
@@ -1794,11 +1919,29 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       }
     }
 
-    // 3.D: Reintentar habilidades activadas (↷) de Leyendas recién llamadas o tras jugar cartas
+    // 3.D: Activar habilidades (↷) de Leyendas/Unidades tras jugar cartas, SOLO si generan ventaja real y sin romper reserva [Quick]
     if (!aborted && !gameState.isGameOver) {
-      const logBeforeAb2 = (gameState.actionLog || []).length;
-      const activated2 = tryActivateBotAbilities(gameState, bot, player);
-      if (activated2) {
+      let postPlayReservedQuick = 0;
+      if (botDifficulty >= 2 && (player.field || []).length > 0 && !gameState.overtime) {
+        const postQuick = (bot.hand || [])
+          .filter(
+            (c) =>
+              hasKeyword(c, 'Quick') &&
+              getCardType(c) === 'PROGRAM' &&
+              getEffectiveCardCost(c, bot, gameState) <= getBotMaxCapacity(bot)
+          )
+          .sort((a, b) => getEffectiveCardCost(a, bot, gameState) - getEffectiveCardCost(b, bot, gameState))[0];
+        if (postQuick) {
+          postPlayReservedQuick = getEffectiveCardCost(postQuick, bot, gameState);
+        }
+      }
+      for (let abPass = 0; abPass < 2 && !aborted && !gameState.isGameOver; abPass++) {
+        const logBeforeAb2 = (gameState.actionLog || []).length;
+        const activated2 = tryActivateBotAbilities(gameState, bot, player, {
+          phase: 'POST_PLAY',
+          reservedQuickCost: postPlayReservedQuick
+        });
+        if (!activated2) break;
         await wait(stepPreDelay);
         const cont = await pauseAfterPlay(
           'ABILITY',
@@ -1913,22 +2056,48 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
     const isBotJohnny = isJohnnyUnit(unit);
     const botUnitIsCorpo = isCorpoUnit(unit);
 
+    // Evaluar dinámicamente si el oponente amenaza ganar la partida en su próximo turno
+    const playerGigsNow = (player.gigs || []).length;
+    const botGigsNow = (bot.gigs || []).length;
+    const willBeOvertimeNextTurn = Boolean(
+      gameState.overtime || (gameState.consecutiveEmptyFixerTurns || 0) >= 1
+    );
+    const playerProjectedStartGigs = playerGigsNow + ((player.fixerDice || []).length > 0 ? 1 : 0);
+    // Peligro inmediato: el rival YA tiene 7+ Gigs (ganaría al instante al empezar su turno si no le robamos Gigs)
+    const mustStealToSurvive = playerGigsNow >= 7;
+    // El rival amenaza ganar en su próximo turno (por 7 Gigs al inicio, por Overtime o por robo mortal)
+    const opponentThreatensWinNextTurn =
+      mustStealToSurvive ||
+      (playerProjectedStartGigs >= 7 && willBeOvertimeNextTurn) ||
+      (playerProjectedStartGigs + (attackDanger.maxPlayerStealNextTurn || 0) >= 7 &&
+        (willBeOvertimeNextTurn || playerGigsNow >= 6)) ||
+      attackDanger.isCriticalDanger;
+
+    const remainingBotStealPotential = readyUnits
+      .filter((u) => !u.isSpent && canUnitAttack(u, bot, gameState, 'GIGS'))
+      .reduce((sum, u) => {
+        const effP = Math.max(0, (u.currentPower || 0) + getAttackPowerBonus(u, bot).bonus);
+        return sum + calculateGigsToSteal(effP);
+      }, 0);
+    const botCanThreaten7Gigs = botGigsNow + remainingBotStealPotential >= 7;
+
     // 4.A: Victoria inmediata en Overtime (si robar Gigs da 7+ Gigs y no hay Blocker invencible)
     const gigsToSteal = calculateGigsToSteal(effectiveAtkPower);
     const canOvertimeWin =
       gameState.overtime &&
-      (bot.gigs?.length || 0) + gigsToSteal >= 7 &&
-      (player.gigs?.length || 0) > 0 &&
+      botGigsNow + gigsToSteal >= 7 &&
+      playerGigsNow > 0 &&
       canUnitAttack(unit, bot, gameState, 'GIGS');
 
     // IA v4 — Retención de Blockers en Peligro Mortal:
     // Si el jugador amenaza cerrar la partida (7 Gigs) el próximo turno y esta unidad es un Blocker crítico reservado,
-    // NO la gires salvo que este ataque cierre la partida YA o la unidad esté provocada (mustAttackNextTurn).
+    // NO la gires salvo que: (1) este ataque cierre la partida YA, (2) el rival YA tenga 7+ Gigs (perdemos al inicio de su turno si no robamos ya), o (3) esté provocada.
     const mustHoldForDefense =
       attackDanger.mustHoldBlockerIds.has(unit.instanceId) &&
       !unit.mustAttackNextTurn &&
       !canOvertimeWin &&
-      (bot.gigs?.length || 0) + gigsToSteal < 7;
+      !mustStealToSurvive &&
+      botGigsNow + gigsToSteal < 7;
     if (mustHoldForDefense) {
       continue;
     }
@@ -1965,30 +2134,39 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       return;
     }
 
+    // Prioridad anti-derrota: si el oponente va a ganar en su turno (7+ Gigs o amenaza letal inminente)
+    // o el Bot puede alcanzar 7 Gigs este turno, NO malgastar ataques en unidades gastadas: ir a robar Gigs.
+    const canStealGigsNow =
+      playerGigsNow > 0 && gigsToSteal > 0 && canUnitAttack(unit, bot, gameState, 'GIGS');
+    const prioritizeGigsOverUnits =
+      canStealGigsNow && (mustStealToSurvive || opponentThreatensWinNextTurn || botCanThreaten7Gigs);
+
     // 4.B: Destruir unidades enemigas giradas (Spent) donde el bot gana limpiamente (o Johnny vs CORPO)
-    // Respeta Safety Override activo del jugador (evita regalar una unidad cara/equipada contra una pequeña).
+    // Se omite si el rival amenaza ganar en su turno y debemos robar Gigs para frenarle o cerrar la carrera.
     const unitIsUnblockable = !canUnitBeBlocked(unit, 'bot', gameState);
     const canStealBigGigs =
-      (player.gigs || []).length > 0 &&
+      playerGigsNow > 0 &&
       canUnitAttack(unit, bot, gameState, 'GIGS') &&
       (unitIsUnblockable || playerReadyBlockers.length === 0) &&
-      (gigsToSteal >= 2 || (bot.gigs?.length || 0) + gigsToSteal >= 7);
+      (gigsToSteal >= 2 || botGigsNow + gigsToSteal >= 7);
 
     const myUnitVal = getUnitStrategicValue(unit);
-    const killableSpentEnemy = [...(player.field || [])]
-      .filter((pu) => {
-        if (!pu.isSpent) return false;
-        if (pu.cannotBeDefeatedThisTurn) return false;
-        if (canStealBigGigs && (pu.currentPower || 0) <= 2 && !hasKeyword(pu, 'Blocker')) return false;
-        // Consciencia de Safety Override rival: si está activo, no regalar nuestra unidad cara contra una más barata
-        if (playerHasSafetyOverride && myUnitVal > getUnitStrategicValue(pu) + 2) return false;
-        if (isBotJohnny && isCorpoUnit(pu)) return true;
-        if (isJohnnyUnit(pu) && botUnitIsCorpo) return false;
-        const myFightPow = getEffectiveFightPower(unit, bot, pu, true).power;
-        const enemyFightPow = getEffectiveFightPower(pu, player, unit, false).power;
-        return enemyFightPow < myFightPow;
-      })
-      .sort((a, b) => getUnitStrategicValue(b) - getUnitStrategicValue(a))[0];
+    const killableSpentEnemy = prioritizeGigsOverUnits
+      ? null
+      : [...(player.field || [])]
+          .filter((pu) => {
+            if (!pu.isSpent) return false;
+            if (pu.cannotBeDefeatedThisTurn) return false;
+            if (canStealBigGigs && (pu.currentPower || 0) <= 2 && !hasKeyword(pu, 'Blocker')) return false;
+            // Consciencia de Safety Override rival: si está activo, no regalar nuestra unidad cara contra una más barata
+            if (playerHasSafetyOverride && myUnitVal > getUnitStrategicValue(pu) + 2) return false;
+            if (isBotJohnny && isCorpoUnit(pu)) return true;
+            if (isJohnnyUnit(pu) && botUnitIsCorpo) return false;
+            const myFightPow = getEffectiveFightPower(unit, bot, pu, true).power;
+            const enemyFightPow = getEffectiveFightPower(pu, player, unit, false).power;
+            return enemyFightPow < myFightPow;
+          })
+          .sort((a, b) => getUnitStrategicValue(b) - getUnitStrategicValue(a))[0];
 
     if (killableSpentEnemy && canUnitAttack(unit, bot, gameState, 'UNIT')) {
       const snapBeforeAtk = captureBotActionSnapshot(gameState);
@@ -2023,7 +2201,7 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       return;
     }
 
-    // 4.C: Atacar los Gigs del jugador (evitar suicidarse contra un Blocker más grande o trampa Safety Override salvo backup/mustAttack)
+    // 4.C: Atacar los Gigs del jugador (si el rival amenaza ganar, forzar asalto a Gigs aunque haya Blockers para desgastarlos o sobrevivir)
     if (player.gigs && player.gigs.length > 0 && canUnitAttack(unit, bot, gameState, 'GIGS')) {
       const blockedByStronger =
         !unitIsUnblockable &&
@@ -2039,7 +2217,14 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         playerReadyBlockers.some((b) => myUnitVal > getUnitStrategicValue(b) + 2.5);
       const hasBackupAttackers = readyUnits.filter((u) => !u.isSpent && u.instanceId !== unit.instanceId).length > 0;
 
-      if ((!blockedByStronger && !blockedBySafetyTrap) || hasBackupAttackers || unit.mustAttackNextTurn || gigsToSteal === 0) {
+      if (
+        (!blockedByStronger && !blockedBySafetyTrap) ||
+        hasBackupAttackers ||
+        mustStealToSurvive ||
+        opponentThreatensWinNextTurn ||
+        unit.mustAttackNextTurn ||
+        gigsToSteal === 0
+      ) {
         // Si tiene poder 0, solo atacar si tiene habilidad ATTACK útil (ej: Sketchy Ripper, Evelyn)
         if (gigsToSteal > 0 || ['CP-034', 'CP-121'].includes(resolveCardId(unit)) || unit.mustAttackNextTurn) {
           const snapBeforeAtk = captureBotActionSnapshot(gameState);
