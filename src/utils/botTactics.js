@@ -697,3 +697,271 @@ export function chooseBotSideboardAdjustments(botDeck, playerLegends = [], allCa
     summary
   };
 }
+
+/**
+ * 8. PLAYBOOKS DE ARQUETIPO (META EOR CHICAGO 2026)
+ * Detecta automáticamente el plan de juego según las 3 Leyendas del Bot para guiar:
+ * - Orden de Call de Leyendas
+ * - Protección de cartas clave al vender a Eddies
+ * - Conservación de Gears [Quick] para River Ward / min-Gigs para Alt / parejas para Pepe & Padre
+ */
+export function detectBotArchetypePlaybook(botState) {
+  const legendIds = new Set((botState?.legends || []).map((l) => resolveId(l)));
+
+  // 1. Control Doble Azul con Alt Cunningham (BBG Ryan Miles / BBR Christian Calcano)
+  if (legendIds.has('CP-008')) {
+    return {
+      id: 'ALT_CONTROL',
+      callPriorityIds: ['CP-051', 'CP-045', 'CP-008', 'CP-143', 'CP-026'],
+      protectFromSellIds: new Set(['CP-130', 'CP-062', 'CP-074', 'CP-085', 'CP-095', 'CP-129', 'CP-098']),
+      preferHoldQuickGear: false,
+      preferMinGigs: true,
+      preferGigPairs: legendIds.has('CP-045'),
+      gigAggressionBonus: -4
+    };
+  }
+
+  // 2. Tempo / Ramp con River Ward (YYB Turbo Placide / YYR Smasher)
+  if (legendIds.has('CP-104')) {
+    return {
+      id: 'RIVER_GEAR_TEMPO',
+      callPriorityIds: ['CP-104', 'CP-082', 'CP-135', 'CP-003'],
+      protectFromSellIds: new Set(['CP-096', 'CP-004', 'CP-151', 'CP-116', 'CP-069', 'CP-112', 'CP-014']),
+      preferHoldQuickGear: true,
+      preferMinGigs: false,
+      preferGigPairs: false,
+      gigAggressionBonus: 12
+    };
+  }
+
+  // 3. Midrange Overwatch / Tempo (GGY Ricky Mullins / GGR Cer0 / RRG Hulk)
+  if (legendIds.has('CP-050') || legendIds.has('CP-042') || legendIds.has('CP-091')) {
+    return {
+      id: 'OVERWATCH_MIDRANGE',
+      callPriorityIds: ['CP-137', 'CP-050', 'CP-091', 'CP-042', 'CP-082', 'CP-003'],
+      protectFromSellIds: new Set(['CP-089', 'CP-114', 'CP-074', 'CP-028', 'CP-095', 'CP-054', 'CP-116', 'CP-069']),
+      preferHoldQuickGear: false,
+      preferMinGigs: false,
+      preferGigPairs: true,
+      gigAggressionBonus: 6
+    };
+  }
+
+  // 4. Control Judy Álvarez
+  if (legendIds.has('CP-057')) {
+    return {
+      id: 'JUDY_PROGRAM',
+      callPriorityIds: ['CP-051', 'CP-057', 'CP-045'],
+      protectFromSellIds: new Set(['CP-130', 'CP-062', 'CP-074', 'CP-085', 'CP-129']),
+      preferHoldQuickGear: false,
+      preferMinGigs: true,
+      preferGigPairs: legendIds.has('CP-045'),
+      gigAggressionBonus: 0
+    };
+  }
+
+  return {
+    id: 'BALANCED_MIDRANGE',
+    callPriorityIds: ['CP-137', 'CP-104', 'CP-008', 'CP-045', 'CP-091', 'CP-082', 'CP-050', 'CP-003'],
+    protectFromSellIds: new Set(['CP-054', 'CP-089', 'CP-116', 'CP-039', 'CP-114', 'CP-096']),
+    preferHoldQuickGear: false,
+    preferMinGigs: false,
+    preferGigPairs: false,
+    gigAggressionBonus: 0
+  };
+}
+
+/**
+ * 9. EVALUADOR UNIFICADO DE ATAQUE (UNIDAD GASTADA vs ASALTO A GIGS vs RETENER)
+ * Puntúa cada objetivo legal de la unidad atacante en la misma escala matemática:
+ * - Considera supervivencia (rival en 7+ Gigs), carrera a 7 Gigs, umbral 2-Gig (>=10 poder),
+ *   motores de valor (Satori/Faceplate/Overwatch/Pepe/Johnny), y el doble turno de Johnny Silverhand.
+ */
+export function chooseBestAttackObjectiveForUnit(gameState, unit, readyUnits = [], ctx = {}) {
+  const bot = gameState?.bot;
+  const player = gameState?.player;
+  if (!bot || !player || !unit) return { decision: 'HOLD', targetUnit: null, score: -999 };
+
+  const {
+    attackDanger = assessDangerAndSurvival(gameState),
+    playerReadyBlockers = [],
+    playerHasSafetyOverride = false,
+    playbook = detectBotArchetypePlaybook(bot),
+    getUnitStrategicValueFn = (u) => Number(u?.currentPower || 0)
+  } = ctx;
+
+  const effectiveAtkPower = Math.max(0, Number(unit.currentPower || 0) + getAttackPowerBonus(unit, bot).bonus);
+  const gigsToSteal = calculateGigsToSteal(effectiveAtkPower);
+  const playerGigsNow = (player.gigs || []).length;
+  const botGigsNow = (bot.gigs || []).length;
+  const willBeOvertimeNextTurn = Boolean(
+    gameState.overtime || (gameState.consecutiveEmptyFixerTurns || 0) >= 1
+  );
+  const playerProjectedStartGigs = playerGigsNow + ((player.fixerDice || []).length > 0 ? 1 : 0);
+  const mustStealToSurvive = playerGigsNow >= 7;
+  const opponentThreatensWinNextTurn =
+    mustStealToSurvive ||
+    (playerProjectedStartGigs >= 7 && willBeOvertimeNextTurn) ||
+    (playerProjectedStartGigs + (attackDanger.maxPlayerStealNextTurn || 0) >= 7 &&
+      (willBeOvertimeNextTurn || playerGigsNow >= 6)) ||
+    attackDanger.isCriticalDanger;
+
+  const remainingBotStealPotential = readyUnits
+    .filter((u) => !u.isSpent && canUnitAttack(u, bot, gameState, 'GIGS'))
+    .reduce((sum, u) => {
+      const effP = Math.max(0, (u.currentPower || 0) + getAttackPowerBonus(u, bot).bonus);
+      return sum + calculateGigsToSteal(effP);
+    }, 0);
+  const botCanReach7Gigs = botGigsNow + remainingBotStealPotential >= 7;
+  const canOvertimeWin =
+    Boolean(gameState.overtime) &&
+    botGigsNow + gigsToSteal >= 7 &&
+    playerGigsNow > 0 &&
+    canUnitAttack(unit, bot, gameState, 'GIGS');
+
+  const isBotJohnny = isJohnny(unit);
+  const botUnitIsCorpo = isCorpo(unit);
+  const unitIsUnblockable = !canUnitBeBlocked(unit, 'bot', gameState);
+  const myUnitVal = getUnitStrategicValueFn(unit);
+  const hasBackupAttackers = readyUnits.filter((u) => !u.isSpent && u.instanceId !== unit.instanceId).length > 0;
+  const cid = resolveId(unit);
+
+  // 1) Puntuar ASALTO A GIGS
+  let gigScore = -999;
+  const canHitGigs = playerGigsNow > 0 && canUnitAttack(unit, bot, gameState, 'GIGS');
+  if (canHitGigs && (gigsToSteal > 0 || ['CP-034', 'CP-121'].includes(cid) || unit.mustAttackNextTurn)) {
+    gigScore = gigsToSteal >= 2 ? 96 : gigsToSteal === 1 ? 46 : 12;
+    gigScore += playbook.gigAggressionBonus || 0;
+
+    if (canOvertimeWin) gigScore += 900;
+    if (mustStealToSurvive) gigScore += 520;
+    else if (opponentThreatensWinNextTurn) gigScore += 165;
+    if (botGigsNow + gigsToSteal >= 7) gigScore += 180;
+    else if (botCanReach7Gigs) gigScore += 95;
+    if (playerGigsNow === 6) gigScore += 55;
+    if (botGigsNow === 5) gigScore += 22;
+
+    // Sinergias al robar Gigs
+    if (cid === 'CP-001' && (player.gigs || []).some((g) => String(g.die || '').toLowerCase() === 'd6')) {
+      gigScore += 34; // 6th Street Recruits +6 al robar D6
+    }
+    if (cid === 'CP-136' || (unit.gear || []).some((g) => resolveId(g) === 'CP-039')) {
+      gigScore += 24; // V Roamer / Gorilla Arms
+    }
+    if (cid === 'CP-023') gigScore += 18; // Delamain Cab endereza 1 Eddie
+    if ((player.gigs || []).some((g) => (g.value || 0) >= 8)) gigScore += 12;
+
+    // Evaluar riesgo de Blockers rivales
+    const blockedByStronger =
+      !unitIsUnblockable &&
+      playerReadyBlockers.some((b) => {
+        if (isBotJohnny && isCorpo(b)) return false;
+        const bPow = getEffectiveFightPower(b, player, unit, false).power;
+        const myPow = getEffectiveFightPower(unit, bot, b, true).power;
+        return bPow > myPow;
+      });
+    const blockedByTie =
+      !unitIsUnblockable &&
+      !blockedByStronger &&
+      playerReadyBlockers.some((b) => {
+        if (isBotJohnny && isCorpo(b)) return false;
+        const bPow = getEffectiveFightPower(b, player, unit, false).power;
+        const myPow = getEffectiveFightPower(unit, bot, b, true).power;
+        return bPow === myPow;
+      });
+    const blockedBySafetyTrap =
+      playerHasSafetyOverride &&
+      !unitIsUnblockable &&
+      playerReadyBlockers.some((b) => myUnitVal > getUnitStrategicValueFn(b) + 2.5);
+
+    if (unitIsUnblockable || playerReadyBlockers.length === 0) {
+      gigScore += 22;
+    } else if (blockedByStronger) {
+      if (!mustStealToSurvive && !opponentThreatensWinNextTurn && !hasBackupAttackers && !unit.mustAttackNextTurn) {
+        gigScore = -200; // No suicidarse contra un Blocker mayor sin respaldo ni emergencia
+      } else {
+        gigScore -= hasBackupAttackers ? 16 : 38;
+      }
+    } else if (blockedBySafetyTrap) {
+      if (!mustStealToSurvive && !opponentThreatensWinNextTurn && !unit.mustAttackNextTurn) {
+        gigScore -= 55;
+      }
+    } else if (blockedByTie) {
+      gigScore -= 10;
+    }
+  }
+
+  // 2) Puntuar ATAQUE A CADA UNIDAD RIVAL GASTADA (Spent)
+  let bestUnitTarget = null;
+  let bestUnitScore = -999;
+
+  if (canUnitAttack(unit, bot, gameState, 'UNIT')) {
+    for (const pu of player.field || []) {
+      if (!pu.isSpent && !unit.canAttackReadyUnits) continue;
+      if (pu.cannotBeDefeatedThisTurn) continue;
+      if (isJohnny(pu) && botUnitIsCorpo) continue;
+
+      const myFightPow = getEffectiveFightPower(unit, bot, pu, true).power;
+      const enemyFightPow = getEffectiveFightPower(pu, player, unit, false).power;
+      const cleanWin = (isBotJohnny && isCorpo(pu)) || myFightPow > enemyFightPow;
+      const isTie = !cleanWin && myFightPow === enemyFightPow;
+
+      if (!cleanWin && !(isTie && (enemyFightPow >= 5 || getUnitStrategicValueFn(pu) >= 9 || unit.mustAttackNextTurn))) {
+        continue;
+      }
+
+      const enemyVal = getUnitStrategicValueFn(pu);
+      let uScore = cleanWin ? enemyVal * 5.8 : enemyVal * 3.6 - myUnitVal * 2.4;
+
+      // Motores de valor / Gears clave equipados en el rival (Satori, Zetatech Faceplate, Overwatch, Sandevistan)
+      const enemyGears = (pu.gear || []).map((g) => resolveId(g));
+      if (enemyGears.some((gid) => ['CP-116', 'CP-151', 'CP-089', 'CP-114'].includes(gid))) {
+        uScore += 30;
+      }
+      if (hasKeyword(pu, 'Blocker')) uScore += 22;
+      if (enemyFightPow >= 10) uScore += 28; // Eliminar un ladrón de 2 Gigs
+      if (isJohnny(pu) && (bot.field || []).some(isCorpo)) uScore += 26;
+      if (['CP-095', 'CP-077', 'CP-096'].includes(resolveId(pu))) uScore += 18; // Pepe / Misty / Placide
+
+      // JUGADA PRO — Johnny Silverhand (Never Stop Fighting):
+      // Si Johnny gana el combate y aún no se ha enderezado este turno, SE ENDEREZA gratis y puede robar Gigs después!
+      const johnnyFreeReadyKill = cleanWin && isBotJohnny && !unit.hasReadiedThisTurn && !playerHasSafetyOverride;
+      if (johnnyFreeReadyKill) {
+        uScore += 55;
+      }
+
+      // Consciencia de Safety Override rival
+      if (playerHasSafetyOverride && cleanWin && myUnitVal > enemyVal + 2) {
+        uScore -= 65;
+      }
+
+      // Si el oponente YA va a ganar en su turno o debemos robar Gigs, penalizar distraerse con unidades
+      // (salvo Johnny con enderezado gratis que luego sigue atacando Gigs!)
+      if (mustStealToSurvive && !johnnyFreeReadyKill) {
+        uScore -= 500;
+      } else if (opponentThreatensWinNextTurn && !johnnyFreeReadyKill) {
+        uScore -= 140;
+      } else if (canOvertimeWin) {
+        uScore -= 900;
+      }
+
+      if (uScore > bestUnitScore) {
+        bestUnitScore = uScore;
+        bestUnitTarget = pu;
+      }
+    }
+  }
+
+  // 3) Elegir la opción ganadora
+  if (bestUnitTarget && bestUnitScore > gigScore && bestUnitScore > 12) {
+    return { decision: 'UNIT', targetUnit: bestUnitTarget, score: bestUnitScore };
+  }
+  if (canHitGigs && gigScore > 0) {
+    return { decision: 'GIGS', targetUnit: null, score: gigScore };
+  }
+  if (bestUnitTarget && bestUnitScore > 0) {
+    return { decision: 'UNIT', targetUnit: bestUnitTarget, score: bestUnitScore };
+  }
+
+  return { decision: 'HOLD', targetUnit: null, score: 0 };
+}

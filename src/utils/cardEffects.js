@@ -1290,7 +1290,24 @@ export function executeProgramEffect(state, playerKey, card) {
         prompt: 'Selecciona el Gear rival (poder 2 o menos) que deseas destruir:'
       });
     } else {
-      eligibleRivalGears.sort((a, b) => b.pow - a.pow);
+      // Bot AI: priorizar Gears de alto impacto (Overwatch, Satori, Zetatech Faceplate, Sandevistan) o equipados en la unidad atacante actual
+      const attackerId = state.pendingReaction?.attackerUnitId || null;
+      const scoreGearDanger = (entry) => {
+        const gid = resolveCardId(entry.gear);
+        let sc = (entry.pow || 0) * 12;
+        if (attackerId && entry.host?.instanceId === attackerId) sc += 45; // Truco Quick en mitad del ataque!
+        if (gid === 'CP-089') sc += 38; // Overwatch
+        if (gid === 'CP-116') sc += 34; // Satori
+        if (gid === 'CP-151') sc += 30; // Zetatech Faceplate
+        if (gid === 'CP-114') sc += 28; // Sandevistan
+        if (gid === 'CP-004') sc += 20; // Adrenaline Converter
+        if (gid === 'CP-103') sc += 18; // Riot Shield (Blocker)
+        if (!entry.isLegend && (entry.host?.currentPower || 0) >= 10 && (entry.host?.currentPower || 0) - (entry.pow || 0) < 10) {
+          sc += 35; // Baja al rival de 2 Gigs a 1 Gig!
+        }
+        return sc;
+      };
+      eligibleRivalGears.sort((a, b) => scoreGearDanger(b) - scoreGearDanger(a));
       const chosen = eligibleRivalGears[0];
       const gIdx = (chosen.host.gear || []).indexOf(chosen.gear);
       if (gIdx !== -1) {
@@ -3315,7 +3332,20 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         excludeInstanceId: unitInstance.instanceId
       });
     } else {
-      const otherUnit = eligible[0];
+      // Bot AI (o 1 solo objetivo): priorizar siempre unidades con Lag listas para atacar (Dexter DeShawn, Pepe Najarro, MaxTac Squadron, mayor poder)
+      const sortedEligible = [...eligible].sort((a, b) => {
+        const scoreTarget = (u) => {
+          const uid = resolveCardId(u);
+          let sc = (u.isLagging && !u.isSpent ? 100 : 0) + (Number(u.currentPower || 0) * 8);
+          if (uid === 'CP-027') sc += 22; // Dexter DeShawn // One Last Chance (combo GGY Chicago)
+          if (uid === 'CP-095') sc += 24; // Pepe Najarro // Working Doubles
+          if (uid === 'CP-072') sc += 14; // MaxTac Squadron
+          if (uid === 'CP-019' || uid === 'CP-077') sc -= 200; // Nunca dar Adrenaline a Corpo Security / Misty
+          return sc;
+        };
+        return scoreTarget(b) - scoreTarget(a);
+      });
+      const otherUnit = sortedEligible[0];
       otherUnit.isLagging = false;
       otherUnit.hasAdrenaline = true;
       otherUnit.hasTemporaryAdrenalineThisTurn = true;

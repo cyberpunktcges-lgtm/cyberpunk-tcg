@@ -54,7 +54,9 @@ import {
   evaluateBoardState,
   assessDangerAndSurvival,
   findBotLethalPlan,
-  chooseBestActionFromCurvePlan
+  chooseBestActionFromCurvePlan,
+  detectBotArchetypePlaybook,
+  chooseBestAttackObjectiveForUnit
 } from './botTactics.js';
 
 // =========================================================================
@@ -537,12 +539,25 @@ function chooseCardToSellForBot(bot, player, gameState) {
     const copies = bot.hand.filter((c) => resolveCardId(c) === cid).length;
     if (copies >= 2) sellScore += 20;
 
-    // 3b. Proteger trucos Quick de alto impacto y piezas únicas clave
+    // 3b. Proteger trucos Quick de alto impacto y piezas únicas clave del Playbook del mazo (Chicago Meta)
+    const playbook = detectBotArchetypePlaybook(bot);
     if (copies === 1 && ['CP-112', 'CP-125', 'CP-036'].includes(cid)) {
       sellScore -= 18; // Proteger Safety Override, Take Control, Floor It!
     }
-    if (copies === 1 && ['CP-054', 'CP-089', 'CP-116', 'CP-039'].includes(cid)) {
-      sellScore -= 14; // Proteger Johnny, Overwatch, Satori, Gorilla Arms
+    if (copies === 1 && playbook.protectFromSellIds.has(cid)) {
+      sellScore -= 16; // Proteger piezas clave del arquetipo (Towerfall, Les Éléments, Placide, Overwatch, Satori, Pepe...)
+    }
+    // Con River Ward boca arriba, proteger al menos 1 Gear de coste <= 2 para jugarlo GRATIS a velocidad Quick
+    if (
+      playbook.preferHoldQuickGear &&
+      type === 'GEAR' &&
+      cost <= 2 &&
+      (bot.legends || []).some((l) => l.isFaceUp && !l.isRemovedFromGame && resolveCardId(l) === 'CP-104')
+    ) {
+      const cheapGearsInHand = (bot.hand || []).filter(
+        (c) => getCardType(c) === 'GEAR' && getEffectiveCardCost(c, bot, gameState) <= 2
+      ).length;
+      if (cheapGearsInHand === 1) sellScore -= 24;
     }
 
     // 4. Programas situacionales o inútiles ahora son excelentes para vender
@@ -999,29 +1014,66 @@ function tryActivateBotAbilities(gameState, bot, player, options = {}) {
     return (counts.get(Number(targetGig.value)) || 0) >= 2 && (counts.get(Number(newVal)) || 0) === 0;
   };
 
+  const equippedGearsOnLegends = (bot.legends || [])
+    .filter((l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame)
+    .flatMap((l) => l.gear || []);
+  const equippedGearsOnUnits = (bot.field || [])
+    .filter((u) => !u.isSpent && !u.isLagging)
+    .flatMap((u) => u.gear || []);
+
   const candidates = [
     ...(bot.legends || []).filter((l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame),
-    ...(bot.field || []).filter((u) => !u.isSpent && !u.isLagging)
+    ...(bot.field || []).filter((u) => !u.isSpent && !u.isLagging),
+    ...equippedGearsOnLegends,
+    ...equippedGearsOnUnits
   ];
+
+  const getNumericCost = (c) =>
+    typeof c?.parsedCost === 'number'
+      ? c.parsedCost
+      : typeof c?.costNum === 'number'
+      ? c.costNum
+      : parseInt(String(c?.cost || '').replace(/\D/g, ''), 10) || 0;
+
+  const maxHandCost = Math.max(0, ...(bot.hand || []).map(getNumericCost));
 
   for (const card of candidates) {
     const cid = resolveCardId(card);
     const isLegendCard = (bot.legends || []).some((l) => l.instanceId === card.instanceId);
-    // Si es una Leyenda y girarla rompería la reserva de Eddies para un [Quick] defensivo, NO gastarla
-    if (isLegendCard && reservedQuickCost > 0 && openCapacity - 1 < reservedQuickCost) {
-      continue;
-    }
-
     const abilities = getCardActivatedAbilities(card, 'bot', gameState);
     for (const ab of abilities) {
       if (!ab.canActivateNow) continue;
-      if (ab.costEddie > 0) continue;
+      const totalEddieDrain = (ab.costEddie || 0) + (isLegendCard ? 1 : 0);
+      // Si activar la habilidad rompe la reserva de Eddies para un [Quick] defensivo, NO gastarla
+      if (reservedQuickCost > 0 && openCapacity - totalEddieDrain < reservedQuickCost) {
+        continue;
+      }
 
       let shouldUse = false;
 
       if (phase === 'PRE_PLAY') {
-        // ANTES de jugar cartas de la mano, solo activar habilidades que generen ventaja neta inmediata para el turno
-        if (cid === 'CP-008' && ab.id === 'CP-008-DISCOUNT') {
+        // ANTES de jugar cartas de la mano, activar habilidades de tempo/ventaja neta inmediata
+        if (cid === 'CP-104' && ab.id === 'CP-104-TAP') {
+          // River Ward (QUICK ↷): equipar GRATIS un Gear de coste <= 2 sobre unidad en campo (ahorra 1-2 €$)
+          const hasCheapGear = (bot.hand || []).some(
+            (c) => getCardType(c) === 'GEAR' && getNumericCost(c) <= 2
+          );
+          const hasUnit = (bot.field || []).length > 0;
+          const hasAdrenalineLag =
+            (bot.hand || []).some((c) => resolveCardId(c) === 'CP-004') &&
+            (bot.field || []).some((u) => u.isLagging);
+          shouldUse = hasCheapGear && (hasUnit || hasAdrenalineLag);
+        } else if (cid === 'CP-089' && ab.id === 'CP-089-TAP') {
+          // Overwatch (QUICK 1 €$, ↷): destruir una unidad rival gastada peligrosa descartando carta sobrante
+          const killableByOverwatch = (player.field || []).some(
+            (u) =>
+              u.isSpent &&
+              !u.cannotBeDefeatedThisTurn &&
+              getNumericCost(u) <= maxHandCost &&
+              ((u.currentPower || 0) >= 4 || (u.gear || []).length > 0 || hasKeyword(u, 'Blocker'))
+          );
+          shouldUse = killableByOverwatch && (bot.hand || []).length >= 2;
+        } else if (cid === 'CP-008' && ab.id === 'CP-008-DISCOUNT') {
           // Girar a Alt cuesta 1 €$ de capacidad: solo da ganancia neta si hay >= 2 min Gigs (descuento >= 2 €$)
           // y un Programa en mano de coste >= 3 que el Bot podrá pagar este turno.
           const minGigs = (bot.gigs || []).filter((g) => Number(g.value) === 1).length;
@@ -1045,8 +1097,48 @@ function tryActivateBotAbilities(gameState, bot, player, options = {}) {
         }
       } else {
         // POST_PLAY (tras jugar cartas y respetando reserva Quick):
-        // Solo activar habilidades de Leyendas si generan una VENTAJA REAL (nunca +0 ni ajustes irrelevantes).
-        if (cid === 'CP-059') {
+        // Activar habilidades gratuitas O de pago (Alt Trash, River Ward, Overwatch, Panam, Evelyn) cuando generen VENTAJA REAL.
+        if (cid === 'CP-104' && ab.id === 'CP-104-TAP') {
+          const hasCheapGear = (bot.hand || []).some(
+            (c) => getCardType(c) === 'GEAR' && getNumericCost(c) <= 2
+          );
+          const hasTarget =
+            (bot.field || []).length > 0 ||
+            (bot.legends || []).some((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
+          shouldUse = hasCheapGear && hasTarget;
+        } else if (cid === 'CP-008' && ab.id === 'CP-008-RECURSION') {
+          // Alt Cunningham (1 €$, ↷): reciclar Programas de alto impacto desde la Basura (clave BBG / BBR Chicago!)
+          const remainingAfterAlt = openCapacity - 2; // 1 por girar a Alt + 1 por coste de activación
+          const highImpactIds = new Set(['CP-130', 'CP-062', 'CP-074', 'CP-085', 'CP-129', 'CP-098', 'CP-025', 'CP-094', 'CP-018']);
+          const oppHasUnits = (player.field || []).length > 0;
+          shouldUse = (bot.trash || []).some((prog) => {
+            if (getCardType(prog) !== 'PROGRAM') return false;
+            const pid = resolveCardId(prog);
+            if (!highImpactIds.has(pid)) return false;
+            if (['CP-130', 'CP-062', 'CP-074', 'CP-018'].includes(pid) && !oppHasUnits) return false;
+            if (pid === 'CP-025' && !(player.field || []).some((u) => (u.gear || []).length > 0)) return false;
+            const progCost = getEffectiveCardCost(prog, bot, gameState);
+            return progCost <= remainingAfterAlt && openCapacity - 2 - progCost >= reservedQuickCost;
+          });
+        } else if (cid === 'CP-089' && ab.id === 'CP-089-TAP') {
+          // Overwatch (1 €$, ↷): rematar unidad rival gastada peligrosa
+          const killableByOverwatch = (player.field || []).some(
+            (u) =>
+              u.isSpent &&
+              !u.cannotBeDefeatedThisTurn &&
+              getNumericCost(u) <= maxHandCost &&
+              ((u.currentPower || 0) >= 3 || (u.gear || []).length > 0 || hasKeyword(u, 'Blocker'))
+          );
+          shouldUse = killableByOverwatch && (bot.hand || []).length >= 1;
+        } else if (cid === 'CP-092' && ab.id === 'CP-092-TAP') {
+          // Panam Palmer (2 €$, ↷): transferir Gear a una unidad gastada sin Gear para enderezarla y volver a atacar
+          const hasSpentUnequipped = (bot.field || []).some((u) => u.isSpent && (!u.gear || u.gear.length === 0));
+          shouldUse = hasSpentUnequipped && (card.gear || []).length > 0;
+        } else if (cid === 'CP-033' && ab.id === 'CP-033-TAP') {
+          // Evelyn Parker (1 €$, ↷): obligar a atacar a una unidad rival débil/utilitaria si tenemos mesa para cazarla
+          const hasWeakRival = (player.field || []).some((u) => (u.currentPower || 0) <= 3 && !u.mustAttackNextTurn);
+          shouldUse = hasWeakRival && (bot.field || []).length > 0;
+        } else if (cid === 'CP-059') {
           shouldUse = !mustAttackForGigs && (bot.deck || []).length >= 1;
         } else if (cid === 'CP-057') {
           // Judy: filtrar top deck solo si quedan cartas en mazo y no compromete reserva Quick
@@ -1274,7 +1366,7 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
 
   // 1. Evaluar Blocker (consciente de Safety Override rival y de trampa Safety Override propia)
   const attackerIsUnblockable = !canUnitBeBlocked(attackerUnit, 'player', gameState);
-  const chosenBlocker = decideBotBlocker(bot, effectiveAttPower, isGigAttack, attackerUnit, gameState, {
+  let chosenBlocker = decideBotBlocker(bot, effectiveAttPower, isGigAttack, attackerUnit, gameState, {
     botHasSafetyOverrideReady
   });
   const defenderUnit =
@@ -1294,6 +1386,127 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
     const botJohnnyWins = isJohnnyUnit(defenderUnit) && isCorpoUnit(attackerUnit);
     fightGap = attFightPow - defFightPow;
     botWillLoseFight = johnnyWins || (!botJohnnyWins && attFightPow > defFightPow);
+  }
+
+  // 1.B: Habilidades [Quick] de Leyendas y Gears en Fase de Reacción (Overwatch, River Ward, Goro Takemura, Dum Dum)
+  const attackerStillAlive = () => (player.field || []).some((u) => u.instanceId === attackerUnit?.instanceId);
+
+  // 1.B.1: Overwatch [Quick 1 €$, ↷] — destruir al atacante (ya está Spent!) si es amenaza mayor
+  if (attackerUnit && !attackerUnit.cannotBeDefeatedThisTurn && (bot.hand || []).length >= 1) {
+    const attackerCost =
+      typeof attackerUnit.parsedCost === 'number'
+        ? attackerUnit.parsedCost
+        : typeof attackerUnit.costNum === 'number'
+        ? attackerUnit.costNum
+        : parseInt(String(attackerUnit.cost || '').replace(/\D/g, ''), 10) || 0;
+    const isMajorThreat =
+      effectiveAttPower >= 5 ||
+      (attackerUnit.gear || []).length > 0 ||
+      gigsStolen >= 2 ||
+      (isGigAttack && !chosenBlocker && ((player.gigs?.length || 0) + gigsStolen >= 7 || (bot.gigs?.length || 0) <= 3));
+    if (isMajorThreat) {
+      const overwatchGears = [
+        ...(bot.legends || []).filter((l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame).flatMap((l) => l.gear || []),
+        ...(bot.field || []).filter((u) => !u.isSpent && !u.isLagging).flatMap((u) => u.gear || [])
+      ].filter((g) => resolveCardId(g) === 'CP-089');
+      const maxHandC = Math.max(
+        0,
+        ...(bot.hand || []).map((c) =>
+          typeof c.parsedCost === 'number' ? c.parsedCost : typeof c.costNum === 'number' ? c.costNum : parseInt(String(c.cost || '').replace(/\D/g, ''), 10) || 0
+        )
+      );
+      if (overwatchGears.length > 0 && maxHandC >= attackerCost) {
+        const ow = overwatchGears[0];
+        const ab = getCardActivatedAbilities(ow, 'bot', gameState).find((a) => a.id === 'CP-089-TAP' && a.canActivateNow);
+        if (ab) {
+          const snapOw = captureBotActionSnapshot(gameState);
+          const owRes = executeCardActivatedAbility(gameState, 'bot', ow.instanceId, ab.id);
+          if (owRes?.success) {
+            recordBotActionArrows(snapOw, gameState, { actionType: 'ABILITY', card: ow, sourceAnchor: ow.instanceId });
+            gameState.actionLog.unshift(`⚡ [FASE 2: REACCIÓN] ¡QUICK OVERWATCH! El rival dispara Overwatch en respuesta a tu ataque.`);
+            if (!attackerStillAlive()) return null;
+          }
+        }
+      }
+    }
+  }
+
+  // 1.B.2: River Ward [Quick ↷] — equipar Gear gratis coste <= 2 para voltear combate o dar Blocker (Riot Shield)
+  const readyRiver = (bot.legends || []).find(
+    (l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame && resolveCardId(l) === 'CP-104'
+  );
+  if (readyRiver && attackerStillAlive()) {
+    const riverAb = getCardActivatedAbilities(readyRiver, 'bot', gameState).find((a) => a.id === 'CP-104-TAP' && a.canActivateNow);
+    if (riverAb) {
+      const cheapHandGears = (bot.hand || []).filter(
+        (c) => getCardType(c) === 'GEAR' && ((c.costNum ?? c.parsedCost ?? parseInt(String(c.cost || '').replace(/\D/g, ''), 10)) || 0) <= 2
+      );
+      const maxCheapPow = Math.max(0, ...cheapHandGears.map((g) => parseCardPower(g.powerVal || g.power || 0) || 0));
+      const hasRiotShield = cheapHandGears.some((g) => resolveCardId(g) === 'CP-103');
+      if (willFight && defenderUnit && (botWillLoseFight || fightGap === 0) && maxCheapPow > 0 && fightGap <= maxCheapPow) {
+        gameState._botRiverPreferredTargetId = defenderUnit.instanceId;
+        const snapRw = captureBotActionSnapshot(gameState);
+        const rwRes = executeCardActivatedAbility(gameState, 'bot', readyRiver.instanceId, riverAb.id);
+        if (rwRes?.success) {
+          recordBotActionArrows(snapRw, gameState, { actionType: 'ABILITY', card: readyRiver, sourceAnchor: readyRiver.instanceId });
+          gameState.actionLog.unshift(`⚡ [FASE 2: REACCIÓN] ¡QUICK RIVER WARD! Equipa Gear gratis en mitad del combate.`);
+          const attFightPow = getEffectiveFightPower(attackerUnit, player, defenderUnit, true).power;
+          const defFightPow = getEffectiveFightPower(defenderUnit, bot, attackerUnit, false).power;
+          fightGap = attFightPow - defFightPow;
+          botWillLoseFight =
+            (isJohnnyUnit(attackerUnit) && isCorpoUnit(defenderUnit)) ||
+            (!(isJohnnyUnit(defenderUnit) && isCorpoUnit(attackerUnit)) && attFightPow > defFightPow);
+        }
+      } else if (isGigAttack && !chosenBlocker && !attackerIsUnblockable && hasRiotShield && gigsStolen >= 1 && (bot.field || []).some((u) => !u.isSpent)) {
+        const readyHost = [...(bot.field || [])].filter((u) => !u.isSpent).sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+        if (readyHost) {
+          gameState._botRiverPreferredTargetId = readyHost.instanceId;
+          const rwRes = executeCardActivatedAbility(gameState, 'bot', readyRiver.instanceId, riverAb.id);
+          if (rwRes?.success) {
+            chosenBlocker = decideBotBlocker(bot, effectiveAttPower, isGigAttack, attackerUnit, gameState, { botHasSafetyOverrideReady });
+          }
+        }
+      }
+    }
+  }
+
+  // 1.B.3: Goro Takemura [Quick 1 €$, ↷] — conceder Blocker a unidad lista coste <= 4 ante robo peligroso
+  if (isGigAttack && !chosenBlocker && !attackerIsUnblockable && gigsStolen >= 1 && ((player.gigs?.length || 0) + gigsStolen >= 6 || gigsStolen >= 2 || (bot.gigs?.length || 0) <= 3)) {
+    const readyGoro = (bot.legends || []).find(
+      (l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame && resolveCardId(l) === 'CP-042'
+    );
+    if (readyGoro) {
+      const goroAb = getCardActivatedAbilities(readyGoro, 'bot', gameState).find((a) => a.id === 'CP-042-TAP' && a.canActivateNow);
+      if (goroAb) {
+        const gRes = executeCardActivatedAbility(gameState, 'bot', readyGoro.instanceId, goroAb.id);
+        if (gRes?.success) {
+          gameState.actionLog.unshift(`⚡ [FASE 2: REACCIÓN] ¡QUICK GORO TAKEMURA! Concede BLOCKER en respuesta al asalto.`);
+          chosenBlocker = decideBotBlocker(bot, effectiveAttPower, isGigAttack, attackerUnit, gameState, { botHasSafetyOverrideReady });
+        }
+      }
+    }
+  }
+
+  // 1.B.4: Dum Dum [Quick 1 €$, ↷] — +1 por Gear al defensor en combate si cambia el resultado
+  if (willFight && defenderUnit && (botWillLoseFight || fightGap === 0) && (defenderUnit.gear || []).length > 0 && fightGap <= (defenderUnit.gear || []).length) {
+    const readyDum = (bot.legends || []).find(
+      (l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame && resolveCardId(l) === 'CP-029'
+    );
+    if (readyDum) {
+      const dumAb = getCardActivatedAbilities(readyDum, 'bot', gameState).find((a) => a.id === 'CP-029-TAP' && a.canActivateNow);
+      if (dumAb) {
+        const dRes = executeCardActivatedAbility(gameState, 'bot', readyDum.instanceId, dumAb.id);
+        if (dRes?.success) {
+          gameState.actionLog.unshift(`⚡ [FASE 2: REACCIÓN] ¡QUICK DUM DUM! Potencia a su defensor en mitad del combate.`);
+          const attFightPow = getEffectiveFightPower(attackerUnit, player, defenderUnit, true).power;
+          const defFightPow = getEffectiveFightPower(defenderUnit, bot, attackerUnit, false).power;
+          fightGap = attFightPow - defFightPow;
+          botWillLoseFight =
+            (isJohnnyUnit(attackerUnit) && isCorpoUnit(defenderUnit)) ||
+            (!(isJohnnyUnit(defenderUnit) && isCorpoUnit(attackerUnit)) && attFightPow > defFightPow);
+        }
+      }
+    }
   }
 
   // 2. Puntuar cartas Quick útiles para ESTA situación concreta y elegir la óptima
@@ -1322,6 +1535,16 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
       ) {
         qScore = 80 + getUnitStrategicValue(attackerUnit) * 2;
       }
+    } else if (cid === 'CP-025') {
+      // Detonate [Quick]: destruir Gear rival (poder <= 2) en el atacante si cambia el combate, baja de 10 -> <10 o rompe Satori/Faceplate/Overwatch
+      const attGears = (attackerUnit?.gear || []).filter((g) => (parseCardPower(g.powerBonus ?? g.powerVal ?? g.power) || 0) <= 2);
+      const maxAttGearPow = Math.max(0, ...attGears.map((g) => parseCardPower(g.powerBonus ?? g.powerVal ?? g.power) || 0));
+      const flipsCombat = willFight && maxAttGearPow > 0 && fightGap >= 0 && fightGap <= maxAttGearPow;
+      const dropsGigTier = isGigAttack && !chosenBlocker && maxAttGearPow > 0 && calculateGigsToSteal(Math.max(0, effectiveAttPower - maxAttGearPow)) < gigsStolen;
+      const hasEngineGear = attGears.some((g) => ['CP-116', 'CP-151', 'CP-089'].includes(resolveCardId(g)));
+      if (flipsCombat) qScore = 88;
+      else if (dropsGigTier) qScore = 84;
+      else if (hasEngineGear) qScore = 72;
     } else if (cid === 'CP-036') {
       // Floor It! (-1 fuerza rival + robar 1): brutal si cambia resultado de combate o baja el umbral de 10 -> 9 (2 Gigs -> 1 Gig)
       const reducesGigTier = isGigAttack && !chosenBlocker && calculateGigsToSteal(Math.max(0, effectiveAttPower - 1)) < gigsStolen;
@@ -2134,41 +2357,20 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       return;
     }
 
-    // Prioridad anti-derrota: si el oponente va a ganar en su turno (7+ Gigs o amenaza letal inminente)
-    // o el Bot puede alcanzar 7 Gigs este turno, NO malgastar ataques en unidades gastadas: ir a robar Gigs.
-    const canStealGigsNow =
-      playerGigsNow > 0 && gigsToSteal > 0 && canUnitAttack(unit, bot, gameState, 'GIGS');
-    const prioritizeGigsOverUnits =
-      canStealGigsNow && (mustStealToSurvive || opponentThreatensWinNextTurn || botCanThreaten7Gigs);
+    // 4.B/C/D (IA v6 — Evaluador Unificado Chicago Meta):
+    // Compara matemáticamente matar cada unidad rival gastada (valor + Gears + Johnny free untap)
+    // frente a robar Gigs (1 vs 2 Gigs >=10 poder, carrera a 7 Gigs, supervivencia y riesgo de Blockers).
+    const botPlaybook = detectBotArchetypePlaybook(bot);
+    const attackPlan = chooseBestAttackObjectiveForUnit(gameState, unit, readyUnits, {
+      attackDanger,
+      playerReadyBlockers,
+      playerHasSafetyOverride,
+      playbook: botPlaybook,
+      getUnitStrategicValueFn: getUnitStrategicValue
+    });
 
-    // 4.B: Destruir unidades enemigas giradas (Spent) donde el bot gana limpiamente (o Johnny vs CORPO)
-    // Se omite si el rival amenaza ganar en su turno y debemos robar Gigs para frenarle o cerrar la carrera.
-    const unitIsUnblockable = !canUnitBeBlocked(unit, 'bot', gameState);
-    const canStealBigGigs =
-      playerGigsNow > 0 &&
-      canUnitAttack(unit, bot, gameState, 'GIGS') &&
-      (unitIsUnblockable || playerReadyBlockers.length === 0) &&
-      (gigsToSteal >= 2 || botGigsNow + gigsToSteal >= 7);
-
-    const myUnitVal = getUnitStrategicValue(unit);
-    const killableSpentEnemy = prioritizeGigsOverUnits
-      ? null
-      : [...(player.field || [])]
-          .filter((pu) => {
-            if (!pu.isSpent) return false;
-            if (pu.cannotBeDefeatedThisTurn) return false;
-            if (canStealBigGigs && (pu.currentPower || 0) <= 2 && !hasKeyword(pu, 'Blocker')) return false;
-            // Consciencia de Safety Override rival: si está activo, no regalar nuestra unidad cara contra una más barata
-            if (playerHasSafetyOverride && myUnitVal > getUnitStrategicValue(pu) + 2) return false;
-            if (isBotJohnny && isCorpoUnit(pu)) return true;
-            if (isJohnnyUnit(pu) && botUnitIsCorpo) return false;
-            const myFightPow = getEffectiveFightPower(unit, bot, pu, true).power;
-            const enemyFightPow = getEffectiveFightPower(pu, player, unit, false).power;
-            return enemyFightPow < myFightPow;
-          })
-          .sort((a, b) => getUnitStrategicValue(b) - getUnitStrategicValue(a))[0];
-
-    if (killableSpentEnemy && canUnitAttack(unit, bot, gameState, 'UNIT')) {
+    if (attackPlan.decision === 'UNIT' && attackPlan.targetUnit) {
+      const targetEnemy = attackPlan.targetUnit;
       const snapBeforeAtk = captureBotActionSnapshot(gameState);
       unit.isSpent = true;
       delete unit.mustAttackNextTurn;
@@ -2188,88 +2390,20 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         attackerPower: effectiveAtkPower,
         attackerImage: unit.image,
         targetType: 'UNIT',
-        targetUnitId: killableSpentEnemy.instanceId,
-        targetName: killableSpentEnemy.name,
-        targetPower: killableSpentEnemy.currentPower,
-        targetImage: killableSpentEnemy.image,
+        targetUnitId: targetEnemy.instanceId,
+        targetName: targetEnemy.name,
+        targetPower: targetEnemy.currentPower,
+        targetImage: targetEnemy.image,
         blockerUnitId: null
       };
       gameState.actionLog.unshift(
-        `⚔️ [FASE 1: DECLARACIÓN DE ATAQUE] "${unit.name}" [Fuerza: ${effectiveAtkPower}] del rival ataca a tu unidad gastada "${killableSpentEnemy.name}". Se activa tu Fase de Reacción.`
+        `⚔️ [FASE 1: DECLARACIÓN DE ATAQUE] "${unit.name}" [Fuerza: ${effectiveAtkPower}] del rival ataca a tu unidad gastada "${targetEnemy.name}". Se activa tu Fase de Reacción.`
       );
       updateCallback({ ...gameState });
       return;
     }
 
-    // 4.C: Atacar los Gigs del jugador (si el rival amenaza ganar, forzar asalto a Gigs aunque haya Blockers para desgastarlos o sobrevivir)
-    if (player.gigs && player.gigs.length > 0 && canUnitAttack(unit, bot, gameState, 'GIGS')) {
-      const blockedByStronger =
-        !unitIsUnblockable &&
-        playerReadyBlockers.some((b) => {
-          if (isBotJohnny && isCorpoUnit(b)) return false;
-          const bPow = getEffectiveFightPower(b, player, unit, false).power;
-          const myPow = getEffectiveFightPower(unit, bot, b, true).power;
-          return bPow > myPow;
-        });
-      const blockedBySafetyTrap =
-        playerHasSafetyOverride &&
-        !unitIsUnblockable &&
-        playerReadyBlockers.some((b) => myUnitVal > getUnitStrategicValue(b) + 2.5);
-      const hasBackupAttackers = readyUnits.filter((u) => !u.isSpent && u.instanceId !== unit.instanceId).length > 0;
-
-      if (
-        (!blockedByStronger && !blockedBySafetyTrap) ||
-        hasBackupAttackers ||
-        mustStealToSurvive ||
-        opponentThreatensWinNextTurn ||
-        unit.mustAttackNextTurn ||
-        gigsToSteal === 0
-      ) {
-        // Si tiene poder 0, solo atacar si tiene habilidad ATTACK útil (ej: Sketchy Ripper, Evelyn)
-        if (gigsToSteal > 0 || ['CP-034', 'CP-121'].includes(resolveCardId(unit)) || unit.mustAttackNextTurn) {
-          const snapBeforeAtk = captureBotActionSnapshot(gameState);
-          unit.isSpent = true;
-          delete unit.mustAttackNextTurn;
-          unit.hasTriggeredAttackThisDeclaration = true;
-          executeCardSpentTriggers(gameState, 'bot', unit);
-          executeUnitAttackTrigger(gameState, 'bot', unit);
-          recordBotActionArrows(snapBeforeAtk, gameState, {
-            actionType: 'ATTACK_TRIGGER',
-            card: unit,
-            sourceAnchor: unit.instanceId
-          });
-
-          gameState.pendingReaction = {
-            attackerPlayerKey: 'bot',
-            attackerUnitId: unit.instanceId,
-            attackerName: unit.name,
-            attackerPower: effectiveAtkPower,
-            attackerImage: unit.image,
-            targetType: 'GIGS',
-            targetUnitId: null,
-            targetName: 'Tus Gigs',
-            targetPower: null,
-            targetImage: null,
-            blockerUnitId: null
-          };
-          gameState.actionLog.unshift(
-            `⚔️ [FASE 1: DECLARACIÓN DE ATAQUE] "${unit.name}" [Fuerza: ${effectiveAtkPower}] del rival asalta tus Gigs. Se activa tu Fase de Reacción.`
-          );
-          updateCallback({ ...gameState });
-          return;
-        }
-      }
-    }
-
-    // 4.D: Empate favorable contra unidad girada peligrosa (>= 5 poder) o si está obligada a atacar
-    const tieEnemy = (player.field || []).find((pu) => {
-      if (!pu.isSpent || pu.cannotBeDefeatedThisTurn) return false;
-      if (isJohnnyUnit(pu) && botUnitIsCorpo) return false;
-      const myFightPow = getEffectiveFightPower(unit, bot, pu, true).power;
-      const enemyFightPow = getEffectiveFightPower(pu, player, unit, false).power;
-      return (enemyFightPow === myFightPow && enemyFightPow >= 5) || Boolean(unit.mustAttackNextTurn);
-    });
-    if (tieEnemy && canUnitAttack(unit, bot, gameState, 'UNIT')) {
+    if (attackPlan.decision === 'GIGS') {
       const snapBeforeAtk = captureBotActionSnapshot(gameState);
       unit.isSpent = true;
       delete unit.mustAttackNextTurn;
@@ -2286,17 +2420,17 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         attackerPlayerKey: 'bot',
         attackerUnitId: unit.instanceId,
         attackerName: unit.name,
-        attackerPower: unit.currentPower,
+        attackerPower: effectiveAtkPower,
         attackerImage: unit.image,
-        targetType: 'UNIT',
-        targetUnitId: tieEnemy.instanceId,
-        targetName: tieEnemy.name,
-        targetPower: tieEnemy.currentPower,
-        targetImage: tieEnemy.image,
+        targetType: 'GIGS',
+        targetUnitId: null,
+        targetName: 'Tus Gigs',
+        targetPower: null,
+        targetImage: null,
         blockerUnitId: null
       };
       gameState.actionLog.unshift(
-        `⚔️ [FASE 1: DECLARACIÓN DE ATAQUE] "${unit.name}" [Fuerza: ${unit.currentPower}] del rival ataca a "${tieEnemy.name}". Se activa tu Fase de Reacción.`
+        `⚔️ [FASE 1: DECLARACIÓN DE ATAQUE] "${unit.name}" [Fuerza: ${effectiveAtkPower}] del rival asalta tus Gigs. Se activa tu Fase de Reacción.`
       );
       updateCallback({ ...gameState });
       return;
