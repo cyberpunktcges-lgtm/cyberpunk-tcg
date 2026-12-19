@@ -201,11 +201,14 @@ export default function CyberpunkPortal({
     let active = true;
     getLiveCmsFromCloud().then((liveCms) => {
       if (!active || !liveCms) return;
+      const cloudTs = Number(liveCms.updatedAtMs) || 0;
+      const localDecksTs = Number(initialCms?.decksUpdatedAtMs) || 0;
+      const useCloudDecks = Array.isArray(liveCms.decks) && liveCms.decks.length > 0 && cloudTs >= localDecksTs;
       setCmsState((prev) => ({
         ...prev,
         ...(liveCms.heroArticle ? { heroArticle: liveCms.heroArticle } : {}),
         ...(Array.isArray(liveCms.news) ? { news: liveCms.news } : {}),
-        ...(Array.isArray(liveCms.decks) && liveCms.decks.length > 0 ? { decks: liveCms.decks } : {}),
+        ...(useCloudDecks ? { decks: liveCms.decks } : {}),
         ...(Array.isArray(liveCms.tournaments) ? { tournaments: liveCms.tournaments } : {}),
         ...(Array.isArray(liveCms.pastTournaments) ? { pastTournaments: liveCms.pastTournaments } : {}),
         ...(Array.isArray(liveCms.altArtCards) && liveCms.altArtCards.length > 0 ? { altArtCards: liveCms.altArtCards } : {}),

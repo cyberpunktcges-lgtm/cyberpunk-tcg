@@ -817,6 +817,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     let active = true;
     getLiveCmsFromCloud().then((liveCms) => {
       if (!active || !Array.isArray(liveCms?.decks) || liveCms.decks.length === 0) return;
+      const cloudTs = Number(liveCms.updatedAtMs) || 0;
+      const localDecksTs = Number(initialCms?.decksUpdatedAtMs) || 0;
+      if (cloudTs < localDecksTs) return;
       setAvailableDecks(liveCms.decks);
     });
     return () => {
