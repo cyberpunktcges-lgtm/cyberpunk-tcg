@@ -666,6 +666,21 @@ export default function CyberPvpLobbyModal({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href="https://discord.gg/FMCHKEEP4"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ clipPath: CYBER_BTN }}
+              className="px-2.5 py-1 text-[10px] sm:text-xs font-black uppercase bg-[#5865F2]/25 hover:bg-[#5865F2] text-[#c5cbff] hover:text-white border border-[#5865F2]/70 flex items-center gap-1.5 transition-colors"
+              title="Entra al Discord de la comunidad para quedar para partidas PvP o usar chat de voz"
+            >
+              <img
+                src="/images/discord-logo.png"
+                alt="Discord"
+                className="w-3.5 h-3.5 rounded-sm object-contain shrink-0"
+              />
+              <span className="hidden sm:inline">DISCORD</span>
+            </a>
             {currentUser?.uid && onMinimize && (
               <button
                 type="button"

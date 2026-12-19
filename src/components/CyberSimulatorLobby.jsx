@@ -224,6 +224,21 @@ export default function CyberSimulatorLobby({
 
           <nav className="flex items-center gap-2">
             <a
+              href="https://discord.gg/FMCHKEEP4"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded bg-[#5865F2]/20 hover:bg-[#5865F2] border border-[#5865F2]/60 hover:border-[#7983f5] text-[#c5cbff] hover:text-white text-xs font-black uppercase flex items-center gap-1.5 transition-all shadow-[0_0_12px_rgba(88,101,242,0.22)]"
+              title="Únete al servidor de Discord de la comunidad para buscar rivales PvP, torneos y charlar"
+            >
+              <img
+                src="/images/discord-logo.png"
+                alt="Discord"
+                className="w-4 h-4 rounded-sm object-contain shrink-0"
+              />
+              <span className="hidden md:inline">DISCORD</span>
+            </a>
+
+            <a
               href="/torneos"
               className="px-3 py-1.5 rounded bg-white/5 hover:bg-[#FCEE0A] border border-white/15 hover:border-[#FCEE0A] text-gray-100 hover:text-black text-xs font-black uppercase flex items-center gap-1.5 transition-colors"
               title="Torneos Comunitarios Online BO3"
@@ -761,6 +776,16 @@ export default function CyberSimulatorLobby({
             <span className="text-gray-600">·</span>
             <a href="/cookies" className="text-gray-300 hover:text-[#00FF9C] font-bold uppercase">
               Cookies
+            </a>
+            <span className="text-gray-600">·</span>
+            <a
+              href="https://discord.gg/FMCHKEEP4"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#8ea1ff] hover:text-white font-bold uppercase inline-flex items-center gap-1.5"
+            >
+              <img src="/images/discord-logo.png" alt="Discord" className="w-3.5 h-3.5 rounded-sm object-contain" />
+              <span>Discord Comunidad</span>
             </a>
             <span className="text-gray-600">·</span>
             <a href="mailto:cyberpunktcges@gmail.com" className="text-[#FCEE0A] hover:underline font-bold">
