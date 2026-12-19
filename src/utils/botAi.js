@@ -1658,7 +1658,9 @@ export function tryBotOffensiveQuickPlay(gameState) {
   const playerReadyBlockers = (player.field || []).filter((u) => !u.isSpent && hasKeyword(u, 'Blocker'));
 
   // 1. Safety Override ofensivo: unidad barata lista vs amenaza girada gigante del jugador
-  const safetyCard = !bot.safetyOverrideActive
+  // NUNCA hacerlo si el rival ya tiene 7+ Gigs (ganaría al empezar su turno si gastamos atacantes en unidades!).
+  const playerAtSevenPlusGigs = (player.gigs || []).length >= 7;
+  const safetyCard = !playerAtSevenPlusGigs && !bot.safetyOverrideActive
     ? (bot.hand || []).find((c) => resolveCardId(c) === 'CP-112' && getEffectiveCardCost(c, bot, gameState) <= cap)
     : null;
   if (safetyCard && spentEnemies.length > 0) {
@@ -1918,14 +1920,15 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
       const rawMaxCapacity = getBotMaxCapacity(bot);
       if (rawMaxCapacity <= 0) break;
 
-      // IA v4/v5: Analizar peligro mortal (supervivencia) y ventana de letal (7 Gigs este turno)
+      // IA v4/v5/v6: Analizar peligro mortal (supervivencia), 7+ Gigs del rival (derrota al pasar turno) y ventana de letal
       const dangerInfo = assessDangerAndSurvival(gameState);
       const lethalPlan = findBotLethalPlan(gameState, bot, player);
+      const mustDropPlayerBelow7 = (player.gigs || []).length >= 7;
 
       // Nivel 2+ (Edgerunner / Adam Smasher): reservar Eddies para 1 carta Quick defensiva si el jugador amenaza mesa
-      // (En ventana de letal confirmada, NO retener Eddies: cerrar la partida ya)
+      // (En ventana de letal confirmada O si el rival ya tiene 7+ Gigs y perderíamos al pasar turno, NO retener Eddies!)
       let reservedQuickCost = 0;
-      if (!lethalPlan.isLethalWindow && botDifficulty >= 2 && (player.field || []).length > 0 && !gameState.overtime) {
+      if (!mustDropPlayerBelow7 && !lethalPlan.isLethalWindow && botDifficulty >= 2 && (player.field || []).length > 0 && !gameState.overtime) {
         const defensiveQuick = (bot.hand || [])
           .filter(
             (c) =>
@@ -1953,8 +1956,9 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         const cost = getEffectiveCardCost(card, bot, gameState);
         const type = getCardType(card);
         const isLethalPiece = lethalPlan.isLethalWindow && lethalPlan.priorityIds.has(card.instanceId);
-        // En Nivel 3 (Adam Smasher) o ventana de Letal, permitir romper la reserva Quick para jugadas decisivas
+        // En Nivel 3 (Adam Smasher), ventana de Letal o emergencia 7+ Gigs del rival, permitir romper la reserva Quick
         const allowBreakQuickReserve = Boolean(
+          mustDropPlayerBelow7 ||
           isLethalPiece ||
           (botDifficulty >= 3 && (hasKeyword(card, 'Adrenaline') || type === 'PROGRAM')) ||
           (dangerInfo.isCriticalDanger && hasKeyword(card, 'Blocker'))
@@ -1964,6 +1968,7 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
 
         if (type === 'UNIT') {
           const power = card.parsedPower || parseCardPower(card.power) || 0;
+          const cid = resolveCardId(card);
           let score = 62 + power * 4 + cost * 2.5;
           if (hasKeyword(card, 'Adrenaline')) score += botDifficulty >= 3 ? 24 : 14;
           if (hasKeyword(card, 'Blocker')) {
@@ -1977,6 +1982,12 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
           }
           if (botDifficulty >= 2 && power >= 5 && (bot.gigs?.length || 0) >= 4) score += 8;
           if (isLethalPiece) score += 55;
+          // Emergencia 7+ Gigs rival: priorizar atacantes inmediatos (Adrenaline / Valentino dando Adrenaline) y penalizar unidades lentas con Lag
+          if (mustDropPlayerBelow7) {
+            const givesLaggingAdrenaline = cid === 'CP-139' && (bot.field || []).some((u) => u.isLagging && !u.isSpent);
+            if (hasKeyword(card, 'Adrenaline') || givesLaggingAdrenaline) score += 85;
+            else score -= 40;
+          }
           // En Turno 1 saliendo segundo, priorizar aún más desplegar Unidades fuertes en curva
           if (isBotTurn1GoingSecond) score += 15;
           actions.push({ kind: 'CARD', card, cost, score, targetId: null, allowBreakQuickReserve });
@@ -1984,31 +1995,40 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
           const target = chooseBestGearTarget(card, bot, player, gameState);
           if (!target) continue; // Nunca jugar Gear sin portador válido útil
           const pBonus = parseCardPower(card.power) || 0;
+          const gid = resolveCardId(card);
           let score = 54 + pBonus * 5;
           if (hasKeyword(card, 'Blocker') && !hasKeyword(target, 'Blocker')) {
             score += dangerInfo.isDanger ? 26 : 12;
           }
-          if (['CP-030', 'CP-039', 'CP-114', 'CP-116', 'CP-151'].includes(resolveCardId(card))) score += 10;
+          if (['CP-030', 'CP-039', 'CP-114', 'CP-116', 'CP-151'].includes(gid)) score += 10;
           // Nivel 2+: priorizar equipar Gear si permite superar al Blocker rival o alcanzar el umbral oficial de 2 Gigs (>= 10 fuerza)
           if (botDifficulty >= 2 && !target.isSpent && !target.isLagging) {
             const curPow = (target.currentPower || 0) + getAttackPowerBonus(target, bot).bonus;
             const newPow = curPow + pBonus;
-            if (curPow < 10 && newPow >= 10) score += 24;
+            if (curPow < 10 && newPow >= 10) score += mustDropPlayerBelow7 ? 75 : 24;
             if (playerMaxBlockerPower > 0 && curPow <= playerMaxBlockerPower && newPow > playerMaxBlockerPower) {
-              score += botDifficulty >= 3 ? 22 : 14;
+              score += mustDropPlayerBelow7 ? 70 : (botDifficulty >= 3 ? 22 : 14);
             }
+          }
+          if (mustDropPlayerBelow7 && gid === 'CP-004' && target.isLagging) {
+            score += 85; // Adrenaline Converter quita Lag para robar Gig YA!
           }
           if (isLethalPiece) score += 55;
           actions.push({ kind: 'CARD', card, cost, score, targetId: target.instanceId, targetName: target.name, allowBreakQuickReserve });
         } else if (type === 'PROGRAM') {
           let score = evaluateProgramScore(card, bot, player, gameState);
           if (score > 0) {
+            const pid = resolveCardId(card);
             // En Nivel 2+, valorar aún más removal/debuff contra amenazas grandes, peligro mortal o Blockers del jugador
             if (botDifficulty >= 2 && score >= 65 && (dangerInfo.isDanger || playerMaxBlockerPower >= 3 || (player.field || []).some((u) => (u.currentPower || 0) >= 5))) {
               score += (dangerInfo.isDanger ? 14 : 0) + (botDifficulty >= 3 ? 16 : 10);
             }
             if (dangerInfo.enemyHasJohnnyThreat && (bot.field || []).some(isCorpoUnit) && score >= 65) {
               score += 18;
+            }
+            // Emergencia 7+ Gigs rival: priorizar despejar Blockers rivales para que entren los robos de Gigs YA!
+            if (mustDropPlayerBelow7 && playerMaxBlockerPower > 0 && ['CP-028', 'CP-074', 'CP-018', 'CP-062', 'CP-130'].includes(pid)) {
+              score += 90;
             }
             if (isLethalPiece) score += 55;
             // En Turno 1 saliendo segundo, solo jugar Programas si son robo o removal real (>= 60)
@@ -2029,6 +2049,7 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         if (gameState.overtime && (bot.gigs?.length || 0) >= 5) score += 30;
         if (botDifficulty >= 2 && (bot.gigs?.length || 0) >= 4) score += 10;
         if (botDifficulty >= 3 && (power > playerMaxBlockerPower || (player.field || []).length === 0)) score += 16;
+        if (mustDropPlayerBelow7) score += 110; // Go Solo entra SIN LAG para robar Gigs inmediatamente y evitar perder!
         if (isLethalPiece) score += 60;
         actions.push({ kind: 'GO_SOLO', card: leg, cost, score, allowBreakQuickReserve: true });
       }

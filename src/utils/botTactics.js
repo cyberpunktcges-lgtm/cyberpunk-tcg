@@ -826,9 +826,16 @@ export function chooseBestAttackObjectiveForUnit(gameState, unit, readyUnits = [
   const hasBackupAttackers = readyUnits.filter((u) => !u.isSpent && u.instanceId !== unit.instanceId).length > 0;
   const cid = resolveId(unit);
 
+  // REGLA ABSOLUTA DE SUPERVIVENCIA (7+ Gigs del rival):
+  // Si el jugador YA tiene 7+ Gigs, ganará INMEDIATAMENTE al comenzar su turno si no le robamos Gigs AHORA.
+  // Por tanto, cualquier unidad capaz de robar Gigs DEBE atacar a los Gigs (jamás distraerse con unidades).
+  const canHitGigs = playerGigsNow > 0 && canUnitAttack(unit, bot, gameState, 'GIGS');
+  if (mustStealToSurvive && canHitGigs && gigsToSteal > 0) {
+    return { decision: 'GIGS', targetUnit: null, score: 9999 };
+  }
+
   // 1) Puntuar ASALTO A GIGS
   let gigScore = -999;
-  const canHitGigs = playerGigsNow > 0 && canUnitAttack(unit, bot, gameState, 'GIGS');
   if (canHitGigs && (gigsToSteal > 0 || ['CP-034', 'CP-121'].includes(cid) || unit.mustAttackNextTurn)) {
     gigScore = gigsToSteal >= 2 ? 96 : gigsToSteal === 1 ? 46 : 12;
     gigScore += playbook.gigAggressionBonus || 0;
