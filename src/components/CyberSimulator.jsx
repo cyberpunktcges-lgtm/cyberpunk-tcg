@@ -62,6 +62,7 @@ import {
   submitPvpStarterChoice,
   submitPvpMulliganChoice,
   submitPvpSideboard,
+  cancelPvpSideboardReady,
   submitPvpNextGameStarter,
   concedePvpMatch,
   claimPvpTimeoutVictory,
@@ -844,6 +845,35 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Estados para Drag & Drop y Animación de Dados
   const [isDragOverField, setIsDragOverField] = useState(false);
   const [isDragOverEddies, setIsDragOverEddies] = useState(false);
+  const draggingHandCardIdRef = useRef(null);
+
+  const resetDragUiState = () => {
+    draggingHandCardIdRef.current = null;
+    setIsDragOverField(false);
+    setIsDragOverEddies(false);
+  };
+
+  const readDraggedCardId = (e) => {
+    let raw = '';
+    try {
+      raw = e?.dataTransfer?.getData('text/plain') || '';
+    } catch {}
+    if (!raw || /^https?:\/\//i.test(raw) || raw.startsWith('/images/')) {
+      raw = draggingHandCardIdRef.current || '';
+    }
+    return String(raw || '').trim();
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onGlobalDragReset = () => resetDragUiState();
+    window.addEventListener('dragend', onGlobalDragReset);
+    window.addEventListener('blur', onGlobalDragReset);
+    return () => {
+      window.removeEventListener('dragend', onGlobalDragReset);
+      window.removeEventListener('blur', onGlobalDragReset);
+    };
+  }, []);
   const [rollingAnimation, setRollingAnimation] = useState(null);
 
   // Popup de Transmisión Kiroshi (avisos de falta de Eddies, triggers, etc.)
@@ -1112,6 +1142,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const [pvpLinkCopied, setPvpLinkCopied] = useState(false);
   const [cyberConfirmModal, setCyberConfirmModal] = useState(null); // { title, message, confirmLabel, cancelLabel, danger, onConfirm }
   const [activeCardShowcase, setActiveCardShowcase] = useState(null);
+  const cardShowcaseQueueRef = useRef([]);
+  const [pvpStarterBanner, setPvpStarterBanner] = useState(null);
+  const lastPvpStarterAnnIdRef = useRef(null);
   const lastPvpArrowBatchRef = useRef(null);
   const lastPvpShowcaseIdRef = useRef(null);
   const lastIncomingRematchRef = useRef(false);
@@ -1159,6 +1192,20 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
     lastIncomingRematchRef.current = incoming;
   }, [isPvpMode, isPvpSpectator, pvpRoom?.status, pvpRoom?.rematchVotes, pvpSeat]);
+
+  // Notificación muy visible + sonido al elegir quién sale primero en Online PvP (D20 o BO3)
+  useEffect(() => {
+    if (!isPvpMode || !pvpRoom?.starterAnnouncement?.id) return;
+    const ann = pvpRoom.starterAnnouncement;
+    if (lastPvpStarterAnnIdRef.current === ann.id) return;
+    lastPvpStarterAnnIdRef.current = ann.id;
+    setPvpStarterBanner(ann);
+    playTurnBanner(ann.starterSeat === pvpSeat);
+    const timer = window.setTimeout(() => {
+      setPvpStarterBanner((cur) => (cur?.id === ann.id ? null : cur));
+    }, 5500);
+    return () => window.clearTimeout(timer);
+  }, [isPvpMode, pvpRoom?.starterAnnouncement?.id, pvpSeat]);
 
   // Auto-reconectar a una partida PvP activa tras F5 o detectar ?room=XXXXXX en la URL
   useEffect(() => {
@@ -1272,6 +1319,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         if (room.canonicalState && (room.version || 0) !== pvpLastAppliedVersionRef.current) {
           pvpLastAppliedVersionRef.current = room.version || 0;
           const projected = projectStateForSeat(room.canonicalState, pvpSeat);
+          // Si la actualización viene del rival (o cambia de fase/turno ajeno), limpiar historial local de Undo
+          if (room.lastAction?.bySeat && room.lastAction.bySeat !== pvpSeat) {
+            setHistory([]);
+          }
           pvpIncomingSyncRef.current = true;
           setGameState(projected);
 
@@ -1467,6 +1518,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     setPvpRoom(null);
     setPendingGigTheft(null);
     setActiveCardShowcase(null);
+    cardShowcaseQueueRef.current = [];
     setPvpLobbyMinimized(false);
     setShowPvpLobby(false);
     setShowLobby(true);
@@ -1475,6 +1527,30 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         window.history.replaceState({}, '', window.location.pathname);
       }
     } catch {}
+  };
+
+  const enqueueCardShowcase = (showcaseObj) => {
+    if (!showcaseObj?.showcaseId) return;
+    setActiveCardShowcase((cur) => {
+      if (!cur) return showcaseObj;
+      if (cur.showcaseId === showcaseObj.showcaseId) return cur;
+      cardShowcaseQueueRef.current = [
+        ...cardShowcaseQueueRef.current.filter((item) => item.showcaseId !== showcaseObj.showcaseId),
+        showcaseObj
+      ].slice(-4);
+      return cur;
+    });
+  };
+
+  const completeCardShowcase = (completedId) => {
+    setActiveCardShowcase((cur) => {
+      if (cur && cur.showcaseId !== completedId) return cur;
+      if (cardShowcaseQueueRef.current.length > 0) {
+        const nextItem = cardShowcaseQueueRef.current.shift();
+        return nextItem || null;
+      }
+      return null;
+    });
   };
 
   // Helper unificado: muestra una carta jugada en mesa unos segundos (con flechas) y la sincroniza al rival en PvP
@@ -1494,6 +1570,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       const showcaseObj = {
         showcaseId: nowId,
         bySeat: stateObj.isPvp && pvpSeat && pvpSeat !== 'spectator' ? pvpSeat : 'local',
+        playedByName: stateObj.player?.name || '',
         ownerSide: 'player',
         destination,
         destinationAnchor: destAnchor,
@@ -1502,11 +1579,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           id: card.id || '',
           name: card.name || 'Carta',
           image: card.image || '',
-          officialType: card.officialType || ''
+          officialType: card.officialType || '',
+          rulesText: getCardRulesText(card) || ''
         },
         arrows: cleanArrows
       };
-      setActiveCardShowcase(showcaseObj);
+      enqueueCardShowcase(showcaseObj);
       if (stateObj.isPvp && pvpSeat && pvpSeat !== 'spectator') {
         stateObj.lastPvpCardShowcase = showcaseObj;
       }
@@ -1902,7 +1980,22 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     return getReactionResponderKey(stateObj.pendingReaction) === 'player';
   };
 
-  // Historial de 1 solo paso para la función "DESHACER" (Undo - 1 sola vez por acción)
+  // Bloqueo estricto de acciones secundarias mientras exista una selección de objetivo / carta / modal / robo de Gigs pendiente
+  const hasBlockingChoicePrompt = (stateObj = gameState) => Boolean(
+    stateObj?.pendingTargetSelection ||
+    stateObj?.pendingCardChoice ||
+    stateObj?.pendingModalChoice ||
+    stateObj?.pendingGigTheftState ||
+    pendingGigTheft
+  );
+
+  const guardBlockingPrompt = (stateObj = gameState) => {
+    if (!hasBlockingChoicePrompt(stateObj)) return false;
+    notifyInvalidTarget('Debes completar primero la elección de objetivo pendiente antes de realizar otra acción.');
+    return true;
+  };
+
+  // Historial de 1 solo paso para la función "DESHACER" (Undo - 1 sola vez por acción, disponible también en Online PvP)
   const [history, setHistory] = useState([]);
 
   const pushHistory = () => {
@@ -1912,14 +2005,31 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   };
 
   const handleUndo = () => {
-    const canUndoWindow = Boolean(
-      gameState?.activePlayer === 'player' ||
-      isLocalPlayerInReaction(gameState)
+    if (!gameState || gameState.isGameOver || gameState.isSpectator) return;
+    if (gameState.isPvp && !hasPvpAuthority) return;
+    const ownsActivePrompt = Boolean(
+      isLocalSeatPromptOwner(gameState.pendingTargetSelection, gameState) ||
+      isLocalSeatPromptOwner(gameState.pendingCardChoice, gameState) ||
+      isLocalSeatPromptOwner(gameState.pendingModalChoice, gameState)
     );
-    if (history.length > 0 && canUndoWindow && !gameState?.isGameOver) {
-      const prev = history[0];
+    const canUndoWindow = Boolean(
+      gameState.activePlayer === 'player' ||
+      isLocalPlayerInReaction(gameState) ||
+      ownsActivePrompt
+    );
+    if (history.length > 0 && canUndoWindow) {
+      const prev = JSON.parse(JSON.stringify(history[0]));
       playUndo();
       setHistory([]); // Queda agotado el Deshacer (solo se puede deshacer 1 sola vez)
+      if (prev.isPvp) {
+        delete prev.lastPvpCardShowcase;
+        delete prev.lastPvpActionArrows;
+        (prev.actionLog = prev.actionLog || []).unshift(
+          `↩️ ${prev.player?.name || 'Netrunner'} deshizo su última acción.`
+        );
+      }
+      setActiveCardShowcase(null);
+    cardShowcaseQueueRef.current = [];
       setGameState(prev);
       setSelectedHandCard(null);
       setSelectedFieldUnit(null);
@@ -1933,7 +2043,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       setUnitActionMenuId(null);
       setHolocall({
         title: 'ACCIÓN DESHECHA',
-        message: 'Has deshecho tu última acción. El estado anterior ha sido restaurado.',
+        message: prev.isPvp
+          ? 'Has deshecho tu última acción y se ha sincronizado con tu rival.'
+          : 'Has deshecho tu última acción. El estado anterior ha sido restaurado.',
         characterName: 'VIKTOR // RIPPERDOC',
         type: 'info'
       });
@@ -1979,7 +2091,12 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         }));
 
         setTimeout(() => {
-          pushHistory();
+          // En PvP Online no se permite deshacer una tirada de dado Fixer (anti-trampa)
+          if (gameState.isPvp) {
+            setHistory([]);
+          } else {
+            pushHistory();
+          }
           rollInGig(gameState, 'player', normDie, finalVal);
           setGameState({ ...gameState });
           setRollingAnimation(null);
@@ -2195,6 +2312,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Jugar carta arrastrada o clicada (Unidad -> Campo, Programa -> Trash, Gear -> Equipa)
   const handlePlayCard = (cardInstanceId, targetId = null) => {
     if (!gameState || gameState.isGameOver) return;
+    if (guardBlockingPrompt()) return;
     const handCard = (gameState.player?.hand || []).find((c) => c.instanceId === cardInstanceId);
     const inReactionWin = isLocalPlayerInReaction(gameState);
     const isReactionQuickPlay = Boolean(
@@ -2324,6 +2442,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const handleToggleEddie = (eddieId) => {
     const inReactionWin = isLocalPlayerInReaction(gameState);
     if (!gameState || (gameState.activePlayer !== 'player' && !inReactionWin) || gameState.isGameOver) return;
+    if (!pendingManualPayment && guardBlockingPrompt()) return;
     pushHistory();
     const res = toggleEddieSpent(gameState, 'player', eddieId);
     if (res.success) {
@@ -2343,6 +2462,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const handleToggleLegend = (legendId) => {
     const inReactionWin = isLocalPlayerInReaction(gameState);
     if (!gameState || (gameState.activePlayer !== 'player' && !inReactionWin) || gameState.isGameOver) return;
+    if (!pendingManualPayment && guardBlockingPrompt()) return;
     pushHistory();
     const res = toggleLegendSpent(gameState, 'player', legendId);
     if (res.success) {
@@ -2361,6 +2481,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Activar habilidad de Leyenda boca arriba (↷ / Quick)
   const handleActivateLegendAbility = (legendInstanceId, abilityId = null, isReactionQuick = false) => {
     if (!gameState || gameState.isGameOver) return;
+    if (guardBlockingPrompt()) return;
     const inReactionWin = isLocalPlayerInReaction(gameState);
     if (gameState.pendingReaction) {
       if (!inReactionWin && !isReactionQuick) return;
@@ -2418,6 +2539,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Activar habilidad de Unidad o Gear con giro (↷ / Quick)
   const handleExecuteActivatedAbility = (cardInstanceId, abilityId = null, isReactionQuick = false) => {
     if (!gameState || gameState.isGameOver) return;
+    if (guardBlockingPrompt()) return;
     const inReactionWin = isLocalPlayerInReaction(gameState);
     if (gameState.pendingReaction) {
       if (!inReactionWin && !isReactionQuick) return;
@@ -2536,6 +2658,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Desplegar Leyenda al campo de batalla (únicamente permitido para leyendas con Go Solo y coste > 0)
   const handlePlayLegendToFieldAction = (legendInstanceId, isGoSolo = true) => {
     if (!gameState || gameState.activePlayer !== 'player' || gameState.isGameOver) return;
+    if (guardBlockingPrompt()) return;
     const p = gameState.player;
     const leg = (p.legends || []).find((l) => l.instanceId === legendInstanceId);
     if (!leg) return;
@@ -2635,6 +2758,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Vender carta arrastrada o clicada
   const handleSellCard = (cardInstanceId) => {
     if (!gameState || gameState.activePlayer !== 'player' || gameState.pendingReaction || gameState.isGameOver) return;
+    if (guardBlockingPrompt()) return;
     pushHistory();
     const res = sellCardForEddies(gameState, 'player', cardInstanceId);
     if (res.success) {
@@ -2905,6 +3029,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // FASE 4: Robar (si el objetivo son Gigs y no hubo Blocker: roba dados según tabla de poder).
   const handlePlayerAttack = (targetType, targetUnitId = null, preferredDice = []) => {
     if (!selectedFieldUnit) return;
+    if (guardBlockingPrompt()) return;
     if (!canUnitAttack(selectedFieldUnit, gameState.player, gameState, targetType)) {
       const reason = getUnitAttackRestriction(selectedFieldUnit, gameState.player, gameState, targetType);
       if (reason) {
@@ -3080,7 +3205,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         if (!p.hand) p.hand = [];
         p.hand.push(selected);
         gameState.actionLog.unshift(
-          `💼 [Meredith Stout] ¡Reacción! Añades "${selected.name}" de tu Basura a tu mano.`
+          gameState.isPvp
+            ? `💼 [Meredith Stout] ¡Reacción! ${p.name} recupera 1 carta de su Basura a su mano.`
+            : `💼 [Meredith Stout] ¡Reacción! Añades "${selected.name}" de tu Basura a tu mano.`
         );
       } else {
         gameState.actionLog.unshift('💼 [Meredith Stout] Decidiste no recuperar ninguna carta de tu Basura.');
@@ -3525,16 +3652,25 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
 
     if (selectedCards.length > 0) {
-      const isSecretPick = Boolean(choice.hideSelectionInLog || choice.sourceCardId === 'CP-129');
+      const isSecretPick = Boolean(
+        choice.hideSelectionInLog ||
+        choice.sourceCardId === 'CP-129' ||
+        (gameState.isPvp && choice.destination !== 'FIELD')
+      );
       if (isSecretPick) {
-        const bottomNote = choice.remainingDestination === 'BOTTOM_DECK' && remainingCards.length > 0 ? ` y envía ${remainingCards.length} al fondo de su mazo` : '';
+        const bottomNote =
+          choice.remainingDestination === 'BOTTOM_DECK' && remainingCards.length > 0
+            ? ` y envía ${remainingCards.length} al fondo de su mazo`
+            : choice.remainingDestination === 'TRASH' && remainingCards.length > 0
+            ? ` y envía ${remainingCards.length} a la Basura`
+            : '';
         gameState.actionLog.unshift(
-          `🎭 [${choice.sourceCardName}] ${p.name} añade ${selectedCards.length} carta(s) a su mano${bottomNote}.`
+          `🃏 [${choice.sourceCardName}] ${p.name} añade ${selectedCards.length} carta(s) a su mano${bottomNote}.`
         );
       } else {
         const destText = choice.destination === 'FIELD' ? 'y se desplegó al campo de batalla' : 'y se añadió a tu mano';
         gameState.actionLog.unshift(
-          `🃏 [${choice.sourceCardName}] Seleccionaste "${selectedCards.map((c) => c.name).join(', ')}" ${destText}.`
+          `🃏 [${choice.sourceCardName}] ${gameState.isPvp ? `${p.name} eligió` : 'Seleccionaste'} "${selectedCards.map((c) => c.name).join(', ')}" ${destText}.`
         );
       }
     } else {
@@ -3751,7 +3887,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
         gameState.actionLog.unshift(
-          `💼 [Dexter DeShawn] Robaste 1 carta de tu mazo: "${drawn.name}".`
+          gameState.isPvp
+            ? `💼 [Dexter DeShawn] ${p.name} roba 1 carta de su mazo.`
+            : `💼 [Dexter DeShawn] Robaste 1 carta de tu mazo: "${drawn.name}".`
         );
       }
     }
@@ -3810,7 +3948,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         drawnCards.push(d.name);
       }
       gameState.actionLog.unshift(
-        `💉 [Dum Dum] Destruyó el Gear "${sacrificed?.name || 'Gear'}" y robó 2 cartas: ${drawnCards.join(', ')}.`
+        gameState.isPvp
+          ? `💉 [Dum Dum] ${p.name} destruyó el Gear "${sacrificed?.name || 'Gear'}" y roba ${drawnCards.length} carta(s).`
+          : `💉 [Dum Dum] Destruyó el Gear "${sacrificed?.name || 'Gear'}" y robó 2 cartas: ${drawnCards.join(', ')}.`
       );
     } else if (optionId === 'DUMDUM_DRAW') {
       if (p.deck && p.deck.length > 0) {
@@ -3818,7 +3958,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
         gameState.actionLog.unshift(
-          `💉 [Dum Dum] Robaste 1 carta: "${drawn.name}".`
+          gameState.isPvp
+            ? `💉 [Dum Dum] ${p.name} roba 1 carta.`
+            : `💉 [Dum Dum] Robaste 1 carta: "${drawn.name}".`
         );
       }
     }
@@ -3846,7 +3988,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
         gameState.actionLog.unshift(
-          `🚗 [Muamar Reyes] Robaste 1 carta: "${drawn.name}".`
+          gameState.isPvp
+            ? `🚗 [Muamar Reyes] ${p.name} roba 1 carta.`
+            : `🚗 [Muamar Reyes] Robaste 1 carta: "${drawn.name}".`
         );
       }
     }
@@ -3875,7 +4019,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
         gameState.actionLog.unshift(
-          `✝️ [Padre] Robaste 1 carta: "${drawn.name}".`
+          gameState.isPvp
+            ? `✝️ [Padre] ${p.name} roba 1 carta.`
+            : `✝️ [Padre] Robaste 1 carta: "${drawn.name}".`
         );
       }
     }
@@ -3904,7 +4050,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         drawn.isJustDrawn = true;
         p.hand.push(drawn);
         gameState.actionLog.unshift(
-          `🌸 [Wakako Okada] Robaste 1 carta: "${drawn.name}".`
+          gameState.isPvp
+            ? `🌸 [Wakako Okada] ${p.name} roba 1 carta.`
+            : `🌸 [Wakako Okada] Robaste 1 carta: "${drawn.name}".`
         );
       }
     }
@@ -3969,7 +4117,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         drawnCards.push(d.name);
       }
       gameState.actionLog.unshift(
-        `🎶 [Nocturne Op55N1] Robaste 2 cartas: ${drawnCards.join(', ')}.`
+        gameState.isPvp
+          ? `🎶 [Nocturne Op55N1] ${p.name} roba ${drawnCards.length} carta(s).`
+          : `🎶 [Nocturne Op55N1] Robaste 2 cartas: ${drawnCards.join(', ')}.`
       );
     } else if (optionId === 'NOCTURNE_FREEZE_RIVAL') {
       if ((opp.field || []).length > 0) {
@@ -4315,7 +4465,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           friendlyGig.stolenFrom = friendlyGig.originalOwner && friendlyGig.originalOwner === 'bot' ? null : 'player';
           const icon = sel.sourceCardId === 'CP-045' ? '🏯' : '🚁';
           gameState.actionLog.unshift(
-            `${icon} [${sel.sourceCardName}] Intercambió tu Gig ${friendlyGig.die.toUpperCase()} (valor ${friendlyGig.value}) por el Gig ${rivalGig.die.toUpperCase()} del rival (valor ${rivalGig.value}).`
+            `${icon} [${sel.sourceCardName}] ${p.name} intercambió su Gig ${friendlyGig.die.toUpperCase()} (Valor: ${friendlyGig.value}) por el Gig ${rivalGig.die.toUpperCase()} (Valor: ${rivalGig.value}) de ${opp.name}.`
           );
           triggerMeredithStoutOnRivalGigModify(gameState, 'bot');
         }
@@ -4328,7 +4478,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         stolenDie.stolenFrom = stolenDie.originalOwner && stolenDie.originalOwner === 'player' ? null : 'bot';
         p.gigs.push(stolenDie);
         gameState.actionLog.unshift(
-          `🦾 [${sel.sourceCardName}] ¡Robo extra! Arrebatas el Gig ${String(stolenDie.die).toUpperCase()} (Valor ${stolenDie.value}) al rival.`
+          `💎 [${sel.sourceCardName}] ¡Robo extra! ${p.name} roba el Gig ${String(stolenDie.die).toUpperCase()} (Valor: ${stolenDie.value}) a ${opp.name}.`
         );
         if (gameState.overtime && p.gigs.length >= 7) {
           gameState.isGameOver = true;
@@ -4734,6 +4884,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
 
   // Robar un dado de Gig específico del rival (al hacer clic sobre él en su barra de Gigs)
   const handleStealSpecificDie = (dieName) => {
+    if (guardBlockingPrompt()) return;
     if (!selectedFieldUnit || !canUnitAttack(selectedFieldUnit, gameState.player, gameState, 'GIGS')) return;
     if (!gameState.bot.gigs || gameState.bot.gigs.length === 0) return;
     // Declarar siempre Fase 1 primero (WHEN SPENT / ATTACK) -> Fase 2 (Reacción Rival) -> Fase 4 (Elegir Gigs a robar)
@@ -4746,6 +4897,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const handleSelectBlocker = (blockerUnitId) => {
     if (!gameState?.pendingReaction) return;
     if (gameState.isSpectator || (gameState.isPvp && !hasPvpAuthority)) return;
+    if (guardBlockingPrompt()) return;
     const reaction = gameState.pendingReaction;
     if (reaction.blockerUnitId === blockerUnitId) return; // Ya es el bloqueador activo actual
 
@@ -5433,6 +5585,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   // Acción directa para llamar a una Leyenda boca arriba gastando 1 €$
   const handleCallLegendAction = (legendInstanceId) => {
     if (!gameState) return;
+    if (guardBlockingPrompt()) return;
     const p = gameState.player;
 
     if (p.hasCalledLegendThisTurn) {
@@ -5911,7 +6064,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     }
   }, [gameState?.lastPvpActionArrows?.batchId, gameState?.isPvp, pvpSeat, isPvpSpectator]);
 
-  // Carta jugada en mesa del rival sincronizada en PvP (se queda unos segundos con flechas y vuela a Trash/Fondo)
+  // Carta jugada en mesa del rival sincronizada en PvP (se queda separada de triggers unos segundos con flechas y vuela a Trash/Fondo)
   useEffect(() => {
     if (!gameState?.isPvp) return;
     const sc = gameState.lastPvpCardShowcase;
@@ -5919,7 +6072,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     if (lastPvpShowcaseIdRef.current === sc.showcaseId) return;
     lastPvpShowcaseIdRef.current = sc.showcaseId;
     if (!isPvpSpectator && sc.bySeat === pvpSeat) return;
-    setActiveCardShowcase(sc);
+    enqueueCardShowcase(sc);
     if (Array.isArray(sc.arrows) && sc.arrows.length > 0) {
       setTransientBotArrows(sc.arrows);
     }
@@ -7578,6 +7731,33 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           {/* CAMPO DE BATALLA CENTRAL */}
           <main
           style={effectiveScale < 1 ? { zoom: effectiveScale } : undefined}
+          onDragOver={(e) => {
+            if (!draggingHandCardIdRef.current && !e.dataTransfer?.types?.includes('text/plain')) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          }}
+          onDrop={(e) => {
+            const cardId = readDraggedCardId(e);
+            resetDragUiState();
+            if (!cardId) return;
+            e.preventDefault();
+            if (cardId.startsWith('legend:')) {
+              const legId = cardId.replace(/^legend:/, '');
+              const leg = (p.legends || []).find((l) => l.instanceId === legId);
+              if (!canLegendDeployToField(leg)) {
+                setHolocall({
+                  title: 'NO PUEDE DESPLEGARSE',
+                  message: `"${leg?.name || 'Esta Leyenda'}" no tiene la palabra clave "Go Solo" o su coste es (-). No puede desplegarse al campo de batalla.`,
+                  characterName: 'VIKTOR // RIPPERDOC',
+                  type: 'warning'
+                });
+                return;
+              }
+              handlePlayLegendToFieldAction(legId, true);
+            } else {
+              handlePlayCard(cardId);
+            }
+          }}
           className="flex-1 min-h-0 flex flex-col justify-between overflow-y-auto relative p-1.5 sm:p-2.5 pb-2 gap-1.5 font-mono cyber-scrollbar"
         >
           {/* ===============================================================
@@ -8525,13 +8705,15 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
+                  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
                   if (!isDragOverField) setIsDragOverField(true);
                 }}
                 onDragLeave={() => setIsDragOverField(false)}
                 onDrop={(e) => {
                   e.preventDefault();
-                  setIsDragOverField(false);
-                  const cardId = e.dataTransfer.getData('text/plain');
+                  e.stopPropagation();
+                  const cardId = readDraggedCardId(e);
+                  resetDragUiState();
                   if (cardId) {
                     if (cardId.startsWith('legend:')) {
                       const legId = cardId.replace(/^legend:/, '');
@@ -8611,8 +8793,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         onDrop={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
-                          const draggedCardId = e.dataTransfer.getData('text/plain');
-                          if (draggedCardId) {
+                          const draggedCardId = readDraggedCardId(e);
+                          resetDragUiState();
+                          if (draggedCardId && !draggedCardId.startsWith('legend:')) {
                             handlePlayCard(draggedCardId, unit.instanceId);
                           }
                         }}
@@ -9412,10 +9595,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                         {/* Carta de Leyenda */}
                         <div
                           data-arrow-anchor={leg.instanceId}
-                          draggable={Boolean(leg.isFaceUp && canDeploy && !leg.isOnField && !leg.isRemovedFromGame)}
+                          draggable={Boolean(leg.isFaceUp && canDeploy && !leg.isOnField && !leg.isRemovedFromGame && !hasBlockingChoicePrompt())}
                           onDragStart={(e) => {
-                            e.dataTransfer.setData('text/plain', `legend:${leg.instanceId}`);
+                            const payload = `legend:${leg.instanceId}`;
+                            draggingHandCardIdRef.current = payload;
+                            try {
+                              e.dataTransfer.effectAllowed = 'move';
+                              e.dataTransfer.setData('text/plain', payload);
+                            } catch {}
                           }}
+                          onDragEnd={() => resetDragUiState()}
                           onMouseEnter={() => {
                             if (leg.isFaceUp) {
                               setHoveredCard(leg);
@@ -9437,8 +9626,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                           onDrop={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
-                            const draggedCardId = e.dataTransfer.getData('text/plain');
-                            if (draggedCardId) {
+                            const draggedCardId = readDraggedCardId(e);
+                            resetDragUiState();
+                            if (draggedCardId && !draggedCardId.startsWith('legend:')) {
                               handlePlayCard(draggedCardId, leg.instanceId);
                             }
                           }}
@@ -9660,14 +9850,17 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
+                    e.stopPropagation();
+                    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
                     if (!isDragOverEddies) setIsDragOverEddies(true);
                   }}
                   onDragLeave={() => setIsDragOverEddies(false)}
                   onDrop={(e) => {
                     e.preventDefault();
-                    setIsDragOverEddies(false);
-                    const cardId = e.dataTransfer.getData('text/plain');
-                    if (cardId) handleSellCard(cardId);
+                    e.stopPropagation();
+                    const cardId = readDraggedCardId(e);
+                    resetDragUiState();
+                    if (cardId && !cardId.startsWith('legend:')) handleSellCard(cardId);
                   }}
                   className={`flex-1 lg:flex-none rounded-2xl lg:rounded-none border lg:border-0 transition-all relative flex items-center gap-2 lg:gap-2.5 p-2 lg:p-0 overflow-visible ${
                     isDragOverEddies
@@ -9906,10 +10099,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
            ===================================================================== */}
         <footer className="relative z-30 shrink-0 bg-transparent font-mono overflow-visible pb-[max(0.15rem,env(safe-area-inset-bottom))]">
           <div className="w-full px-1.5 sm:px-4 pt-0 pb-0.5 lg:pb-1">
-          {/* Barra Compacta Flotante sobre la Mano:
-              - En móvil/tablet sin carta seleccionada: pill ligera de Eddies + botón TERMINAR TURNO / PASS sin robar ancho a la mano
-              - Al seleccionar una carta (todos los dispositivos): píldora limpia de acciones (JUGAR / VENDER / HD) */}
-          <div className={`flex flex-wrap items-center justify-between lg:justify-center gap-1.5 text-xs mb-0.5 px-1 ${selectedHandCard ? '' : 'lg:hidden'}`}>
+          {/* Barra Compacta Flotante sobre la Mano (z-[90] por encima de cualquier carta en abanico para que NUNCA se tapen los botones) */}
+          <div className={`relative z-[90] flex flex-wrap items-center justify-between lg:justify-center gap-1.5 text-xs mb-2.5 sm:mb-3 px-1 pointer-events-auto ${selectedHandCard ? '' : 'lg:hidden'}`}>
             {!selectedHandCard && (
               <div className="flex lg:hidden items-center justify-between gap-2 w-full">
                 <div className="flex items-center gap-1.5 bg-[#070a10]/85 border border-[#0dfceb]/35 backdrop-blur-md px-2 py-1 rounded">
@@ -9940,8 +10131,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
 
                 <button
                   type="button"
-                  disabled={!isMyTurn && !inMyReactionWindow}
+                  disabled={(!isMyTurn && !inMyReactionWindow) || hasBlockingChoicePrompt()}
                   onClick={() => {
+                    if (guardBlockingPrompt()) return;
                     if (inMyReactionWindow) {
                       handleResolveReactionCombat();
                       return;
@@ -9980,7 +10172,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             )}
 
             {selectedHandCard && (
-              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full lg:w-auto bg-[#070a10]/92 lg:bg-transparent border border-[#FCEE0A]/45 lg:border-0 backdrop-blur-md lg:backdrop-blur-none px-2 py-1 lg:p-0 rounded">
+              <div className="relative z-[90] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full lg:w-auto bg-[#070b14]/96 border border-[#FCEE0A]/65 backdrop-blur-md px-2.5 sm:px-3.5 py-1.5 rounded-md shadow-[0_8px_28px_rgba(0,0,0,0.92)]">
                 <span className="text-[#FCEE0A] font-bold text-[11px] sm:text-xs truncate max-w-[160px] sm:max-w-[200px]">
                   {selectedHandCard.name} ({selectedHandCard.parsedCost} €$)
                 </span>
@@ -10024,8 +10216,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   return (
                     <button
                       type="button"
-                      disabled={!canPlayInWindow || (isGear && canAfford && !hasAnyGearTarget)}
+                      disabled={hasBlockingChoicePrompt() || !canPlayInWindow || (isGear && canAfford && !hasAnyGearTarget)}
                       onClick={() => {
+                        if (guardBlockingPrompt()) return;
                         if (!canPlayInWindow) return;
                         if (!canAfford) {
                           setHolocall({
@@ -10068,16 +10261,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                   type="button"
                   onDragOver={(e) => {
                     e.preventDefault();
+                    e.stopPropagation();
                     setIsDragOverEddies(true);
                   }}
                   onDragLeave={() => setIsDragOverEddies(false)}
                   onDrop={(e) => {
                     e.preventDefault();
-                    setIsDragOverEddies(false);
-                    const cardId = e.dataTransfer.getData('text/plain');
-                    if (cardId) handleSellCard(cardId);
+                    e.stopPropagation();
+                    const cardId = readDraggedCardId(e);
+                    resetDragUiState();
+                    if (cardId && !cardId.startsWith('legend:')) handleSellCard(cardId);
                   }}
-                  disabled={!isMyTurn || p.hasSoldThisTurn || !isCardVendible(selectedHandCard)}
+                  disabled={hasBlockingChoicePrompt() || !isMyTurn || p.hasSoldThisTurn || !isCardVendible(selectedHandCard)}
                   onClick={() => {
                     handleSellCard(selectedHandCard.instanceId);
                   }}
@@ -10212,26 +10407,22 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                 const hoverSpreadX =
                   activeFocusIdx !== null && cardIdx > activeFocusIdx ? hoverSpreadAmount : 0;
 
+                const canDragThisCard = Boolean(
+                  !hasBlockingChoicePrompt() &&
+                  (isMyTurn || isPlayableReactionQuick)
+                );
+
                 return (
                   <motion.div
                     key={card.instanceId}
-                    draggable={isMyTurn || isPlayableReactionQuick}
-                    onDragStart={(e) => {
-                      if (card.isJustDrawn) {
-                        delete card.isJustDrawn;
-                        delete card.justDrawnKind;
-                      }
-                      e.dataTransfer.setData('text/plain', card.instanceId);
-                      setSelectedHandCard(card);
-                    }}
                     animate={{
                       rotate: isSelected ? 0 : fanAngle,
                       x: hoverSpreadX,
-                      y: isSelected ? -26 : fanArcY,
-                      scale: isSelected ? 1.15 : 1,
+                      y: isSelected ? -12 : fanArcY,
+                      scale: isSelected ? 1.1 : 1,
                       marginLeft: cardIdx === 0 ? 0 : dynamicOverlapPx
                     }}
-                    whileHover={isDesk ? { rotate: 0, x: 0, y: -30, scale: 1.18, zIndex: 60 } : undefined}
+                    whileHover={isDesk ? { rotate: 0, x: 0, y: -16, scale: 1.12, zIndex: 45 } : undefined}
                     whileTap={{ scale: 0.97 }}
                     transition={{ type: 'spring', stiffness: 320, damping: 26 }}
                     onMouseEnter={() => {
@@ -10265,9 +10456,9 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                     style={{
                       clipPath: CYBER_CARD_CLIP,
                       transformOrigin: 'bottom center',
-                      zIndex: isSelected ? 55 : cardIdx + 1
+                      zIndex: isSelected ? 40 : cardIdx + 1
                     }}
-                    className={`w-[76px] sm:w-[86px] md:w-24 lg:w-24 xl:w-28 h-[106px] sm:h-[120px] md:h-34 lg:h-34 xl:h-39 bg-black rounded-md border cursor-grab active:cursor-grabbing shrink-0 relative shadow-2xl overflow-hidden ${
+                    className={`w-[76px] sm:w-[86px] md:w-24 lg:w-24 xl:w-28 h-[106px] sm:h-[120px] md:h-34 lg:h-34 xl:h-39 bg-black rounded-md border ${canDragThisCard ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} shrink-0 relative shadow-2xl overflow-hidden ${
                       isSelected
                         ? 'border-2 border-[#FCEE0A] shadow-[0_0_28px_rgba(252,238,10,0.9)]'
                         : isExtraDraw
@@ -10282,29 +10473,54 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
                           : 'border-2 border-[#FCEE0A] shadow-[0_0_16px_rgba(252,238,10,0.45)] hover:border-white'
                         : 'border-gray-800 opacity-75'
                     }`}
-                    title="Arrastra esta carta al campo para jugarla, o haz clic para seleccionarla (mantén pulsado para Zoom HD)"
+                    title="Arrastra esta carta al campo para jugarla (Unidades, Programas y Gears) o a Eddies para venderla, o haz clic para seleccionarla"
                   >
+                    {/* Wrapper nativo HTML5 drag-and-drop (separado de motion.div para evitar conflictos con Framer Motion y permitir arrastrar Programas, Unidades y Gears) */}
+                    <div
+                      draggable={canDragThisCard}
+                      onDragStart={(e) => {
+                        if (!canDragThisCard) {
+                          e.preventDefault();
+                          return;
+                        }
+                        if (card.isJustDrawn) {
+                          delete card.isJustDrawn;
+                          delete card.justDrawnKind;
+                        }
+                        draggingHandCardIdRef.current = card.instanceId;
+                        try {
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', card.instanceId);
+                        } catch {}
+                        setSelectedHandCard(card);
+                      }}
+                      onDragEnd={() => {
+                        resetDragUiState();
+                      }}
+                      className="w-full h-full relative"
+                    >
                     <img
                       src={card.image}
                       alt={card.name}
-                      className="w-full h-full object-cover object-center"
+                      draggable={false}
+                      className="w-full h-full object-cover object-center pointer-events-none select-none"
                     />
 
                     {/* Badge destacado de carta recién robada (Turno en Cian vs Extra en Magenta) o Quick jugable en Fase de Reacción */}
                     {isPlayableReactionQuick ? (
-                      <div className="absolute top-0 inset-x-0 bg-[#0dfceb] text-[#070a10] text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_10px_#0dfceb]">
+                      <div className="absolute top-0 inset-x-0 bg-[#0dfceb] text-[#070a10] text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_10px_#0dfceb] pointer-events-none">
                         ⚡ QUICK ({handEffCost}€$)
                       </div>
                     ) : isExtraDraw ? (
-                      <div className="absolute top-0 inset-x-0 bg-[#d946ef] text-white text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_12px_#e879f9] animate-bounce">
+                      <div className="absolute top-0 inset-x-0 bg-[#d946ef] text-white text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_12px_#e879f9] animate-bounce pointer-events-none">
                         ✨ EXTRA
                       </div>
                     ) : isTurnDraw ? (
-                      <div className="absolute top-0 inset-x-0 bg-[#0dfceb] text-[#070a10] text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_10px_#0dfceb] animate-bounce">
+                      <div className="absolute top-0 inset-x-0 bg-[#0dfceb] text-[#070a10] text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-center py-0.5 z-20 shadow-[0_0_10px_#0dfceb] animate-bounce pointer-events-none">
                         📥 TURNO
                       </div>
                     ) : null}
-
+                    </div>
                   </motion.div>
                 );
                 });
@@ -10350,7 +10566,17 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           )}
           hasPendingReaction={inMyReactionWindow}
           hasBlockerAssigned={Boolean(gameState?.pendingReaction?.blockerUnitId)}
-          canUndo={Boolean(!gameState?.isPvp && history.length > 0 && !gameState?.isGameOver && (isMyTurn || inMyReactionWindow))}
+          canUndo={Boolean(
+            history.length > 0 &&
+            !gameState?.isGameOver &&
+            !gameState?.isSpectator &&
+            (!gameState?.isPvp || hasPvpAuthority) &&
+            (isMyTurn ||
+              inMyReactionWindow ||
+              isLocalSeatPromptOwner(gameState?.pendingTargetSelection, gameState) ||
+              isLocalSeatPromptOwner(gameState?.pendingCardChoice, gameState) ||
+              isLocalSeatPromptOwner(gameState?.pendingModalChoice, gameState))
+          )}
           onUndo={handleUndo}
           targetGigInfo={
             isInlineBoardTargeting || pendingGearEquip || pendingManualPayment
@@ -10391,6 +10617,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               : null
           }
           onPrimaryAction={() => {
+            if (guardBlockingPrompt()) return;
             if (inMyReactionWindow) {
               handleResolveReactionCombat();
               return;
@@ -10484,7 +10711,17 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             setBotStepPauseEnabled(next);
             botStepPauseEnabledRef.current = next;
           }}
-          canUndo={Boolean(!gameState?.isPvp && history.length > 0 && !gameState?.isGameOver && (isMyTurn || inMyReactionWindow))}
+          canUndo={Boolean(
+            history.length > 0 &&
+            !gameState?.isGameOver &&
+            !gameState?.isSpectator &&
+            (!gameState?.isPvp || hasPvpAuthority) &&
+            (isMyTurn ||
+              inMyReactionWindow ||
+              isLocalSeatPromptOwner(gameState?.pendingTargetSelection, gameState) ||
+              isLocalSeatPromptOwner(gameState?.pendingCardChoice, gameState) ||
+              isLocalSeatPromptOwner(gameState?.pendingModalChoice, gameState))
+          )}
           onUndo={handleUndo}
           canConcede={Boolean(gameState && !gameState.isGameOver && !gameState.isSpectator && (!isPvpMode || pvpRoom?.status === 'PLAYING'))}
           onConcede={handleConcedeMatch}
@@ -10651,6 +10888,65 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         );
       })()}
 
+      {/* NOTIFICACIÓN DESTACADA DE ELECCIÓN DE PRIMER TURNO EN PVP ONLINE */}
+      {isPvpMode && pvpStarterBanner && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[88] w-[92vw] max-w-xl pointer-events-none font-mono select-none">
+          {(() => {
+            const iGoFirst = !isPvpSpectator && pvpStarterBanner.starterSeat === pvpSeat;
+            const accent = iGoFirst ? '#0dfceb' : '#FCEE0A';
+            return (
+              <motion.div
+                key={pvpStarterBanner.id}
+                initial={{ opacity: 0, y: -24, scale: 0.92 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -16 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                style={{
+                  clipPath: CYBER_CLIP,
+                  borderColor: accent,
+                  boxShadow: `0 0 42px ${accent}66, 0 16px 40px rgba(0,0,0,0.9)`
+                }}
+                className="pointer-events-auto bg-[#070b14]/97 backdrop-blur-md border-2 px-4 py-3 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 flex-1 text-left">
+                  <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                    <span
+                      className="px-2 py-0.5 rounded-sm text-[10px] font-black uppercase tracking-widest text-black"
+                      style={{ backgroundColor: accent }}
+                    >
+                      🎲 ORDEN DE SALIDA DECIDIDO
+                    </span>
+                    <span className="text-[10px] text-gray-400 uppercase font-bold">
+                      {pvpStarterBanner.context === 'BO3'
+                        ? `PARTIDA ${pvpStarterBanner.gameNumber}/3`
+                        : 'INICIO DE PARTIDA'}
+                    </span>
+                  </div>
+                  <div className="text-sm sm:text-base font-black text-white uppercase tracking-wide">
+                    {isPvpSpectator
+                      ? `⚡ SALE PRIMERO: ${pvpStarterBanner.starterName}`
+                      : iGoFirst
+                      ? '⚡ ¡TÚ SALES PRIMERO EN ESTA PARTIDA!'
+                      : `🛡️ ${pvpStarterBanner.starterName} SALE PRIMERO`}
+                  </div>
+                  <p className="text-[11px] text-gray-300 font-sans mt-0.5">
+                    <strong className="text-[#FCEE0A]">{pvpStarterBanner.chosenByName}</strong> ha elegido quién juega el Turno 1.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPvpStarterBanner(null)}
+                  className="text-gray-400 hover:text-white text-sm font-black px-2 py-1 cursor-pointer shrink-0"
+                  title="Cerrar aviso"
+                >
+                  ✕
+                </button>
+              </motion.div>
+            );
+          })()}
+        </div>
+      )}
+
       {/* OVERLAY PVP FASE D20 (SINCRONIZADO ENTRE AMBOS JUGADORES Y ESPECTADORES) */}
       {isPvpMode && pvpRoom?.status === 'D20' && pvpRoom?.d20 && (
         <div className="fixed inset-0 z-[65] bg-[#050810]/94 backdrop-blur-md flex items-center justify-center p-4 font-mono select-none">
@@ -10714,6 +11010,56 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               </h2>
             </div>
 
+            {(() => {
+              const starterSeatNow =
+                pvpRoom?.starterAnnouncement?.starterSeat ||
+                pvpRoom?.d20?.chosenStarter ||
+                pvpRoom?.series?.nextStarter ||
+                pvpRoom?.canonicalState?.activePlayer ||
+                null;
+              if (!starterSeatNow) return null;
+              const iGoFirst = !isPvpSpectator && starterSeatNow === pvpSeat;
+              const starterNameNow =
+                pvpRoom?.starterAnnouncement?.starterName ||
+                pvpRoom?.players?.[starterSeatNow]?.name ||
+                starterSeatNow.toUpperCase();
+              const chooserNameNow = pvpRoom?.starterAnnouncement?.chosenByName || null;
+              return (
+                <div
+                  style={{ clipPath: CYBER_CLIP }}
+                  className={`mx-auto max-w-2xl px-4 py-3 border-2 shadow-2xl flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 ${
+                    iGoFirst
+                      ? 'bg-[#0dfceb]/15 border-[#0dfceb] shadow-[0_0_32px_rgba(13,252,235,0.4)]'
+                      : 'bg-[#FF003C]/15 border-[#FF003C] shadow-[0_0_32px_rgba(255,0,60,0.35)]'
+                  }`}
+                >
+                  <span
+                    className={`px-2.5 py-1 rounded-sm text-[11px] font-black uppercase tracking-widest shrink-0 ${
+                      iGoFirst ? 'bg-[#0dfceb] text-black' : 'bg-[#FF003C] text-white'
+                    }`}
+                  >
+                    {isPvpSpectator
+                      ? `⚡ SALE PRIMERO: ${starterNameNow}`
+                      : iGoFirst
+                      ? '⚡ ¡SALES TÚ PRIMERO!'
+                      : `🛡️ SALE PRIMERO: ${starterNameNow}`}
+                  </span>
+                  <span className="text-xs text-gray-100 font-sans text-center sm:text-left">
+                    {chooserNameNow && (
+                      <>
+                        <strong className="text-[#FCEE0A]">{chooserNameNow}</strong> ha elegido el orden de salida.{' '}
+                      </>
+                    )}
+                    {isPvpSpectator
+                      ? `${starterNameNow} jugará el Turno 1 con sus 2 Leyendas izquierdas giradas.`
+                      : iGoFirst
+                      ? 'Empezarás el Turno 1 (tus 2 Leyendas izquierdas comienzan giradas).'
+                      : 'Jugarás en segundo lugar (todas tus Leyendas comienzan listas).'}
+                  </span>
+                </div>
+              );
+            })()}
+
             {isPvpSpectator ? (
               <p className="text-xs text-gray-300">
                 👁️ Los jugadores están decidiendo si conservan su mano inicial o hacen Mulligan...
@@ -10768,6 +11114,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
           mySeat={pvpSeat}
           allCards={initialCards}
           onSubmitSideboard={(updatedDeck) => submitPvpSideboard(pvpRoomCode, pvpSeat, updatedDeck, initialCards)}
+          onCancelSideboardReady={() => cancelPvpSideboardReady(pvpRoomCode, pvpSeat)}
           onSubmitStarter={(starterSeat) => submitPvpNextGameStarter(pvpRoomCode, pvpSeat, starterSeat, initialCards)}
           onInspectCard={(c) => setInspectedCard(c)}
           onLeaveSeries={() => {
@@ -12141,11 +12488,17 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
               showcase={activeCardShowcase}
               holdUntilResolved={Boolean(
                 activeCardShowcase &&
-                activeCardShowcase.ownerSide === 'player' &&
                 (gameState?.pendingTargetSelection || gameState?.pendingCardChoice || gameState?.pendingModalChoice)
               )}
+              onInspectCard={(cardObj) => {
+                if (!cardObj) return;
+                const full =
+                  (initialCards || []).find((c) => c.id && cardObj.id && String(c.id).toUpperCase() === String(cardObj.id).toUpperCase()) ||
+                  cardObj;
+                setInspectedCard(full);
+              }}
               onComplete={(id) => {
-                setActiveCardShowcase((cur) => (cur?.showcaseId === id ? null : cur));
+                completeCardShowcase(id);
               }}
             />
             <CyberAttackArrowOverlay

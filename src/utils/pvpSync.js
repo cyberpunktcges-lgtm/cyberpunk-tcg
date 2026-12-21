@@ -74,6 +74,45 @@ function cloneJson(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
+/**
+ * Redacta cualquier fuga de nombres de cartas robadas o añadidas a mano en PvP Online,
+ * manteniendo SIEMPRE intactos los robos de dados de Gig (D4–D20 y su Valor) y jugadas públicas.
+ */
+export function sanitizeActionLogLineForPvp(entry) {
+  if (typeof entry !== 'string' || !entry) return entry;
+  // NUNCA tocar líneas de robo / intercambio / ajuste de dados de Gig
+  if (/ROBO DE GIGS|ROBA\s+\d+\s+Gig|Robo extra|roba el Gig|Intercambió .*Gig|Arrebatas el Gig|FASE 4:/i.test(entry)) {
+    return entry;
+  }
+  let out = entry;
+  // 1) "Robaste 2 cartas: Carta A, Carta B." / "roba 1 carta(s): Carta A." / "robó 2 cartas: Carta A, Carta B."
+  out = out.replace(
+    /(\b(?:roba|robas|robaste|robó)\s+\d+\s+carta(?:\(s\)|s)?(?:\s+de\s+tu\s+mazo)?)\s*:\s*[^.]+\.?/gi,
+    '$1.'
+  );
+  // 2) 'Robas "Carta A".' / 'robaste "Carta A".'
+  out = out.replace(
+    /\b(robas|robaste|roba)\s+"[^"]+"\.?/gi,
+    'roba 1 carta.'
+  );
+  // 3) 'Seleccionaste "Carta A, Carta B" y se añadió a tu mano.' -> oculto
+  out = out.replace(
+    /Seleccionaste\s+"[^"]+"\s+y\s+se\s+añadió\s+a\s+tu\s+mano\.?/gi,
+    'Añadió carta(s) a su mano.'
+  );
+  // 4) 'Añades "Carta A" de tu Basura a tu mano.' -> oculto
+  out = out.replace(
+    /Añades\s+"[^"]+"\s+de\s+tu\s+Basura\s+a\s+tu\s+mano\.?/gi,
+    'Recuperó 1 carta de su Basura a su mano.'
+  );
+  return out;
+}
+
+function sanitizeActionLogListForPvp(list) {
+  if (!Array.isArray(list)) return list;
+  return list.map(sanitizeActionLogLineForPvp);
+}
+
 function mapSideInternalKeys(side, mapKeyFn) {
   if (!side || typeof side !== 'object') return side;
   if (Array.isArray(side.gigs)) {
@@ -234,6 +273,9 @@ export function projectStateForSeat(canonicalState, mySeat = 'p1') {
   s.isPvp = true;
   s.pvpSeat = mySeat;
   s.isSpectator = mySeat === 'spectator';
+  if (Array.isArray(s.actionLog)) {
+    s.actionLog = sanitizeActionLogListForPvp(s.actionLog);
+  }
 
   return s;
 }
@@ -299,9 +341,9 @@ export function unprojectStateFromSeat(localState, mySeat = 'p1') {
 
   mapPendingFields(s, mapFn, mySeat);
 
-  // Recortar actionLog para mantener ligero el documento Firestore
-  if (Array.isArray(s.actionLog) && s.actionLog.length > 140) {
-    s.actionLog = s.actionLog.slice(0, 140);
+  // Recortar y sanear actionLog para mantener ligero el documento Firestore y sin fugas de cartas robadas
+  if (Array.isArray(s.actionLog)) {
+    s.actionLog = sanitizeActionLogListForPvp(s.actionLog.slice(0, 140));
   }
 
   // Limpiar propiedades puramente de UI local

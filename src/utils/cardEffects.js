@@ -3779,8 +3779,12 @@ export function executeCombatWinTrigger(state, winnerPlayerKey, winningUnit, def
       const opp = state[oppKey];
       if (opp.gigs && opp.gigs.length > 0) {
         const [stolen] = opp.gigs.splice(0, 1);
+        const origOwner = stolen.originalOwner || stolen.rolledBy || null;
+        stolen.stolenFrom = origOwner && origOwner === winnerPlayerKey ? null : oppKey;
         p.gigs.push(stolen);
-        state.actionLog.unshift(`🔥 [Appetite for Destruction] ¡Victoria por 3+ de fuerza! Roba el Gig ${stolen.die.toUpperCase()}.`);
+        state.actionLog.unshift(
+          `💎 [Appetite for Destruction] ¡Victoria por 3+ de fuerza! ${p.name} roba el Gig ${String(stolen.die || '').toUpperCase()} (Valor: ${stolen.value}) de ${opp.name}.`
+        );
       }
     }
   }

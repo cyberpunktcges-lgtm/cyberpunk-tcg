@@ -47,6 +47,7 @@ export default function CyberPvpSideboardModal({
   mySeat,
   allCards = [],
   onSubmitSideboard,
+  onCancelSideboardReady,
   onSubmitStarter,
   onInspectCard,
   onLeaveSeries
@@ -181,6 +182,19 @@ export default function CyberPvpSideboardModal({
     }
   };
 
+  const handleCancelSideboardConfirm = async () => {
+    if (!isSideboardConfirmed || busy || !onCancelSideboardReady) return;
+    setBusy(true);
+    setErrorMsg('');
+    try {
+      await onCancelSideboardReady();
+    } catch (err) {
+      setErrorMsg(err?.message || 'No se pudo cancelar la confirmación del banquillo.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handlePickStarter = async (starterSeat) => {
     if (!iChooseStarter || starterChosen || busy) return;
     setBusy(true);
@@ -274,17 +288,40 @@ export default function CyberPvpSideboardModal({
               </div>
             )
           ) : (
-            <div className="text-xs text-gray-300 flex items-center gap-2">
+            <div className="w-full text-xs text-gray-300 flex items-center gap-2">
               {starterChosen ? (
-                <>
-                  <Check className="w-4 h-4 text-[#00FF9C]" />
-                  <span>
-                    <strong className="text-[#FCEE0A]">{starterChooserName}</strong> decidió que salga primero:{' '}
-                    <strong className="text-[#0dfceb]">
-                      {room?.players?.[series.nextStarter]?.name || series.nextStarter}
-                    </strong>
+                <div
+                  className={`w-full px-3.5 py-2.5 rounded-md border-2 flex flex-wrap items-center justify-between gap-2 shadow-lg ${
+                    series.nextStarter === mySeat
+                      ? 'bg-[#0dfceb]/15 border-[#0dfceb] shadow-[0_0_24px_rgba(13,252,235,0.35)]'
+                      : 'bg-[#FF003C]/15 border-[#FF003C] shadow-[0_0_24px_rgba(255,0,60,0.3)]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`px-2 py-0.5 rounded-sm text-[10px] font-black uppercase tracking-widest ${
+                        series.nextStarter === mySeat
+                          ? 'bg-[#0dfceb] text-black'
+                          : 'bg-[#FF003C] text-white'
+                      }`}
+                    >
+                      {series.nextStarter === mySeat ? '⚡ SALES TÚ PRIMERO' : '🛡️ SALE EL RIVAL'}
+                    </span>
+                    <span className="text-xs sm:text-sm font-black text-white uppercase">
+                      <strong className="text-[#FCEE0A]">{starterChooserName}</strong> ha elegido que empiece:{' '}
+                      <strong className={series.nextStarter === mySeat ? 'text-[#0dfceb]' : 'text-[#FF003C]'}>
+                        {series.nextStarter === mySeat
+                          ? 'TÚ (TURNO 1)'
+                          : room?.players?.[series.nextStarter]?.name || 'EL RIVAL'}
+                      </strong>
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-gray-200 font-sans">
+                    {series.nextStarter === mySeat
+                      ? 'Tus 2 Leyendas izquierdas comenzarán giradas en Turno 1.'
+                      : 'Jugarás en segundo lugar (todas tus Leyendas listas).'}
                   </span>
-                </>
+                </div>
               ) : (
                 <>
                   <span className="w-2 h-2 rounded-full bg-[#FCEE0A] animate-ping" />
@@ -531,6 +568,18 @@ export default function CyberPvpSideboardModal({
                 className="px-3 py-2 rounded bg-[#190a11] hover:bg-[#FF003C] border border-[#FF003C]/60 text-[#FF003C] hover:text-white text-[10px] font-black uppercase cursor-pointer transition-colors"
               >
                 🏳️ ABANDONAR SERIE
+              </button>
+            )}
+            {!isSpectator && isSideboardConfirmed && onCancelSideboardReady && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleCancelSideboardConfirm}
+                style={{ clipPath: CYBER_BTN }}
+                className="px-4 py-2.5 bg-[#1b1408] hover:bg-[#FCEE0A] border border-[#FCEE0A]/80 text-[#FCEE0A] hover:text-black text-xs font-black uppercase tracking-wider cursor-pointer transition-colors disabled:opacity-40"
+                title="Cancelar confirmación para seguir modificando tu banquillo"
+              >
+                ↩ CANCELAR CONFIRMACIÓN
               </button>
             )}
             {!isSpectator && (

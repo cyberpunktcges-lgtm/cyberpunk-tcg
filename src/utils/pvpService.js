@@ -605,6 +605,8 @@ export async function submitPvpStarterChoice(roomCode, seat, starterSeat, allCar
     }
 
     const chosen = starterSeat === 'p2' ? 'p2' : 'p1';
+    const starterName = data.players?.[chosen]?.name || chosen.toUpperCase();
+    const chosenByName = data.players?.[seat]?.name || seat.toUpperCase();
     const canonicalState = createCanonicalPvpInitialState({
       roomCode: data.roomCode,
       p1: data.players.p1,
@@ -617,6 +619,16 @@ export async function submitPvpStarterChoice(roomCode, seat, starterSeat, allCar
     tx.update(ref, {
       status: 'MULLIGAN',
       'd20.chosenStarter': chosen,
+      starterAnnouncement: {
+        id: `starter_${now}`,
+        starterSeat: chosen,
+        starterName,
+        chosenBySeat: seat,
+        chosenByName,
+        context: 'D20',
+        gameNumber: Number(data.series?.currentGame || 1),
+        timestamp: now
+      },
       'players.p1.mulliganChoice': 'PENDING',
       'players.p2.mulliganChoice': 'PENDING',
       canonicalState,
@@ -1066,6 +1078,32 @@ export async function submitPvpSideboard(roomCode, seat, updatedDeckSnapshot, al
 }
 
 /**
+ * Permite cancelar la confirmación del banquillo antes de que ambos jugadores queden listos,
+ * para poder seguir editando los cambios si se pulsó por error.
+ */
+export async function cancelPvpSideboardReady(roomCode, seat) {
+  if (seat !== 'p1' && seat !== 'p2') return;
+  const ref = doc(db, ROOMS_COL, normalizeRoomCode(roomCode));
+  const now = Date.now();
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Sala no encontrada.');
+    const data = snap.data();
+    if (data.status !== 'SIDEBOARD') return;
+    if (!data.players?.[seat]?.sideboardReady) return;
+
+    tx.update(ref, {
+      [`players.${seat}.sideboardReady`]: false,
+      [`players.${seat}.lastSeenAt`]: now,
+      version: (data.version || 1) + 1,
+      updatedAtMs: now,
+      updatedAt: serverTimestamp()
+    });
+  });
+}
+
+/**
  * Permite al perdedor de la partida anterior en BO3 elegir quién sale primero en la siguiente partida.
  * Si ambos jugadores ya confirmaron su banquillo, arranca la siguiente partida en fase MULLIGAN al instante.
  */
@@ -1084,6 +1122,19 @@ export async function submitPvpNextGameStarter(roomCode, seat, starterSeat, allC
       throw new Error('Solo el perdedor de la partida anterior elige quién sale primero.');
     }
 
+    const starterName = data.players?.[chosen]?.name || chosen.toUpperCase();
+    const chosenByName = data.players?.[seat]?.name || seat.toUpperCase();
+    const starterAnnouncement = {
+      id: `starter_${now}`,
+      starterSeat: chosen,
+      starterName,
+      chosenBySeat: seat,
+      chosenByName,
+      context: 'BO3',
+      gameNumber: Number(data.series?.currentGame || 2),
+      timestamp: now
+    };
+
     const bothSideboardReady = Boolean(data.players?.p1?.sideboardReady && data.players?.p2?.sideboardReady);
     if (bothSideboardReady) {
       const canonicalState = createCanonicalPvpInitialState({
@@ -1097,6 +1148,7 @@ export async function submitPvpNextGameStarter(roomCode, seat, starterSeat, allC
       tx.update(ref, {
         status: 'MULLIGAN',
         'series.nextStarter': chosen,
+        starterAnnouncement,
         'players.p1.mulliganChoice': 'PENDING',
         'players.p2.mulliganChoice': 'PENDING',
         canonicalState,
@@ -1108,6 +1160,7 @@ export async function submitPvpNextGameStarter(roomCode, seat, starterSeat, allC
     } else {
       tx.update(ref, {
         'series.nextStarter': chosen,
+        starterAnnouncement,
         [`players.${seat}.lastSeenAt`]: now,
         version: (data.version || 1) + 1,
         updatedAtMs: now,

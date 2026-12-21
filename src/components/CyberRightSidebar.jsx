@@ -39,6 +39,12 @@ function classifyLogEntry(entry = '') {
   if (s.includes('TURNO') || s.includes('═══') || s.includes('FASE DE INICIO')) {
     return { kind: 'turn', color: '#FCEE0A', icon: '↻' };
   }
+  if (
+    s.includes('FASE 4: ROBO DE GIGS') ||
+    /ROBA\s+\d+\s+Gig|Robo extra|roba el Gig|Arrebatas el Gig|roba además tu Gig/i.test(s)
+  ) {
+    return { kind: 'gig_steal', color: '#c084fc', icon: '💎' };
+  }
   if (s.startsWith('📥') || s.includes('roba 1 carta de su mazo')) {
     return { kind: 'draw_turn', color: '#0dfceb', icon: '📥' };
   }
@@ -628,7 +634,9 @@ export default function CyberRightSidebar({
                     <div
                       key={idx}
                       className={`px-2.5 py-1.5 rounded border text-[11px] leading-snug flex items-start gap-2 transition-colors ${
-                        meta.kind === 'draw_extra'
+                        meta.kind === 'gig_steal'
+                          ? 'bg-[#c084fc]/[0.14] border-[#c084fc]/55 border-l-2 border-l-[#c084fc] text-[#f3e8ff] font-semibold'
+                          : meta.kind === 'draw_extra'
                           ? 'bg-[#e879f9]/[0.09] border-[#e879f9]/35 border-l-2 border-l-[#e879f9] text-[#f5d0fe]'
                           : meta.kind === 'draw_turn'
                           ? 'bg-[#0dfceb]/[0.07] border-[#0dfceb]/25 border-l-2 border-l-[#0dfceb] text-[#cffafe]'
