@@ -56,7 +56,10 @@ import {
   findBotLethalPlan,
   chooseBestActionFromCurvePlan,
   detectBotArchetypePlaybook,
-  chooseBestAttackObjectiveForUnit
+  chooseBestAttackObjectiveForUnit,
+  planBotTurnBeamSearch,
+  shouldBotAttackBeforeDeploying,
+  planCoordinatedBotAttackOrder
 } from './botTactics.js';
 
 // =========================================================================
@@ -286,130 +289,178 @@ function evaluateProgramScore(card, bot, player, gameState) {
   }
 
   // --- EXCEPCIÓN DE ALTA PRIORIDAD 1: ROBO / VENTAJA DE CARTAS ---
-  if (cid === 'CP-129') return (bot.deck?.length || 0) >= 2 ? 70 : 0; // Three Mouths, One Desire
-  if (cid === 'CP-037') return (bot.deck?.length || 0) >= 2 ? 66 : 0; // Fool on the Hill
-  if (cid === 'CP-006') return (bot.deck?.length || 0) >= 3 ? 64 : 0; // All Is Lost (Trash 3, add Unit)
-  if (cid === 'CP-127') return (bot.deck?.length || 0) >= 4 ? 62 : 0; // The Heist (Trash 4, add Gear)
-  if (cid === 'CP-085') return (bot.deck?.length || 0) >= 2 ? 72 : 0; // Nocturne Op55N1 (Draw 2)
+  if (cid === 'CP-129') {
+    // Three Mouths, One Desire: aún más fuerte si tenemos min-Gigs (añade 2–3 cartas!)
+    if ((bot.deck?.length || 0) < 2) return 0;
+    const minGigs = myGigs.filter((g) => Number(g.value) === 1).length;
+    return 74 + Math.min(2, minGigs) * 14;
+  }
+  if (cid === 'CP-037') return (bot.deck?.length || 0) >= 2 ? 70 : 0; // Fool on the Hill
+  if (cid === 'CP-006') return (bot.deck?.length || 0) >= 3 ? 66 : 0; // All Is Lost (Trash 3, add Unit)
+  if (cid === 'CP-127') return (bot.deck?.length || 0) >= 4 ? 64 : 0; // The Heist (Trash 4, add Gear)
+  if (cid === 'CP-085') {
+    // Nocturne Op55N1: Draw 2 o congelar amenaza letal
+    return (bot.deck?.length || 0) >= 2 || oppUnits.some((u) => (u.currentPower || 0) >= 6) ? 78 : 0;
+  }
   if (cid === 'CP-014') {
     // Bootleg Black Sapphire: vender top + robar 2 si tienes Gig par e impar
     const hasEven = myGigs.some((g) => Number(g.value) % 2 === 0);
     const hasOdd = myGigs.some((g) => Number(g.value) % 2 === 1);
-    return hasEven && hasOdd ? 74 : 25;
+    return hasEven && hasOdd ? 82 : 28;
   }
   if (cid === 'CP-120') {
     // Shattered Memories: solo si tiene pocas cartas en mano (<= 2) y el rival tiene más
-    return myHandSize <= 2 && (bot.deck?.length || 0) >= 5 ? 70 : 0;
+    return myHandSize <= 2 && (bot.deck?.length || 0) >= 5 ? 74 : 0;
   }
   if (cid === 'CP-144') {
     // We Gotta Live Together: revivir hasta 2 Unidades de coste <= 3 desde Trash
     const trashUnits = (bot.trash || []).filter(
       (c) => getCardType(c) === 'UNIT' && (c.parsedCost || parseCardCost(c.cost) || 0) <= 3
     );
-    if (trashUnits.length >= 2) return 84;
-    if (trashUnits.length === 1) return 60;
+    if (trashUnits.length >= 2) return 88;
+    if (trashUnits.length === 1) return 62;
     return 0;
   }
 
   // --- EXCEPCIÓN DE ALTA PRIORIDAD 2: DESTRUIR / BOTTOM-DECK UNIDAD RIVAL ---
   if (cid === 'CP-013') {
-    // Bonnie and Clyde: derrotar unidad rival con poder <= 4
+    // Bonnie and Clyde: derrotar unidad rival con poder <= 4 (2 si el rival lleva +2 Gigs)
     const targets = oppUnits.filter((u) => (u.currentPower || 0) <= 4);
-    return targets.length > 0 ? 74 + targets.length * 6 : 0;
+    if (targets.length === 0) return 0;
+    const maxVal = Math.max(...targets.map((u) => getUnitStrategicValue(u)));
+    const rivalGigLead = oppGigs.length - myGigs.length;
+    if (rivalGigLead >= 2 && targets.length >= 2) return 92;
+    return maxVal >= 4 ? 70 + Math.min(20, maxVal * 2) : 44;
   }
   if (cid === 'CP-016') {
     // Carnage at the Colosseum: derrotar unidad rival con menor poder que una unidad aliada
     const maxMyPower = Math.max(0, ...myUnits.map((u) => u.currentPower || 0));
-    const hasTarget = oppUnits.some((u) => (u.currentPower || 0) < maxMyPower);
-    return hasTarget ? 76 : 0;
+    const eligible = oppUnits.filter((u) => (u.currentPower || 0) < maxMyPower);
+    if (eligible.length === 0) return 0;
+    const bestTargetVal = Math.max(...eligible.map((u) => getUnitStrategicValue(u)));
+    return bestTargetVal >= 5 ? 74 + Math.min(18, bestTargetVal * 1.5) : 42;
   }
   if (cid === 'CP-028') {
     // (Don't Fear) The Reaper: girar todas las unidades rivales + destruir 1
-    return oppUnits.length >= 2 ? 85 : oppUnits.length === 1 ? 66 : 0;
+    if (oppUnits.length === 0) return 0;
+    const maxOppVal = Math.max(...oppUnits.map((u) => getUnitStrategicValue(u)));
+    return oppUnits.length >= 2 ? 90 : maxOppVal >= 6 ? 76 : 45;
   }
   if (cid === 'CP-062') {
-    // Les Éléments: bottom-deck la unidad rival de menor poder
-    return oppUnits.length > 0 ? 72 : 0;
+    // Les Éléments (5 €$, bottom-deck a la unidad rival de MENOR poder):
+    // NO malgastar 5 €$ para quitar un bicho irrelevante de poder <= 2 sin Gears ni Blocker!
+    if (oppUnits.length === 0) return 0;
+    const minPow = Math.min(...oppUnits.map((u) => u.currentPower || 0));
+    const lowestUnits = oppUnits.filter((u) => (u.currentPower || 0) === minPow);
+    const bestLowestVal = Math.max(...lowestUnits.map((u) => getUnitStrategicValue(u)));
+    const lowestIsBlocker = lowestUnits.some((u) => !u.isSpent && hasKeyword(u, 'Blocker'));
+    if (bestLowestVal < 4 && !lowestIsBlocker && oppGigs.length < 6) {
+      return 24; // Muy baja prioridad: solo si literalmente no hay nada mejor
+    }
+    return 68 + Math.min(24, bestLowestVal * 2.2) + (lowestIsBlocker ? 10 : 0);
   }
   if (cid === 'CP-088') {
     // Over the Edge: derrotar unidad con poder <= valor de d20 aliado
     const myD20 = myGigs.find((g) => String(g.die || '').toLowerCase() === 'd20');
     if (!myD20) return 0;
-    const hasTarget = oppUnits.some((u) => (u.currentPower || 0) <= (myD20.value || 0));
-    return hasTarget ? 78 : 0;
+    const eligible = oppUnits.filter((u) => (u.currentPower || 0) <= (myD20.value || 0));
+    if (eligible.length === 0) return 0;
+    const bestVal = Math.max(...eligible.map((u) => getUnitStrategicValue(u)));
+    return bestVal >= 5 ? 82 : 48;
   }
   if (cid === 'CP-098') {
-    // Pyramid Song: -4 poder a unidad rival (o bottom-deck si poder 0)
+    // Pyramid Song: -4 poder a unidad rival (o bottom-deck si poder 0; ambos si d4 min Gig)
     if (oppUnits.length === 0) return 0;
     const hasZero = oppUnits.some((u) => (u.currentPower || 0) === 0);
     const hasMinD4 = myGigs.some((g) => String(g.die || '').toLowerCase() === 'd4' && Number(g.value) === 1);
-    if (hasZero || (hasMinD4 && oppUnits.some((u) => (u.currentPower || 0) <= 4))) return 82;
-    // Útil si el bot va a combatir este turno contra esa unidad o bajar una amenaza grande
+    if (hasZero || (hasMinD4 && oppUnits.some((u) => (u.currentPower || 0) <= 4))) return 88;
     const hasReadyAttacker = myUnits.some((u) => canUnitAttack(u, bot, gameState, 'UNIT'));
-    return hasReadyAttacker || oppUnits.some((u) => (u.currentPower || 0) >= 5) ? 68 : 0;
+    return hasReadyAttacker || oppUnits.some((u) => (u.currentPower || 0) >= 5) ? 66 : 0;
   }
   if (cid === 'CP-130') {
-    // Towerfall: -5 a todas las rivales (+ bottom-deck si 0)
+    // Towerfall: -5 a todas las rivales (+ bottom-deck si 0 cuando tenemos menos Street Cred)
     if (oppUnits.length === 0) return 0;
-    return oppUnits.length >= 2 ? 86 : 64;
+    const botCred = myGigs.reduce((s, g) => s + (g.value || 0), 0);
+    const oppCred = oppGigs.reduce((s, g) => s + (g.value || 0), 0);
+    const killsCount = oppUnits.filter((u) => (u.currentPower || 0) <= 5).length;
+    if (botCred < oppCred && killsCount >= 1) {
+      return 84 + killsCount * 12;
+    }
+    return oppUnits.length >= 2 ? 78 : 54;
   }
   if (cid === 'CP-134') {
     // Unlikely Bond: bottom-deck aliada lista + rival gastada
-    const readyAlly = myUnits.find((u) => !u.isSpent && (u.currentPower || 0) <= 3);
-    const spentBigOpp = oppUnits.find((u) => u.isSpent && (u.currentPower || 0) >= 4);
-    return readyAlly && spentBigOpp ? 72 : 0;
+    const readyAlly = myUnits.find((u) => !u.isSpent && (u.currentPower || 0) <= 3 && (u.gear || []).length === 0);
+    const spentBigOpp = oppUnits.find((u) => u.isSpent && getUnitStrategicValue(u) >= 7);
+    return readyAlly && spentBigOpp ? 76 : 0;
   }
   if (cid === 'CP-146') {
-    // Wild in the Streets: derrotar unidad gastada
-    const spentOpp = oppUnits.find((u) => u.isSpent);
-    return spentOpp ? 75 : 0;
+    // Wild in the Streets: derrotar unidad gastada (solo si merece la pena!)
+    const spentOpp = oppUnits.filter((u) => u.isSpent);
+    if (spentOpp.length === 0) return 0;
+    const bestVal = Math.max(...spentOpp.map((u) => getUnitStrategicValue(u)));
+    return bestVal >= 5 ? 74 + Math.min(18, bestVal * 1.6) : 38;
   }
   if (cid === 'CP-063') {
-    // Live With the Aftermath: cada jugador destruye 1 unidad
+    // Live With the Aftermath: cada jugador destruye 1 unidad (solo si salimos ganando claramente!)
     if (oppUnits.length === 0) return 0;
-    const minMy = myUnits.length > 0 ? Math.min(...myUnits.map((u) => u.currentPower || 0)) : 0;
-    const maxOpp = Math.max(...oppUnits.map((u) => u.currentPower || 0));
-    return myUnits.length === 0 || maxOpp >= minMy + 2 ? 70 : 0;
+    if (myUnits.length === 0) return 82;
+    const minMyVal = Math.min(...myUnits.map((u) => getUnitStrategicValue(u)));
+    const maxOppVal = Math.max(...oppUnits.map((u) => getUnitStrategicValue(u)));
+    return maxOppVal >= minMyVal + 3.5 ? 72 : 0;
   }
 
   // --- CONTROL DE UNIDADES RIVALES ---
   if (cid === 'CP-018') {
     // Chrome Reverie: congelar unidad rival (+ Call gratis si min Gig)
-    return oppUnits.length > 0 ? 52 : 0;
+    if (oppUnits.length === 0) return 0;
+    const hasMinGig = myGigs.some((g) => Number(g.value) === 1);
+    const canFreeCall = hasMinGig && !bot.hasCalledLegendThisTurn && (bot.legends || []).some((l) => !l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
+    const maxThreat = Math.max(...oppUnits.map((u) => u.currentPower || 0));
+    return (maxThreat >= 5 ? 62 : 48) + (canFreeCall ? 20 : 0);
   }
   if (cid === 'CP-020') {
-    // Corporate Surveillance: girar unidad rival de coste <= 4
-    const readyOpp = oppUnits.some((u) => !u.isSpent && (u.parsedCost || parseCardCost(u.cost) || 0) <= 4);
-    return readyOpp ? 50 : 0;
+    // Corporate Surveillance: girar unidad rival de coste <= 4 (oro puro si es un Blocker y tenemos atacantes!)
+    const readyOpp = oppUnits.filter((u) => !u.isSpent && (u.parsedCost || parseCardCost(u.cost) || 0) <= 4);
+    if (readyOpp.length === 0) return 0;
+    const hasBlocker = readyOpp.some((u) => hasKeyword(u, 'Blocker'));
+    const hasReadyAttacker = myUnits.some((u) => canUnitAttack(u, bot, gameState));
+    if (hasBlocker && hasReadyAttacker) return 82;
+    if (hasReadyAttacker) return 60;
+    return 0; // No gastar 2 €$ en girar una unidad si ni siquiera vamos a atacar!
   }
   if (cid === 'CP-074') {
     // Memory Relapse: girar rival + no endereza (+ robar si cred par)
-    return oppUnits.length > 0 ? 58 : 0;
+    if (oppUnits.length === 0) return 0;
+    const botCred = myGigs.reduce((s, g) => s + (g.value || 0), 0);
+    const draws = botCred % 2 === 0 ? 18 : 0;
+    const hasReadyBlocker = oppUnits.some((u) => !u.isSpent && hasKeyword(u, 'Blocker'));
+    return 58 + draws + (hasReadyBlocker ? 14 : 0);
   }
 
   // --- AJUSTE DE GIGS (secundarios: solo si realmente dan robo o ventaja clara, tras Unidades/Gears) ---
   if (cid === 'CP-005') {
     // Afterparty at Lizzie's: ±1 Gig + robar si 2+ valores distintos
     if (myGigs.length + oppGigs.length === 0) return 0;
-    return myGigs.length >= 2 ? 48 : 0;
+    return myGigs.length >= 2 ? 60 : 0;
   }
   if (cid === 'CP-048') {
     // Industrial Assembly: +4 Gig + robar si 8+
     const canGrow = myGigs.some((g) => (g.value || 1) < getGigMaxFace(g));
     if (!canGrow) return 0;
     const hitsEight = myGigs.some((g) => Math.min(getGigMaxFace(g), (g.value || 1) + 4) >= 8);
-    return hitsEight ? 54 : 36;
+    return hitsEight ? 62 : 34;
   }
   if (cid === 'CP-132') {
     // Trust No One: -3 Gig + robar si min Gig (1)
     if (myGigs.length + oppGigs.length === 0) return 0;
     const hitsMin = myGigs.some((g) => g.value >= 2 && g.value <= 4);
-    return hitsMin ? 56 : oppGigs.some((g) => g.value >= 6) ? 38 : 0;
+    return hitsMin ? 64 : oppGigs.some((g) => g.value >= 6) ? 38 : 0;
   }
   if (cid === 'CP-094') {
-    // Peace Offering: copiar valor + robar si pareja
+    // Peace Offering: copiar valor + robar si pareja (si podemos formar par propio -> cantrip + Street Cred!)
     if (myGigs.length + oppGigs.length < 2) return 0;
-    return myGigs.length >= 2 ? 46 : 0;
+    return myGigs.length >= 2 ? 64 : 0;
   }
 
   // --- BUFFOS DE COMBATE EN FASE PRINCIPAL ---
@@ -1585,21 +1636,41 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
     );
   }
 
-  // 3. Evaluar si el Bot llama a una Leyenda en Reacción (solo si le sobra >= 1 €$ y tiene leyenda boca abajo)
+  // 3. Evaluar si el Bot llama a una Leyenda en Reacción (disciplinado: NO quemar Eddies reservados para Quick ante atacantes restantes!)
   if (!bot.hasCalledLegendThisTurn && getBotMaxCapacity(bot) >= 1) {
-    const uncalledLeg = chooseBestLegendToCall(bot, gameState.player);
-    if (uncalledLeg) {
-      const snapBeforeCall = captureBotActionSnapshot(gameState);
-      botPrepareEddies(bot, 1, uncalledLeg.instanceId, gameState);
-      callLegendFaceUp(gameState, 'bot', uncalledLeg.instanceId);
-      recordBotActionArrows(snapBeforeCall, gameState, {
-        actionType: 'CALL_LEGEND',
-        card: uncalledLeg,
-        sourceAnchor: uncalledLeg.instanceId
-      });
-      gameState.actionLog.unshift(
-        `👑 [FASE 2: REACCIÓN] ¡CALL! El rival responde llamando a su Leyenda "${uncalledLeg.name}" boca arriba.`
-      );
+    const otherPlayerReadyAttackers = (player.field || []).filter(
+      (u) => u.instanceId !== attackerUnit?.instanceId && !u.isSpent && !u.isLagging && canUnitAttack(u, player, gameState)
+    ).length;
+    const minHandQuickCost = Math.min(
+      99,
+      ...(bot.hand || [])
+        .filter((c) => hasKeyword(c, 'Quick') || ['CP-025', 'CP-036', 'CP-112', 'CP-125'].includes(resolveCardId(c)))
+        .map((c) => getEffectiveCardCost(c, bot, gameState))
+    );
+    const hasOverwatchUp = [
+      ...(bot.legends || []).filter((l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame).flatMap((l) => l.gear || []),
+      ...(bot.field || []).filter((u) => !u.isSpent && !u.isLagging).flatMap((u) => u.gear || [])
+    ].some((g) => resolveCardId(g) === 'CP-089');
+    const reservedForNextAttack =
+      otherPlayerReadyAttackers > 0
+        ? Math.min(minHandQuickCost < 99 ? minHandQuickCost : 0, 3) + (hasOverwatchUp && minHandQuickCost >= 99 ? 2 : 0)
+        : 0;
+
+    if (getBotMaxCapacity(bot) - 1 >= reservedForNextAttack) {
+      const uncalledLeg = chooseBestLegendToCall(bot, gameState.player);
+      if (uncalledLeg) {
+        const snapBeforeCall = captureBotActionSnapshot(gameState);
+        botPrepareEddies(bot, 1, uncalledLeg.instanceId, gameState);
+        callLegendFaceUp(gameState, 'bot', uncalledLeg.instanceId);
+        recordBotActionArrows(snapBeforeCall, gameState, {
+          actionType: 'CALL_LEGEND',
+          card: uncalledLeg,
+          sourceAnchor: uncalledLeg.instanceId
+        });
+        gameState.actionLog.unshift(
+          `👑 [FASE 2: REACCIÓN] ¡CALL! El rival responde llamando a su Leyenda "${uncalledLeg.name}" boca arriba.`
+        );
+      }
     }
   }
 
@@ -1888,313 +1959,345 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
     }
   } else {
     // ---------------------------------------------------------------------
-    // PASO 3: FASE PRINCIPAL (TURNO 1 SALIENDO SEGUNDO Y TURNOS SIGUIENTES)
-    // Prioridad:
-    //   1. Programas de robo o destrucción/bottom-deck con objetivo real
-    //   2. Unidades (en curva, priorizando presencia de mesa) y Gears al mejor portador
-    //   3. Go Solo cuando sea rentable o remate partida
-    //   4. Llamar a 1 Leyenda (Call) progresivamente sin ahogar el despliegue de Unidades
-    //   5. Habilidades activadas (↷) de Leyendas y Unidades
+    // PASO 3: FASE PRINCIPAL COHERENTE (IA v7: PRE-COMBATE / BEAM SEARCH / POST-COMBATE)
     // ---------------------------------------------------------------------
 
-    // 3.A: Antes de jugar cartas, solo activar habilidades (↷) que generen ventaja inmediata para el turno (ej: descuento Alt rentable o robo)
-    const logBeforeAb1 = (gameState.actionLog || []).length;
-    const activated1 = tryActivateBotAbilities(gameState, bot, player, { phase: 'PRE_PLAY' });
-    if (activated1) {
-      await wait(stepPreDelay);
-      const cont = await pauseAfterPlay(
-        'ABILITY',
-        activated1.card,
-        logBeforeAb1,
-        activated1.ability?.title || ''
-      );
-      if (!cont) return;
-    }
+    // 3.0: Decisión inteligente de secuencia — si tenemos atacantes de motor (Satori, Zetatech Faceplate,
+    // Pepe Najarro, Delamain, Evelyn) listos para atacar limpiamente ANTES de gastar Eddies en unidades lentas,
+    // saltamos primero al combate para robar cartas / enderezar Eddies y luego desplegamos en Post-Combate!
+    const wantPreCombatValueAttack =
+      gameState._botDidPreCombatAttacksTurn !== gameState.turnNumber &&
+      shouldBotAttackBeforeDeploying(gameState);
 
-    // 3.B: Bucle táctico de despliegue (Unidades, Gears, Programas de alto valor, Go Solo)
-    const botDifficulty = Math.max(1, Math.min(3, Number(gameState?.botDifficulty || 1)));
-    let keepPlaying = true;
-    let safetyCounter = 0;
-    while (keepPlaying && !aborted && !gameState.isGameOver && safetyCounter < 12) {
-      safetyCounter++;
-      const rawMaxCapacity = getBotMaxCapacity(bot);
-      if (rawMaxCapacity <= 0) break;
-
-      // IA v4/v5/v6: Analizar peligro mortal (supervivencia), 7+ Gigs del rival (derrota al pasar turno) y ventana de letal
-      const dangerInfo = assessDangerAndSurvival(gameState);
-      const lethalPlan = findBotLethalPlan(gameState, bot, player);
-      const mustDropPlayerBelow7 = (player.gigs || []).length >= 7;
-
-      // Nivel 2+ (Edgerunner / Adam Smasher): reservar Eddies para 1 carta Quick defensiva si el jugador amenaza mesa
-      // (En ventana de letal confirmada O si el rival ya tiene 7+ Gigs y perderíamos al pasar turno, NO retener Eddies!)
-      let reservedQuickCost = 0;
-      if (!mustDropPlayerBelow7 && !lethalPlan.isLethalWindow && botDifficulty >= 2 && (player.field || []).length > 0 && !gameState.overtime) {
-        const defensiveQuick = (bot.hand || [])
-          .filter(
-            (c) =>
-              hasKeyword(c, 'Quick') &&
-              getCardType(c) === 'PROGRAM' &&
-              getEffectiveCardCost(c, bot, gameState) <= Math.max(2, rawMaxCapacity - (dangerInfo.isDanger ? 1 : 2))
-          )
-          .sort((a, b) => getEffectiveCardCost(a, bot, gameState) - getEffectiveCardCost(b, bot, gameState))[0];
-        if (defensiveQuick) {
-          reservedQuickCost = getEffectiveCardCost(defensiveQuick, bot, gameState);
-        }
-      }
-      const maxCapacity = Math.max(0, rawMaxCapacity - reservedQuickCost);
-
-      const actions = [];
-      const playerMaxBlockerPower = Math.max(
-        0,
-        ...(player.field || [])
-          .filter((u) => !u.isSpent && hasKeyword(u, 'Blocker'))
-          .map((u) => u.currentPower || 0)
-      );
-
-      // Evaluar cartas en mano
-      for (const card of bot.hand || []) {
-        const cost = getEffectiveCardCost(card, bot, gameState);
-        const type = getCardType(card);
-        const isLethalPiece = lethalPlan.isLethalWindow && lethalPlan.priorityIds.has(card.instanceId);
-        // En Nivel 3 (Adam Smasher), ventana de Letal o emergencia 7+ Gigs del rival, permitir romper la reserva Quick
-        const allowBreakQuickReserve = Boolean(
-          mustDropPlayerBelow7 ||
-          isLethalPiece ||
-          (botDifficulty >= 3 && (hasKeyword(card, 'Adrenaline') || type === 'PROGRAM')) ||
-          (dangerInfo.isCriticalDanger && hasKeyword(card, 'Blocker'))
-        );
-        const effectiveCap = allowBreakQuickReserve ? rawMaxCapacity : maxCapacity;
-        if (cost > effectiveCap) continue;
-
-        if (type === 'UNIT') {
-          const power = card.parsedPower || parseCardPower(card.power) || 0;
-          const cid = resolveCardId(card);
-          let score = 62 + power * 4 + cost * 2.5;
-          if (hasKeyword(card, 'Adrenaline')) score += botDifficulty >= 3 ? 24 : 14;
-          if (hasKeyword(card, 'Blocker')) {
-            if (dangerInfo.isCriticalDanger) score += 34;
-            else if (dangerInfo.isDanger) score += 24;
-            else if ((player.field || []).length > (bot.field || []).length) score += botDifficulty >= 2 ? 18 : 10;
-          }
-          if (isJohnnyUnit(card) && (player.field || []).some(isCorpoUnit)) score += botDifficulty >= 2 ? 24 : 16;
-          if (dangerInfo.enemyHasJohnnyThreat && isCorpoUnit(card) && !hasKeyword(card, 'Blocker')) {
-            score -= 12; // Evitar regalar unidades CORPO blandas si Johnny rival amenaza en mesa
-          }
-          if (botDifficulty >= 2 && power >= 5 && (bot.gigs?.length || 0) >= 4) score += 8;
-          if (isLethalPiece) score += 55;
-          // Emergencia 7+ Gigs rival: priorizar atacantes inmediatos (Adrenaline / Valentino dando Adrenaline) y penalizar unidades lentas con Lag
-          if (mustDropPlayerBelow7) {
-            const givesLaggingAdrenaline = cid === 'CP-139' && (bot.field || []).some((u) => u.isLagging && !u.isSpent);
-            if (hasKeyword(card, 'Adrenaline') || givesLaggingAdrenaline) score += 85;
-            else score -= 40;
-          }
-          // En Turno 1 saliendo segundo, priorizar aún más desplegar Unidades fuertes en curva
-          if (isBotTurn1GoingSecond) score += 15;
-          actions.push({ kind: 'CARD', card, cost, score, targetId: null, allowBreakQuickReserve });
-        } else if (type === 'GEAR') {
-          const target = chooseBestGearTarget(card, bot, player, gameState);
-          if (!target) continue; // Nunca jugar Gear sin portador válido útil
-          const pBonus = parseCardPower(card.power) || 0;
-          const gid = resolveCardId(card);
-          let score = 54 + pBonus * 5;
-          if (hasKeyword(card, 'Blocker') && !hasKeyword(target, 'Blocker')) {
-            score += dangerInfo.isDanger ? 26 : 12;
-          }
-          if (['CP-030', 'CP-039', 'CP-114', 'CP-116', 'CP-151'].includes(gid)) score += 10;
-          // Nivel 2+: priorizar equipar Gear si permite superar al Blocker rival o alcanzar el umbral oficial de 2 Gigs (>= 10 fuerza)
-          if (botDifficulty >= 2 && !target.isSpent && !target.isLagging) {
-            const curPow = (target.currentPower || 0) + getAttackPowerBonus(target, bot).bonus;
-            const newPow = curPow + pBonus;
-            if (curPow < 10 && newPow >= 10) score += mustDropPlayerBelow7 ? 75 : 24;
-            if (playerMaxBlockerPower > 0 && curPow <= playerMaxBlockerPower && newPow > playerMaxBlockerPower) {
-              score += mustDropPlayerBelow7 ? 70 : (botDifficulty >= 3 ? 22 : 14);
-            }
-          }
-          if (mustDropPlayerBelow7 && gid === 'CP-004' && target.isLagging) {
-            score += 85; // Adrenaline Converter quita Lag para robar Gig YA!
-          }
-          if (isLethalPiece) score += 55;
-          actions.push({ kind: 'CARD', card, cost, score, targetId: target.instanceId, targetName: target.name, allowBreakQuickReserve });
-        } else if (type === 'PROGRAM') {
-          let score = evaluateProgramScore(card, bot, player, gameState);
-          if (score > 0) {
-            const pid = resolveCardId(card);
-            // En Nivel 2+, valorar aún más removal/debuff contra amenazas grandes, peligro mortal o Blockers del jugador
-            if (botDifficulty >= 2 && score >= 65 && (dangerInfo.isDanger || playerMaxBlockerPower >= 3 || (player.field || []).some((u) => (u.currentPower || 0) >= 5))) {
-              score += (dangerInfo.isDanger ? 14 : 0) + (botDifficulty >= 3 ? 16 : 10);
-            }
-            if (dangerInfo.enemyHasJohnnyThreat && (bot.field || []).some(isCorpoUnit) && score >= 65) {
-              score += 18;
-            }
-            // Emergencia 7+ Gigs rival: priorizar despejar Blockers rivales para que entren los robos de Gigs YA!
-            if (mustDropPlayerBelow7 && playerMaxBlockerPower > 0 && ['CP-028', 'CP-074', 'CP-018', 'CP-062', 'CP-130'].includes(pid)) {
-              score += 90;
-            }
-            if (isLethalPiece) score += 55;
-            // En Turno 1 saliendo segundo, solo jugar Programas si son robo o removal real (>= 60)
-            if (isBotTurn1GoingSecond && score < 60) continue;
-            actions.push({ kind: 'CARD', card, cost, score, targetId: null, allowBreakQuickReserve });
-          }
-        }
-      }
-
-      // Evaluar Leyendas boca arriba con Go Solo (respetando impuesto +2 €$ de Riot Shield rival)
-      for (const leg of bot.legends || []) {
-        if (leg.isOnField || leg.isRemovedFromGame || !leg.isFaceUp || !hasKeyword(leg, 'Go Solo')) continue;
-        const cost = getGoSoloEffectiveCost(gameState, 'bot', leg, true);
-        if (cost <= 0 || cost > rawMaxCapacity) continue;
-        const power = leg.parsedPower || parseCardPower(leg.power) || 0;
-        const isLethalPiece = lethalPlan.isLethalWindow && lethalPlan.priorityIds.has(leg.instanceId);
-        let score = 66 + power * 4;
-        if (gameState.overtime && (bot.gigs?.length || 0) >= 5) score += 30;
-        if (botDifficulty >= 2 && (bot.gigs?.length || 0) >= 4) score += 10;
-        if (botDifficulty >= 3 && (power > playerMaxBlockerPower || (player.field || []).length === 0)) score += 16;
-        if (mustDropPlayerBelow7) score += 110; // Go Solo entra SIN LAG para robar Gigs inmediatamente y evitar perder!
-        if (isLethalPiece) score += 60;
-        actions.push({ kind: 'GO_SOLO', card: leg, cost, score, allowBreakQuickReserve: true });
-      }
-
-      if (actions.length === 0) {
-        keepPlaying = false;
-        break;
-      }
-
-      // Optimizador de curva completa del turno (combos 1/2/3 cartas + robo primero)
-      let best = chooseBestActionFromCurvePlan(actions, maxCapacity, rawMaxCapacity, botDifficulty);
-
-      // IA v5 — Lookahead 1-ply sobre clones del motor (Nivel 2+):
-      // Simula los top 3 candidatos distintos en clones ligeros de gameState para verificar el impacto real en mesa
-      if (botDifficulty >= 2 && actions.length >= 2) {
-        try {
-          const baseBoard = evaluateBoardState(gameState);
-          const uniqueCandidates = [];
-          const seenIds = new Set();
-          for (const cand of [best, ...[...actions].sort((a, b) => b.score - a.score)]) {
-            if (!cand || seenIds.has(cand.card?.instanceId)) continue;
-            seenIds.add(cand.card?.instanceId);
-            uniqueCandidates.push(cand);
-            if (uniqueCandidates.length >= 3) break;
-          }
-
-          let bestCombined = -Infinity;
-          let bestVerified = best;
-          for (const cand of uniqueCandidates) {
-            const sim = JSON.parse(JSON.stringify(gameState));
-            const simBot = sim.bot;
-            botPrepareEddies(simBot, cand.cost, null, sim);
-            let simRes = { success: false };
-            if (cand.kind === 'GO_SOLO') {
-              simRes = playLegendToField(sim, 'bot', cand.card.instanceId, true);
-            } else {
-              const cType = getCardType(cand.card);
-              simRes =
-                cType === 'GEAR'
-                  ? playGearCard(sim, 'bot', cand.card.instanceId, cand.targetId)
-                  : playCard(sim, 'bot', cand.card.instanceId, cand.targetId);
-            }
-            if (!simRes?.success) continue;
-            const boardDelta = evaluateBoardState(sim) - baseBoard;
-            // Combinar la puntuación de curva/combo con la ganancia real verificada en el tablero
-            const curveTieBonus = cand === best ? 8 : 0;
-            const combined = cand.score + boardDelta * 0.55 + curveTieBonus;
-            if (combined > bestCombined) {
-              bestCombined = combined;
-              bestVerified = cand;
-            }
-          }
-          if (bestVerified) best = bestVerified;
-        } catch {
-          // Si falla la simulación en algún caso límite, mantener la elección del planificador de curva
-        }
-      }
-
-      await wait(stepPreDelay);
-      const logBefore = (gameState.actionLog || []).length;
-      const snapBefore = captureBotActionSnapshot(gameState);
-      if (best.kind === 'GO_SOLO') {
-        botPrepareEddies(bot, best.cost, null, gameState);
-        const res = playLegendToField(gameState, 'bot', best.card.instanceId, true);
-        if (res.success) {
-          recordBotActionArrows(snapBefore, gameState, { actionType: 'GO_SOLO', card: best.card });
-          const cont = await pauseAfterPlay('GO_SOLO', best.card, logBefore);
-          if (!cont) return;
-        } else {
-          keepPlaying = false;
-        }
-      } else {
-        botPrepareEddies(bot, best.cost, null, gameState);
-        const cardType = getCardType(best.card);
-        const res =
-          cardType === 'GEAR'
-            ? playGearCard(gameState, 'bot', best.card.instanceId, best.targetId)
-            : playCard(gameState, 'bot', best.card.instanceId, best.targetId);
-        if (res.success) {
-          recordBotActionArrows(snapBefore, gameState, {
-            actionType: cardType || 'UNIT',
-            card: best.card,
-            explicitTargetId: best.targetId || null
-          });
-          const cont = await pauseAfterPlay(cardType || 'UNIT', best.card, logBefore, best.targetName || '');
-          if (!cont) return;
-        } else {
-          keepPlaying = false;
-        }
-      }
-    }
-
-    if (aborted || gameState.isGameOver) return;
-
-    // 3.C: Llamar a 1 Leyenda boca arriba progresivamente si queda >= 1 €$ disponible
-    if (!bot.hasCalledLegendThisTurn && getBotMaxCapacity(bot) >= 1 && !gameState.isGameOver) {
-      const faceDownLegend = chooseBestLegendToCall(bot, player);
-      if (faceDownLegend) {
-        await wait(stepPreDelay);
-        const logBefore = (gameState.actionLog || []).length;
-        const snapBeforeCall = captureBotActionSnapshot(gameState);
-        botPrepareEddies(bot, 1, faceDownLegend.instanceId, gameState);
-        callLegendFaceUp(gameState, 'bot', faceDownLegend.instanceId);
-        recordBotActionArrows(snapBeforeCall, gameState, {
-          actionType: 'CALL_LEGEND',
-          card: faceDownLegend,
-          sourceAnchor: faceDownLegend.instanceId
-        });
-        const cont = await pauseAfterPlay('CALL_LEGEND', faceDownLegend, logBefore);
-        if (!cont) return;
-      }
-    }
-
-    // 3.D: Activar habilidades (↷) de Leyendas/Unidades tras jugar cartas, SOLO si generan ventaja real y sin romper reserva [Quick]
-    if (!aborted && !gameState.isGameOver) {
-      let postPlayReservedQuick = 0;
-      if (botDifficulty >= 2 && (player.field || []).length > 0 && !gameState.overtime) {
-        const postQuick = (bot.hand || [])
-          .filter(
-            (c) =>
-              hasKeyword(c, 'Quick') &&
-              getCardType(c) === 'PROGRAM' &&
-              getEffectiveCardCost(c, bot, gameState) <= getBotMaxCapacity(bot)
-          )
-          .sort((a, b) => getEffectiveCardCost(a, bot, gameState) - getEffectiveCardCost(b, bot, gameState))[0];
-        if (postQuick) {
-          postPlayReservedQuick = getEffectiveCardCost(postQuick, bot, gameState);
-        }
-      }
-      for (let abPass = 0; abPass < 2 && !aborted && !gameState.isGameOver; abPass++) {
-        const logBeforeAb2 = (gameState.actionLog || []).length;
-        const activated2 = tryActivateBotAbilities(gameState, bot, player, {
-          phase: 'POST_PLAY',
-          reservedQuickCost: postPlayReservedQuick
-        });
-        if (!activated2) break;
+    if (!wantPreCombatValueAttack) {
+      // 3.A: Antes de jugar cartas, activar habilidades (↷) que generen ventaja inmediata para el turno
+      const logBeforeAb1 = (gameState.actionLog || []).length;
+      const activated1 = tryActivateBotAbilities(gameState, bot, player, { phase: 'PRE_PLAY' });
+      if (activated1) {
         await wait(stepPreDelay);
         const cont = await pauseAfterPlay(
           'ABILITY',
-          activated2.card,
-          logBeforeAb2,
-          activated2.ability?.title || ''
+          activated1.card,
+          logBeforeAb1,
+          activated1.ability?.title || ''
         );
         if (!cont) return;
       }
+
+      // 3.A2: Call temprano inteligente (antes de quemar todos los Eddies):
+      // Si aún tiene Leyendas boca abajo y hacer Call por 1 €$ NO impide jugar su carta principal del turno
+      // (ej: capacidad >= 3 con sobrante, o sin jugadas de coste exacto), llamar primero para aprovechar
+      // River Ward (Gear gratis), V // Streetkid (recuperar Programa), Alt (descuento) o robo de Muamar/Padre/Wakako/Dexter!
+      if (!bot.hasCalledLegendThisTurn && !isBotTurn1GoingSecond && !gameState.isGameOver) {
+        const capNow = getBotMaxCapacity(bot);
+        const faceDownCount = (bot.legends || []).filter((l) => !l.isFaceUp && !l.isOnField && !l.isRemovedFromGame).length;
+        if (faceDownCount > 0 && capNow >= 2) {
+          const playableCosts = (bot.hand || [])
+            .filter((c) => {
+              const t = getCardType(c);
+              if (t === 'PROGRAM') return evaluateProgramScore(c, bot, player, gameState) >= 55;
+              if (t === 'GEAR') return Boolean(chooseBestGearTarget(c, bot, player, gameState));
+              return t === 'UNIT';
+            })
+            .map((c) => getEffectiveCardCost(c, bot, gameState))
+            .filter((cost) => cost <= capNow);
+          const hasExactTopCostOnly = playableCosts.some((c) => c === capNow) && !playableCosts.some((c) => c <= capNow - 1);
+          const shouldCallEarly = !hasExactTopCostOnly && (playableCosts.length === 0 || capNow >= 4 || faceDownCount === 3);
+          if (shouldCallEarly) {
+            const earlyLeg = chooseBestLegendToCall(bot, player);
+            if (earlyLeg) {
+              await wait(stepPreDelay);
+              const logBeforeEarly = (gameState.actionLog || []).length;
+              const snapBeforeEarly = captureBotActionSnapshot(gameState);
+              botPrepareEddies(bot, 1, earlyLeg.instanceId, gameState);
+              callLegendFaceUp(gameState, 'bot', earlyLeg.instanceId);
+              recordBotActionArrows(snapBeforeEarly, gameState, {
+                actionType: 'CALL_LEGEND',
+                card: earlyLeg,
+                sourceAnchor: earlyLeg.instanceId
+              });
+              const contEarly = await pauseAfterPlay('CALL_LEGEND', earlyLeg, logBeforeEarly);
+              if (!contEarly) return;
+              // Si la Leyenda recién revelada activa ventaja inmediata (ej: River Ward / Alt / Judy), aprovecharla YA
+              const logAfterEarlyAb = (gameState.actionLog || []).length;
+              const earlyAb = tryActivateBotAbilities(gameState, bot, player, { phase: 'PRE_PLAY' });
+              if (earlyAb) {
+                await wait(stepPreDelay);
+                const contEarlyAb = await pauseAfterPlay('ABILITY', earlyAb.card, logAfterEarlyAb, earlyAb.ability?.title || '');
+                if (!contEarlyAb) return;
+              }
+            }
+          }
+        }
+      }
+
+      // Helper reutilizable para construir candidatos jugables (usado en tiempo real Y dentro del Beam Search multi-paso)
+      const botDifficulty = Math.max(1, Math.min(3, Number(gameState?.botDifficulty || 2)));
+      const buildCandidateActionsForState = (st) => {
+        const sBot = st.bot;
+        const sPlayer = st.player;
+        const rawCap = getBotMaxCapacity(sBot);
+        if (rawCap <= 0) return { actions: [], maxCapacity: 0, rawMaxCapacity: 0 };
+
+        const dInfo = assessDangerAndSurvival(st);
+        const lPlan = findBotLethalPlan(st, sBot, sPlayer);
+        const mustDrop7 = (sPlayer.gigs || []).length >= 7;
+
+        let resQuickCost = 0;
+        if (!mustDrop7 && !lPlan.isLethalWindow && (sPlayer.field || []).length > 0 && !st.overtime) {
+          const defQuick = (sBot.hand || [])
+            .filter(
+              (c) =>
+                hasKeyword(c, 'Quick') &&
+                getCardType(c) === 'PROGRAM' &&
+                getEffectiveCardCost(c, sBot, st) <= Math.max(2, rawCap - (dInfo.isDanger ? 1 : 2))
+            )
+            .sort((a, b) => getEffectiveCardCost(a, sBot, st) - getEffectiveCardCost(b, sBot, st))[0];
+          if (defQuick) {
+            resQuickCost = getEffectiveCardCost(defQuick, sBot, st);
+          }
+        }
+        const effMaxCap = Math.max(0, rawCap - resQuickCost);
+        const pMaxBlockerPow = Math.max(
+          0,
+          ...(sPlayer.field || [])
+            .filter((u) => !u.isSpent && hasKeyword(u, 'Blocker'))
+            .map((u) => u.currentPower || 0)
+        );
+        const list = [];
+
+        for (const card of sBot.hand || []) {
+          const cost = getEffectiveCardCost(card, sBot, st);
+          const type = getCardType(card);
+          const isLP = lPlan.isLethalWindow && lPlan.priorityIds.has(card.instanceId);
+          const allowBreak = Boolean(
+            mustDrop7 ||
+            isLP ||
+            (botDifficulty >= 2 && (hasKeyword(card, 'Adrenaline') || type === 'PROGRAM')) ||
+            (dInfo.isCriticalDanger && hasKeyword(card, 'Blocker'))
+          );
+          const cap = allowBreak ? rawCap : effMaxCap;
+          if (cost > cap) continue;
+
+          if (type === 'UNIT') {
+            const power = card.parsedPower || parseCardPower(card.power) || 0;
+            const cid = resolveCardId(card);
+            let score = 60 + power * 4 + cost * 2.2;
+            if (hasKeyword(card, 'Adrenaline')) score += 22;
+            if (hasKeyword(card, 'Blocker')) {
+              if (dInfo.isCriticalDanger) score += 36;
+              else if (dInfo.isDanger) score += 24;
+              else if ((sPlayer.field || []).length > (sBot.field || []).length) score += 16;
+            }
+            if (isJohnnyUnit(card) && (sPlayer.field || []).some(isCorpoUnit)) score += 24;
+            if (dInfo.enemyHasJohnnyThreat && isCorpoUnit(card) && !hasKeyword(card, 'Blocker')) score -= 12;
+            if (power >= 5 && (sBot.gigs?.length || 0) >= 4) score += 8;
+            if (isLP) score += 55;
+            if (mustDrop7) {
+              const givesLaggingAdrenaline = cid === 'CP-139' && (sBot.field || []).some((u) => u.isLagging && !u.isSpent);
+              if (hasKeyword(card, 'Adrenaline') || givesLaggingAdrenaline) score += 85;
+              else score -= 42;
+            }
+            if (st.turnNumber === 2) score += 14;
+            list.push({ kind: 'CARD', card, cost, score, targetId: null, allowBreakQuickReserve: allowBreak });
+          } else if (type === 'GEAR') {
+            const target = chooseBestGearTarget(card, sBot, sPlayer, st);
+            if (!target) continue;
+            const pBonus = parseCardPower(card.power) || 0;
+            const gid = resolveCardId(card);
+            let score = 54 + pBonus * 5;
+            if (hasKeyword(card, 'Blocker') && !hasKeyword(target, 'Blocker')) {
+              score += dInfo.isDanger ? 28 : 14;
+            }
+            if (['CP-030', 'CP-039', 'CP-114', 'CP-116', 'CP-151'].includes(gid)) score += 12;
+            if (!target.isSpent && !target.isLagging) {
+              const curPow = (target.currentPower || 0) + getAttackPowerBonus(target, sBot).bonus;
+              const newPow = curPow + pBonus;
+              if (curPow < 10 && newPow >= 10) score += mustDrop7 ? 75 : 28;
+              if (pMaxBlockerPow > 0 && curPow <= pMaxBlockerPow && newPow > pMaxBlockerPow) {
+                score += mustDrop7 ? 70 : 20;
+              }
+            }
+            if (mustDrop7 && gid === 'CP-004' && target.isLagging) score += 85;
+            if (isLP) score += 55;
+            list.push({ kind: 'CARD', card, cost, score, targetId: target.instanceId, targetName: target.name, allowBreakQuickReserve: allowBreak });
+          } else if (type === 'PROGRAM') {
+            let score = evaluateProgramScore(card, sBot, sPlayer, st);
+            if (score > 0) {
+              const pid = resolveCardId(card);
+              if (score >= 65 && (dInfo.isDanger || pMaxBlockerPow >= 3 || (sPlayer.field || []).some((u) => (u.currentPower || 0) >= 5))) {
+                score += (dInfo.isDanger ? 14 : 0) + 12;
+              }
+              if (dInfo.enemyHasJohnnyThreat && (sBot.field || []).some(isCorpoUnit) && score >= 65) score += 18;
+              if (mustDrop7 && pMaxBlockerPow > 0 && ['CP-028', 'CP-074', 'CP-018', 'CP-062', 'CP-130', 'CP-020'].includes(pid)) {
+                score += 90;
+              }
+              if (isLP) score += 55;
+              if (st.turnNumber === 2 && score < 60) continue;
+              list.push({ kind: 'CARD', card, cost, score, targetId: null, allowBreakQuickReserve: allowBreak });
+            }
+          }
+        }
+
+        for (const leg of sBot.legends || []) {
+          if (leg.isOnField || leg.isRemovedFromGame || !leg.isFaceUp || !hasKeyword(leg, 'Go Solo')) continue;
+          const cost = getGoSoloEffectiveCost(st, 'bot', leg, true);
+          if (cost <= 0 || cost > rawCap) continue;
+          const power = leg.parsedPower || parseCardPower(leg.power) || 0;
+          const isLP = lPlan.isLethalWindow && lPlan.priorityIds.has(leg.instanceId);
+          let score = 68 + power * 4;
+          if (st.overtime && (sBot.gigs?.length || 0) >= 5) score += 32;
+          if ((sBot.gigs?.length || 0) >= 4) score += 12;
+          if (power > pMaxBlockerPow || (sPlayer.field || []).length === 0) score += 16;
+          if (mustDrop7) score += 110;
+          if (isLP) score += 60;
+          list.push({ kind: 'GO_SOLO', card: leg, cost, score, allowBreakQuickReserve: true });
+        }
+
+        return { actions: list, maxCapacity: effMaxCap, rawMaxCapacity: rawCap };
+      };
+
+      const applyActionOnSim = (sim, act) => {
+        const simBot = sim.bot;
+        botPrepareEddies(simBot, act.cost, null, sim);
+        if (act.kind === 'GO_SOLO') {
+          return playLegendToField(sim, 'bot', act.card.instanceId, true);
+        }
+        const cType = getCardType(act.card);
+        return cType === 'GEAR'
+          ? playGearCard(sim, 'bot', act.card.instanceId, act.targetId)
+          : playCard(sim, 'bot', act.card.instanceId, act.targetId);
+      };
+
+      // 3.B: Bucle táctico guiado por Beam Search Multi-Paso (IA v7)
+      let keepPlaying = true;
+      let safetyCounter = 0;
+      while (keepPlaying && !aborted && !gameState.isGameOver && safetyCounter < 12) {
+        safetyCounter++;
+        const { actions, maxCapacity, rawMaxCapacity } = buildCandidateActionsForState(gameState);
+        if (actions.length === 0) {
+          keepPlaying = false;
+          break;
+        }
+
+        const best = planBotTurnBeamSearch(gameState, actions, {
+          maxCapacity,
+          rawMaxCapacity,
+          botDifficulty,
+          applyActionOnSim,
+          buildActionsForSim: (sim) => buildCandidateActionsForState(sim).actions
+        });
+
+        if (!best) {
+          keepPlaying = false;
+          break;
+        }
+
+        await wait(stepPreDelay);
+        const logBefore = (gameState.actionLog || []).length;
+        const snapBefore = captureBotActionSnapshot(gameState);
+        if (best.kind === 'GO_SOLO') {
+          botPrepareEddies(bot, best.cost, null, gameState);
+          const res = playLegendToField(gameState, 'bot', best.card.instanceId, true);
+          if (res.success) {
+            recordBotActionArrows(snapBefore, gameState, { actionType: 'GO_SOLO', card: best.card });
+            const cont = await pauseAfterPlay('GO_SOLO', best.card, logBefore);
+            if (!cont) return;
+          } else {
+            keepPlaying = false;
+          }
+        } else {
+          botPrepareEddies(bot, best.cost, null, gameState);
+          const cardType = getCardType(best.card);
+          const res =
+            cardType === 'GEAR'
+              ? playGearCard(gameState, 'bot', best.card.instanceId, best.targetId)
+              : playCard(gameState, 'bot', best.card.instanceId, best.targetId);
+          if (res.success) {
+            recordBotActionArrows(snapBefore, gameState, {
+              actionType: cardType || 'UNIT',
+              card: best.card,
+              explicitTargetId: best.targetId || null
+            });
+            const cont = await pauseAfterPlay(cardType || 'UNIT', best.card, logBefore, best.targetName || '');
+            if (!cont) return;
+          } else {
+            keepPlaying = false;
+          }
+        }
+      }
+
+      if (aborted || gameState.isGameOver) return;
+
+      // 3.C: Llamar a 1 Leyenda boca arriba progresivamente si queda >= 1 €$ disponible (respetando reserva Quick)
+      if (!bot.hasCalledLegendThisTurn && getBotMaxCapacity(bot) >= 1 && !gameState.isGameOver) {
+        const postQuickReserve =
+          (player.field || []).length > 0 && !gameState.overtime
+            ? Math.min(
+                99,
+                ...(bot.hand || [])
+                  .filter((c) => hasKeyword(c, 'Quick') && getCardType(c) === 'PROGRAM')
+                  .map((c) => getEffectiveCardCost(c, bot, gameState))
+              )
+            : 99;
+        const canAffordCallKeepingQuick =
+          postQuickReserve >= 99 || getBotMaxCapacity(bot) - 1 >= postQuickReserve || (bot.legends || []).filter((l) => l.isFaceUp).length === 0;
+        if (canAffordCallKeepingQuick) {
+          const faceDownLegend = chooseBestLegendToCall(bot, player);
+          if (faceDownLegend) {
+            await wait(stepPreDelay);
+            const logBefore = (gameState.actionLog || []).length;
+            const snapBeforeCall = captureBotActionSnapshot(gameState);
+            botPrepareEddies(bot, 1, faceDownLegend.instanceId, gameState);
+            callLegendFaceUp(gameState, 'bot', faceDownLegend.instanceId);
+            recordBotActionArrows(snapBeforeCall, gameState, {
+              actionType: 'CALL_LEGEND',
+              card: faceDownLegend,
+              sourceAnchor: faceDownLegend.instanceId
+            });
+            const cont = await pauseAfterPlay('CALL_LEGEND', faceDownLegend, logBefore);
+            if (!cont) return;
+          }
+        }
+      }
+
+      // 3.D: Activar habilidades (↷) de Leyendas/Unidades tras jugar cartas, SOLO si generan ventaja real y sin romper reserva [Quick]
+      if (!aborted && !gameState.isGameOver) {
+        let postPlayReservedQuick = 0;
+        if ((player.field || []).length > 0 && !gameState.overtime) {
+          const postQuick = (bot.hand || [])
+            .filter(
+              (c) =>
+                hasKeyword(c, 'Quick') &&
+                getCardType(c) === 'PROGRAM' &&
+                getEffectiveCardCost(c, bot, gameState) <= getBotMaxCapacity(bot)
+            )
+            .sort((a, b) => getEffectiveCardCost(a, bot, gameState) - getEffectiveCardCost(b, bot, gameState))[0];
+          if (postQuick) {
+            postPlayReservedQuick = getEffectiveCardCost(postQuick, bot, gameState);
+          }
+        }
+        for (let abPass = 0; abPass < 2 && !aborted && !gameState.isGameOver; abPass++) {
+          const logBeforeAb2 = (gameState.actionLog || []).length;
+          const activated2 = tryActivateBotAbilities(gameState, bot, player, {
+            phase: 'POST_PLAY',
+            reservedQuickCost: postPlayReservedQuick
+          });
+          if (!activated2) break;
+          await wait(stepPreDelay);
+          const cont = await pauseAfterPlay(
+            'ABILITY',
+            activated2.card,
+            logBeforeAb2,
+            activated2.ability?.title || ''
+          );
+          if (!cont) return;
+        }
+      }
+    } else {
+      // Marcamos que estamos haciendo los ataques de valor Pre-Combate; al volver tras el combate
+      // entrará automáticamente en la Fase Principal Post-Combate con las cartas/Eddies nuevos!
+      gameState._botDidPreCombatAttacksTurn = gameState.turnNumber;
     }
   }
 
@@ -2265,32 +2368,14 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
   }
 
   const attackDanger = assessDangerAndSurvival(gameState);
-  const hasDrawTriggerGear = (u) =>
-    (u.gear || []).some((g) => ['CP-116', 'CP-151'].includes(resolveCardId(g)));
-
-  const readyUnits = (bot.field || [])
-    .filter((u) => canUnitAttack(u, bot, gameState))
-    .sort((a, b) => {
-      // Obligadas a atacar primero
-      if (a.mustAttackNextTurn !== b.mustAttackNextTurn) {
-        return (b.mustAttackNextTurn ? 1 : 0) - (a.mustAttackNextTurn ? 1 : 0);
-      }
-      // Si el jugador tiene Safety Override activo o Blocker + Eddies abiertos, mandar primero unidades baratas/sacrificables para baitear
-      if (
-        (playerHasSafetyOverride || (attackDifficulty >= 2 && playerReadyBlockers.length > 0 && (playerHasHiddenTrickThreat || attackDifficulty >= 3))) &&
-        (bot.field || []).length >= 2
-      ) {
-        const aJohnnyEdge = isJohnnyUnit(a) && playerReadyBlockers.some(isCorpoUnit) ? 1 : 0;
-        const bJohnnyEdge = isJohnnyUnit(b) && playerReadyBlockers.some(isCorpoUnit) ? 1 : 0;
-        if (aJohnnyEdge !== bJohnnyEdge) return bJohnnyEdge - aJohnnyEdge;
-        return getUnitStrategicValue(a) - getUnitStrategicValue(b);
-      }
-      // Sin trampas activas: atacar primero con unidades que lleven Satori / Zetatech Faceplate para disparar robo/ajuste de Gig antes
-      const aUtil = hasDrawTriggerGear(a) ? 1 : 0;
-      const bUtil = hasDrawTriggerGear(b) ? 1 : 0;
-      if (aUtil !== bUtil) return bUtil - aUtil;
-      return (b.currentPower || 0) - (a.currentPower || 0);
-    });
+  const rawReadyUnits = (bot.field || []).filter((u) => canUnitAttack(u, bot, gameState));
+  const readyUnits = planCoordinatedBotAttackOrder(gameState, rawReadyUnits, {
+    playerReadyBlockers,
+    playerHasSafetyOverride,
+    playerHasHiddenTrickThreat,
+    attackDifficulty,
+    getUnitStrategicValueFn: getUnitStrategicValue
+  });
 
   for (const unit of readyUnits) {
     if (gameState.isGameOver) break;
@@ -2505,6 +2590,20 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
     }
   }
 
+  // Salvaguarda Pre-Combate: si se difirió la Fase Principal para atacar primero pero ningún atacante decidió atacar,
+  // ejecutar ahora la Fase Principal normal antes de pasar turno.
+  if (
+    !gameState.isGameOver &&
+    gameState.activePlayer === 'bot' &&
+    !gameState.pendingReaction &&
+    !isBotTurn1GoingFirst &&
+    gameState._botDidPreCombatAttacksTurn === gameState.turnNumber &&
+    gameState._botPreCombatFallbackTurn !== gameState.turnNumber
+  ) {
+    gameState._botPreCombatFallbackTurn = gameState.turnNumber;
+    return runBotTurn(gameState, updateCallback, delayMs, pauseForAck);
+  }
+
   // Paso 5: Pausa de fin de turno del rival antes de abrir la tirada de dado del Jugador
   if (!gameState.isGameOver && gameState.activePlayer === 'bot') {
     const contEnd = await pauseAfterPlay(
@@ -2591,9 +2690,40 @@ export async function resolvePendingAttackAndContinueBot(gameState, updateCallba
     .slice(0, Math.max(0, (gameState.actionLog || []).length - logLenBeforeCombat))
     .reverse();
 
-  // Continuar con los siguientes ataques del bot si tiene más unidades listas que quieran atacar
+  // Continuar con los siguientes ataques O Fase Principal Post-Combate (IA v7: aprovechar cartas robadas por Satori/Faceplate
+  // y Eddies/Leyendas enderezados por Pepe Najarro, Delamain Cab o Evelyn Parker, o el despliegue diferido tras atacar!)
   const remainingReadyUnits = (bot.field || []).filter((u) => canUnitAttack(u, bot, gameState));
-  if (remainingReadyUnits.length > 0) {
+  const postCap = getBotMaxCapacity(bot);
+  const postPasses = Number(gameState._botPostCombatReentryTurn === gameState.turnNumber ? (gameState._botPostCombatPasses || 0) : 0);
+  const hasPostCombatPlays =
+    postPasses < 2 &&
+    postCap > 0 &&
+    ((bot.hand || []).some((c) => {
+      const cost = getEffectiveCardCost(c, bot, gameState);
+      if (cost > postCap) return false;
+      const t = getCardType(c);
+      if (t === 'UNIT') return true;
+      if (t === 'GEAR') return Boolean(chooseBestGearTarget(c, bot, player, gameState));
+      if (t === 'PROGRAM') return evaluateProgramScore(c, bot, player, gameState) >= 55;
+      return false;
+    }) ||
+      (bot.legends || []).some(
+        (l) =>
+          l.isFaceUp &&
+          !l.isOnField &&
+          !l.isRemovedFromGame &&
+          hasKeyword(l, 'Go Solo') &&
+          getGoSoloEffectiveCost(gameState, 'bot', l, true) > 0 &&
+          getGoSoloEffectiveCost(gameState, 'bot', l, true) <= postCap
+      ) ||
+      (!bot.hasCalledLegendThisTurn &&
+        (bot.legends || []).some((l) => !l.isFaceUp && !l.isOnField && !l.isRemovedFromGame)));
+
+  if (remainingReadyUnits.length > 0 || hasPostCombatPlays) {
+    if (remainingReadyUnits.length === 0) {
+      gameState._botPostCombatReentryTurn = gameState.turnNumber;
+      gameState._botPostCombatPasses = postPasses + 1;
+    }
     if (typeof pauseForAck === 'function') {
       const ack = await pauseForAck({
         actionType: 'COMBAT_RESULT',

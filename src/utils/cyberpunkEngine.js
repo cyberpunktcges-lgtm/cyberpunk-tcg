@@ -745,8 +745,8 @@ export function createInitialGameState(playerDeckInput, botDeckInput, allCards =
   let botHand = botDeckPool.splice(0, 6);
   let botDidMulligan = false;
 
-  // Mulligan inteligente del Bot (IA v4): si su mano de 6 cartas no tiene ninguna vendible (Sell Tag)
-  // o no tiene curva jugable temprana (coste <= 3 o unidad <= 4), realiza su único Mulligan oficial.
+  // Mulligan inteligente del Bot (IA v7): evalúa Sell Tags, curva temprana (coste <= 3 / unidad <= 4)
+  // y evita manos atascadas con 4+ ladrillos caros (coste >= 5) sin jugadas en los primeros turnos.
   if (!options.isPvp && botHand.length === 6) {
     const hasVendible = botHand.some((c) => isCardVendible(c));
     const hasEarlyPlay = botHand.some((c) => {
@@ -758,7 +758,9 @@ export function createInitialGameState(playerDeckInput, botDeckInput, allCards =
       const cost = Number(c?.parsedCost ?? c?.cost ?? 99);
       return getCardType(c) === 'UNIT' && cost <= 4;
     });
-    if (!hasVendible || (!hasEarlyPlay && !hasUnitUnder5)) {
+    const heavyBricks = botHand.filter((c) => Number(c?.parsedCost ?? c?.cost ?? 0) >= 5).length;
+    const lowCurveCount = botHand.filter((c) => Number(c?.parsedCost ?? c?.cost ?? 99) <= 3).length;
+    if (!hasVendible || (!hasEarlyPlay && !hasUnitUnder5) || (heavyBricks >= 4 && lowCurveCount === 0)) {
       botDeckPool = shuffleDeck([...botDeckPool, ...botHand]);
       botHand = botDeckPool.splice(0, 6);
       botDidMulligan = true;
@@ -2650,12 +2652,21 @@ export function executeStartPhase(state, playerKey) {
         `🎲 ${p.name}: Elige un dado de tu Fixer para rodarlo a la zona de Gigs (el D20 será el último).`
       );
     } else {
-      // Selección táctica del dado del Fixer del Bot (IA v4):
-      // - Si el rival amenaza robo de Gigs sin bloquear -> rodar dado pequeño (D4/D6) para no regalar un D12.
+      // Selección táctica del dado del Fixer del Bot (IA v7):
+      // - Evita regalar D6 si el rival tiene 6th Street Recruits (CP-001) en mesa.
+      // - Prioriza D4 temprano si el Bot juega sinergias de min-Gig (Alt Cunningham, Three Mouths, Chrome Reverie) y aún no tiene un 1.
+      // - Si el rival amenaza robo de Gigs sin bloquear -> rodar dado pequeño seguro (D4/D8) para no regalar un D12.
       // - Si el Bot domina mesa o necesita Street Cred -> rodar dado grande (D12/D10).
       const eligible = getEligibleFixerDice(p.fixerDice);
       const dieSize = (d) => Number(String(d || '').replace(/[^0-9]/g, '')) || 4;
-      const asc = [...eligible].sort((a, b) => dieSize(a) - dieSize(b));
+      const oppHas6thStreet = (state.player?.field || []).some(
+        (u) => String(u?.id || '').toUpperCase() === 'CP-001'
+      );
+      const safePool =
+        oppHas6thStreet && eligible.length > 1
+          ? eligible.filter((d) => String(d).toLowerCase() !== 'd6')
+          : eligible;
+      const asc = [...safePool].sort((a, b) => dieSize(a) - dieSize(b));
       const desc = [...asc].reverse();
       const oppField = (state.player?.field || []).filter((u) => {
         const cid = String(u?.id || '').toUpperCase();
@@ -2665,9 +2676,15 @@ export function executeStartPhase(state, playerKey) {
       const oppThreatensSteal = oppField.length > myBlockers.length;
       const myCred = calculateStreetCred(p.gigs || []);
       const oppCred = calculateStreetCred(state.player?.gigs || []);
+      const botWantsMinGig =
+        !(p.gigs || []).some((g) => Number(g.value) === 1) &&
+        ((p.legends || []).some((l) => String(l?.id || '').toUpperCase() === 'CP-008') ||
+          (p.hand || []).some((c) => ['CP-129', 'CP-018', 'CP-098'].includes(String(c?.id || '').toUpperCase())));
 
       let chosen = asc[0] || p.fixerDice[0];
-      if (oppThreatensSteal) {
+      if (botWantsMinGig && asc.includes('d4')) {
+        chosen = 'd4';
+      } else if (oppThreatensSteal) {
         chosen = asc[0];
       } else if ((p.field || []).length >= oppField.length || myCred < oppCred) {
         chosen = desc[0];

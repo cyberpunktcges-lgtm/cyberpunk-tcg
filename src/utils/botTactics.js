@@ -62,7 +62,9 @@ function getMaxNextTurnEddies(side) {
 }
 
 /**
- * 1. EVALUADOR HOLÍSTICO DEL ESTADO DE LA MESA (perspectiva del Bot: + favorece Bot, - favorece Jugador)
+ * 1. EVALUADOR HOLÍSTICO DEL ESTADO DE LA MESA v7 (perspectiva del Bot: + favorece Bot, - favorece Jugador)
+ * Evalúa Gigs (no lineal hacia 7), amenaza letal del próximo turno, presencia de mesa, motores de cartas/Gears,
+ * Blockers activos frente a atacantes rivales, sinergias de Leyendas y reserva Quick.
  */
 export function evaluateBoardState(gameState) {
   if (!gameState) return 0;
@@ -86,49 +88,91 @@ export function evaluateBoardState(gameState) {
 
   let score = 0;
 
-  // Valor no lineal de Gigs (acercarse a 7 pesa exponencialmente más)
+  // Valor no lineal de Gigs (acercarse a 7 pesa exponencialmente más; dejar al jugador en 7+ es casi derrota)
   const gigWeight = (n) => {
-    if (n >= 7) return 420;
-    if (n === 6) return 260;
-    if (n === 5) return 175;
-    if (n === 4) return 118;
-    return n * 28;
+    if (n >= 7) return 520;
+    if (n === 6) return 285;
+    if (n === 5) return 185;
+    if (n === 4) return 122;
+    return n * 29;
   };
   score += gigWeight(botGigs) - gigWeight(playerGigs);
 
-  // Street Cred (útil para triggers y desempates de cartas)
+  // Penalización severa si el jugador YA tiene 7+ Gigs (ganará al empezar su turno si no bajamos esa cifra!)
+  if (playerGigs >= 7) {
+    score -= 950;
+  }
+  // Bonus fuerte si el Bot alcanza 7+ Gigs (amenaza victoria al inicio de su próximo turno)
+  if (botGigs >= 7) {
+    score += 240;
+  }
+
+  // Street Cred (útil para triggers, Flathead imbloqueable, Towerfall y desempates)
   const botCred = calculateStreetCred(bot.gigs || []);
   const playerCred = calculateStreetCred(player.gigs || []);
-  score += (botCred - playerCred) * 1.4;
+  score += (botCred - playerCred) * 1.45;
 
-  // Presencia de mesa (Unidades, Poder, Gears, Blockers, Ready vs Spent)
+  // Presencia de mesa (Unidades, Poder, Gears, Blockers, Ready vs Spent, motores de valor)
   const evalField = (side, oppSide) => {
     let val = 0;
     const oppHasCorpo = (oppSide.field || []).some(isCorpo);
     for (const u of side.field || []) {
+      const cid = resolveId(u);
       const pow = Number(u.currentPower || 0);
       const gearCount = (u.gear || []).length;
-      val += 18 + pow * 4.8 + gearCount * 8;
-      if (pow >= 10) val += 16; // Umbral oficial de robo de 2 Gigs
-      if (hasKeyword(u, 'Blocker')) val += u.isSpent ? 4 : 15;
-      if (!u.isSpent && !u.isLagging) val += 7;
-      if (isJohnny(u) && oppHasCorpo) val += 18;
-      if ((u.gear || []).some((g) => ['CP-116', 'CP-151'].includes(resolveId(g)))) {
-        val += 10; // Satori / Zetatech Faceplate generan cartas cada turno
+      val += 20 + pow * 5.2 + gearCount * 9;
+      if (pow >= 10) val += 22; // Umbral oficial de robo de 2 Gigs
+      if (hasKeyword(u, 'Blocker')) val += u.isSpent ? 5 : 19;
+      if (!u.isSpent && !u.isLagging && !u.cannotAttackUntilNextTurn) val += 8;
+      if (u.cannotAttackUntilNextTurn) val -= 12;
+      if (u.cannotReadyUntilNextTurn) val -= 14;
+      if (isJohnny(u) && oppHasCorpo) val += 22;
+      if (['CP-095', 'CP-077', 'CP-096', 'CP-064', 'CP-075'].includes(cid)) val += 10; // Pepe, Misty, Placide, Lizzy, Meredith
+      if ((u.gear || []).some((g) => ['CP-116', 'CP-151', 'CP-089', 'CP-114'].includes(resolveId(g)))) {
+        val += 14; // Satori / Zetatech Faceplate / Overwatch / Sandevistan
       }
     }
     return val;
   };
   score += evalField(bot, player) - evalField(player, bot);
 
-  // Mano y economía de Eddies
-  score += ((bot.hand || []).length - (player.hand || []).length) * 11;
-  score += ((bot.eddies || []).length - (player.eddies || []).length) * 9;
+  // Cobertura defensiva: si el jugador tiene atacantes que amenazan llegar a 7 Gigs, los Blockers listos del Bot valen oro
+  const botReadyBlockers = (bot.field || []).filter((u) => !u.isSpent && hasKeyword(u, 'Blocker')).length;
+  const playerFutureAttackers = (player.field || []).filter(
+    (u) => !u.cannotAttackUntilNextTurn && !['CP-019', 'CP-077'].includes(resolveId(u))
+  ).length;
+  if (playerGigs >= 5 && playerFutureAttackers > botReadyBlockers) {
+    score -= (playerFutureAttackers - botReadyBlockers) * 28;
+  }
 
-  // Leyendas boca arriba (habilidades + potencial Go Solo)
-  const botUpLegends = (bot.legends || []).filter((l) => l.isFaceUp && !l.isRemovedFromGame && !l.isOnField).length;
-  const playerUpLegends = (player.legends || []).filter((l) => l.isFaceUp && !l.isRemovedFromGame && !l.isOnField).length;
-  score += (botUpLegends - playerUpLegends) * 8;
+  // Mano y economía de Eddies (ponderación realista de ventaja de cartas)
+  score += ((bot.hand || []).length - (player.hand || []).length) * 14;
+  score += ((bot.eddies || []).length - (player.eddies || []).length) * 10;
+
+  // Leyendas boca arriba y sinergias activas (Hanako pares, Alt min-Gigs, River Ward, Overwatch en Leyenda)
+  const evalLegends = (side) => {
+    let val = 0;
+    const gigs = side.gigs || [];
+    const valCounts = new Map();
+    let minGigs = 0;
+    for (const g of gigs) {
+      const v = Number(g.value || 0);
+      valCounts.set(v, (valCounts.get(v) || 0) + 1);
+      if (v === 1) minGigs += 1;
+    }
+    const pairCount = [...valCounts.values()].filter((c) => c >= 2).length;
+
+    for (const l of side.legends || []) {
+      if (!l.isFaceUp || l.isRemovedFromGame || l.isOnField) continue;
+      const lid = resolveId(l);
+      val += 10 + (l.gear || []).length * 10;
+      if (lid === 'CP-045') val += pairCount * 12; // Hanako roba cada inicio de turno por par
+      if (lid === 'CP-008') val += minGigs * 7; // Alt descuenta Programas
+      if (lid === 'CP-104') val += 6; // River Ward equipa Gears gratis
+    }
+    return val;
+  };
+  score += evalLegends(bot) - evalLegends(player);
 
   // Bonus por tener Quick defensivo + Eddies abiertos cuando el jugador tiene mesa
   const botOpen = getOpenEddies(bot);
@@ -136,7 +180,7 @@ export function evaluateBoardState(gameState) {
     (c) => hasKeyword(c, 'Quick') && getEffectiveCardCost(c, bot, gameState) <= botOpen
   );
   if (botHasQuick && (player.field || []).length > 0) {
-    score += 14;
+    score += 16;
   }
 
   return score;
@@ -411,11 +455,11 @@ export function findBotLethalPlan(gameState, bot, player) {
  */
 export function chooseBestActionFromCurvePlan(actions, maxEddies, rawMaxEddies, botDifficulty = 2) {
   if (!Array.isArray(actions) || actions.length === 0) return null;
-  if (actions.length === 1 || botDifficulty < 2) {
-    return [...actions].sort((a, b) => b.score - a.score)[0];
+  if (actions.length === 1) {
+    return actions[0];
   }
 
-  // Tomar los top 9 candidatos para búsqueda combinatoria rápida (<1ms)
+  // Todos los niveles planifican curva coherente (el nivel solo ajusta profundidad de combos)
   const pool = [...actions].sort((a, b) => b.score - a.score).slice(0, 9);
 
   const isDrawAction = (act) => {
@@ -517,9 +561,13 @@ export function chooseSmartFixerDieForBot(bot, player, eligibleDice = [], gameSt
   const sortedDesc = [...sortedAsc].reverse();
 
   const botDifficulty = Math.max(1, Math.min(3, Number(gameState?.botDifficulty || 1)));
-  if (botDifficulty === 1 && Math.random() < 0.35) {
-    return sortedAsc[0];
-  }
+  const oppHas6thStreet = (player?.field || []).some((u) => resolveId(u) === 'CP-001');
+  const safeEligible =
+    oppHas6thStreet && eligibleDice.length > 1
+      ? eligibleDice.filter((d) => String(d).toLowerCase() !== 'd6')
+      : eligibleDice;
+  const safeAsc = [...safeEligible].sort((a, b) => dieSize(a) - dieSize(b));
+  const safeDesc = [...safeAsc].reverse();
 
   // ¿El jugador amenaza con robarnos un Gig en su próximo turno?
   const playerUnits = (player?.field || []).filter((u) => {
@@ -529,20 +577,29 @@ export function chooseSmartFixerDieForBot(bot, player, eligibleDice = [], gameSt
   const botBlockers = (bot?.field || []).filter((u) => hasKeyword(u, 'Blocker'));
   const playerThreatensTheft = playerUnits.length > botBlockers.length;
 
-  // Si el Bot controla a 6th Street Recruits (sinergia con D6) o está en peligro de robo -> rodar dado pequeño (D4/D6)
+  // Sinergia de min-Gig (Alt Cunningham / Three Mouths / Chrome Reverie / Pyramid Song) -> D4 temprano
+  const botWantsMinGig =
+    !(bot?.gigs || []).some((g) => Number(g.value) === 1) &&
+    ((bot?.legends || []).some((l) => resolveId(l) === 'CP-008') ||
+      (bot?.hand || []).some((c) => ['CP-129', 'CP-018', 'CP-098'].includes(resolveId(c))));
+  if (botWantsMinGig && safeAsc.includes('d4')) {
+    return 'd4';
+  }
+
+  // Si el jugador amenaza robo sin bloquear -> rodar dado pequeño seguro
   if (playerThreatensTheft) {
-    return sortedAsc[0];
+    return safeAsc[0];
   }
 
   // Si el Bot tiene ventaja de mesa o necesita subir Street Cred -> rodar dado grande (D12/D10)
   const botCred = calculateStreetCred(bot?.gigs || []);
   const playerCred = calculateStreetCred(player?.gigs || []);
   if ((bot?.field || []).length >= playerUnits.length || botCred < playerCred) {
-    return sortedDesc[0];
+    return botDifficulty >= 2 ? safeDesc[0] : (safeDesc[0] || sortedDesc[0]);
   }
 
   // Por defecto: dado intermedio-alto para ir construyendo Street Cred sin exponerse demasiado
-  return sortedDesc[Math.min(1, sortedDesc.length - 1)] || sortedAsc[0];
+  return safeDesc[Math.min(1, safeDesc.length - 1)] || safeAsc[0];
 }
 
 /**
@@ -971,4 +1028,366 @@ export function chooseBestAttackObjectiveForUnit(gameState, unit, readyUnits = [
   }
 
   return { decision: 'HOLD', targetUnit: null, score: 0 };
+}
+
+/**
+ * 10. ESTIMADOR RÁPIDO DE COMBATE ESPERADO PARA SIMULACIÓN (IA v7)
+ * Estima el valor real que los atacantes listos del Bot pueden generar ESTE MISMO TURNO
+ * (Gigs robados limpios, Blockers derribados, unidades gastadas eliminadas y motores de valor)
+ * para que el Beam Search entienda el impacto real de girar un Blocker, equipar un Gear a 10 fuerza
+ * o desplegar un Go Solo / Adrenaline.
+ */
+export function simulateExpectedCombatDelta(simState) {
+  if (!simState?.bot || !simState?.player || simState.isGameOver) return 0;
+  const bot = simState.bot;
+  const player = simState.player;
+  const readyAttackers = (bot.field || []).filter((u) => canUnitAttack(u, bot, simState));
+  if (readyAttackers.length === 0) return 0;
+
+  const readyBlockers = (player.field || [])
+    .filter((u) => !u.isSpent && hasKeyword(u, 'Blocker'))
+    .map((b) => ({ unit: b, pow: Number(b.currentPower || 0), used: false }))
+    .sort((a, b) => b.pow - a.pow);
+
+  const spentEnemies = (player.field || [])
+    .filter((u) => u.isSpent && !u.cannotBeDefeatedThisTurn)
+    .map((e) => ({ unit: e, pow: Number(e.currentPower || 0), used: false }))
+    .sort((a, b) => b.pow - a.pow);
+
+  let playerGigsLeft = (player.gigs || []).length;
+  let botGigsNow = (bot.gigs || []).length;
+  const mustStealToSurvive = playerGigsLeft >= 7;
+  let expectedGain = 0;
+
+  // Ordenar atacantes: primero imbloqueables o más fuertes para medir presión real
+  const sortedAtt = [...readyAttackers].sort((a, b) => {
+    const aUnb = !canUnitBeBlocked(a, 'bot', simState) ? 1 : 0;
+    const bUnb = !canUnitBeBlocked(b, 'bot', simState) ? 1 : 0;
+    if (aUnb !== bUnb) return bUnb - aUnb;
+    return (b.currentPower || 0) - (a.currentPower || 0);
+  });
+
+  for (const att of sortedAtt) {
+    const atkPow = Math.max(0, Number(att.currentPower || 0) + getAttackPowerBonus(att, bot).bonus);
+    const stealCount = calculateGigsToSteal(atkPow);
+    const unblockable = !canUnitBeBlocked(att, 'bot', simState);
+    const hasEngineGear = (att.gear || []).some((g) => ['CP-116', 'CP-151'].includes(resolveId(g)));
+
+    if (playerGigsLeft > 0 && stealCount > 0 && canUnitAttack(att, bot, simState, 'GIGS')) {
+      const blocker = !unblockable ? readyBlockers.find((b) => !b.used) : null;
+      if (!blocker) {
+        const actualSteal = Math.min(stealCount, playerGigsLeft);
+        playerGigsLeft -= actualSteal;
+        botGigsNow += actualSteal;
+        expectedGain += actualSteal * (mustStealToSurvive ? 160 : 58);
+        if (simState.overtime && botGigsNow >= 7) expectedGain += 1200;
+        else if (botGigsNow >= 7) expectedGain += 180;
+        if (hasEngineGear) expectedGain += 14;
+        continue;
+      } else {
+        const myFight = getEffectiveFightPower(att, bot, blocker.unit, true).power;
+        const bFight = getEffectiveFightPower(blocker.unit, player, att, false).power;
+        const cleanKillBlocker = (isJohnny(att) && isCorpo(blocker.unit)) || myFight > bFight;
+        if (cleanKillBlocker) {
+          blocker.used = true;
+          expectedGain += 36 + bFight * 3.5;
+          if (hasEngineGear) expectedGain += 12;
+          continue;
+        }
+      }
+    }
+
+    // Evaluar matar unidad rival gastada limpiamente
+    if (canUnitAttack(att, bot, simState, 'UNIT')) {
+      const killable = spentEnemies.find((e) => {
+        if (e.used) return false;
+        const myF = getEffectiveFightPower(att, bot, e.unit, true).power;
+        const eF = getEffectiveFightPower(e.unit, player, att, false).power;
+        return (isJohnny(att) && isCorpo(e.unit)) || myF > eF;
+      });
+      if (killable) {
+        killable.used = true;
+        expectedGain += 24 + killable.pow * 4.5 + (killable.unit.gear || []).length * 10;
+        if (isJohnny(att) && playerGigsLeft > 0) {
+          // Johnny se endereza gratis y además puede presionar Gigs!
+          expectedGain += 45;
+        }
+      }
+    }
+  }
+
+  return expectedGain;
+}
+
+/**
+ * 11. PLANIFICADOR MULTI-PASO POR SIMULACIÓN (BEAM SEARCH DE TURNO — IA v7)
+ * Simula secuencias reales de 1 a 3 acciones sobre clones del motor (Cartas, Gears, Go Solo)
+ * y evalúa cada rama por su estado resultante real (`evaluateBoardState + simulateExpectedCombatDelta`),
+ * garantizando coherencia táctica (robo primero, despejar Blockers antes de atacar, no desperdiciar removal).
+ */
+export function planBotTurnBeamSearch(gameState, initialActions, options = {}) {
+  const {
+    maxCapacity = 0,
+    rawMaxCapacity = 0,
+    botDifficulty = 2,
+    applyActionOnSim = null,
+    buildActionsForSim = null
+  } = options;
+
+  if (!Array.isArray(initialActions) || initialActions.length === 0) return null;
+  const fallbackBest = chooseBestActionFromCurvePlan(initialActions, maxCapacity, rawMaxCapacity, botDifficulty);
+  if (typeof applyActionOnSim !== 'function') return fallbackBest;
+
+  const isDrawCard = (act) => {
+    if (!act?.card) return false;
+    const id = resolveId(act.card);
+    return ['CP-085', 'CP-037', 'CP-129', 'CP-014', 'CP-006', 'CP-127'].includes(id);
+  };
+
+  const baseEval = evaluateBoardState(gameState) + simulateExpectedCombatDelta(gameState);
+  const beamWidth = botDifficulty >= 3 ? 4 : botDifficulty >= 2 ? 3 : 2;
+  const maxDepth = botDifficulty >= 3 ? 3 : 2;
+
+  const topFirstCandidates = [];
+  const seenFirst = new Set();
+  for (const cand of [fallbackBest, ...[...initialActions].sort((a, b) => b.score - a.score)]) {
+    if (!cand) continue;
+    const key = `${cand.kind}:${cand.card?.instanceId}:${cand.targetId || ''}`;
+    if (seenFirst.has(key)) continue;
+    seenFirst.add(key);
+    topFirstCandidates.push(cand);
+    if (topFirstCandidates.length >= 6) break;
+  }
+
+  let beam = [];
+  for (const act of topFirstCandidates) {
+    try {
+      const sim = JSON.parse(JSON.stringify(gameState));
+      const res = applyActionOnSim(sim, act);
+      if (!res?.success) continue;
+      // Si la acción dispara un modal interactivo para el jugador (ej: Fool on the Hill / Live With Aftermath),
+      // valorarla por su ganancia heurística controlada + impacto real ya aplicado
+      const simScore =
+        evaluateBoardState(sim) +
+        simulateExpectedCombatDelta(sim) +
+        (isDrawCard(act) ? 18 : 0) +
+        (act === fallbackBest ? 6 : 0) +
+        act.score * 0.22;
+      beam.push({
+        sim,
+        firstAction: act,
+        totalScore: simScore,
+        depth: 1,
+        actionsTaken: [act]
+      });
+    } catch {
+      // Ignorar ramas inválidas
+    }
+  }
+
+  if (beam.length === 0) return fallbackBest;
+
+  // Evaluar también la opción de "NO jugar nada más todavía" (por si todos los removal son desperdicio real!)
+  // Solo se rechaza jugar una carta si TODAS las opciones empeoran gravemente el tablero (ej: Live With the Aftermath suicida)
+  let bestLeaf = [...beam].sort((a, b) => b.totalScore - a.totalScore)[0];
+
+  // Expandir Beam Search a profundidad 2..maxDepth para descubrir sinergias de 2-3 jugadas (ej: tap Blocker + Gear a 10 poder)
+  if (typeof buildActionsForSim === 'function' && maxDepth >= 2) {
+    let currentLayer = [...beam].sort((a, b) => b.totalScore - a.totalScore).slice(0, beamWidth);
+    for (let d = 2; d <= maxDepth; d += 1) {
+      const nextLayer = [];
+      for (const node of currentLayer) {
+        if (node.sim.isGameOver || node.sim.pendingModalChoice || node.sim.pendingCardChoice || node.sim.pendingTargetSelection) {
+          continue;
+        }
+        const followUps = buildActionsForSim(node.sim) || [];
+        const topNext = [...followUps].sort((a, b) => b.score - a.score).slice(0, 3);
+        for (const nextAct of topNext) {
+          try {
+            const nextSim = JSON.parse(JSON.stringify(node.sim));
+            const res2 = applyActionOnSim(nextSim, nextAct);
+            if (!res2?.success) continue;
+            const leafScore =
+              evaluateBoardState(nextSim) +
+              simulateExpectedCombatDelta(nextSim) +
+              (isDrawCard(node.firstAction) ? 20 : 0) +
+              (node.firstAction === fallbackBest ? 6 : 0) +
+              (node.actionsTaken.reduce((s, a) => s + a.score, 0) + nextAct.score) * 0.14 +
+              d * 6;
+            const child = {
+              sim: nextSim,
+              firstAction: node.firstAction,
+              totalScore: leafScore,
+              depth: d,
+              actionsTaken: [...node.actionsTaken, nextAct]
+            };
+            nextLayer.push(child);
+            if (leafScore > bestLeaf.totalScore) {
+              bestLeaf = child;
+            }
+          } catch {}
+        }
+      }
+      if (nextLayer.length === 0) break;
+      currentLayer = nextLayer.sort((a, b) => b.totalScore - a.totalScore).slice(0, beamWidth);
+    }
+  }
+
+  // Si la mejor acción empeora severamente el tablero respecto a no hacer nada (y no es robo ni pieza de letal/supervivencia), omitirla
+  const chosenAct = bestLeaf?.firstAction || fallbackBest;
+  if (
+    bestLeaf &&
+    bestLeaf.totalScore < baseEval - 28 &&
+    !isDrawCard(chosenAct) &&
+    !chosenAct.allowBreakQuickReserve &&
+    getCardType(chosenAct.card) === 'PROGRAM'
+  ) {
+    return null;
+  }
+
+  return chosenAct;
+}
+
+/**
+ * 12. DETECTOR DE SECUENCIA INTELIGENTE: ¿CONVIENE ATACAR ANTES DE DESPLEGAR UNIDADES LENTAS? (IA v7)
+ * Igual que un jugador humano / Pixelborn:
+ * Si el Bot tiene atacantes listos con motores de robo o enderezado de Eddies/Leyendas
+ * (Satori, Zetatech Faceplate, Pepe Najarro, Delamain Cab, Evelyn Parker + CORPO/GANGER)
+ * y NO necesita jugar primero un buff/removal/Go Solo para esos atacantes,
+ * ataca PRIMERO para obtener la carta/Eddies extra y luego despliega en Post-Combate!
+ */
+export function shouldBotAttackBeforeDeploying(gameState) {
+  if (!gameState?.bot || !gameState?.player || gameState.isGameOver) return false;
+  if (gameState.turnNumber <= 2) return false; // En Turno 1 no suele haber atacantes listos
+  const bot = gameState.bot;
+  const player = gameState.player;
+
+  const readyAttackers = (bot.field || []).filter((u) => canUnitAttack(u, bot, gameState));
+  if (readyAttackers.length === 0) return false;
+
+  // Si hay un atacante con motor de valor al atacar/robar (Satori, Faceplate, Pepe Najarro, Delamain, Evelyn+Corpo/Ganger)
+  const hasEvelynUp = (bot.legends || []).some(
+    (l) => l.isFaceUp && !l.isRemovedFromGame && resolveId(l) === 'CP-033'
+  );
+  const hasValueAttacker = readyAttackers.some((u) => {
+    const cid = resolveId(u);
+    const gears = (u.gear || []).map((g) => resolveId(g));
+    if (gears.includes('CP-116') || gears.includes('CP-151')) return true; // Satori / Zetatech Faceplate
+    if (cid === 'CP-095' || cid === 'CP-023') return true; // Pepe Najarro / Delamain Cab
+    if (hasEvelynUp && /\b(CORPO|GANGER)\b/i.test(`${u.traits || ''} ${u.cardType || ''} ${u.faction || ''}`)) return true;
+    return false;
+  });
+
+  if (!hasValueAttacker) return false;
+
+  // Verificar que el jugador NO tenga un Blocker listo que mate gratis a nuestro atacante de valor
+  // ni que tengamos en mano un removal barato para quitar ese Blocker antes de atacar
+  const playerReadyBlockers = (player.field || []).filter((u) => !u.isSpent && hasKeyword(u, 'Blocker'));
+  if (playerReadyBlockers.length > 0) {
+    const botCap = getOpenEddies(bot);
+    const hasAntiBlockerInHand = (bot.hand || []).some((c) => {
+      if (getCardType(c) !== 'PROGRAM') return false;
+      const cid = resolveId(c);
+      return (
+        ['CP-020', 'CP-074', 'CP-028', 'CP-062', 'CP-130', 'CP-013', 'CP-016'].includes(cid) &&
+        getEffectiveCardCost(c, bot, gameState) <= botCap
+      );
+    });
+    if (hasAntiBlockerInHand) return false; // Mejor quitar/girar el Blocker primero!
+  }
+
+  // Verificar que el atacante de valor tenga realmente un ataque rentable ahora mismo (Gigs o unidad gastada ganable)
+  const playbook = detectBotArchetypePlaybook(bot);
+  const danger = assessDangerAndSurvival(gameState);
+  for (const u of readyAttackers) {
+    const plan = chooseBestAttackObjectiveForUnit(gameState, u, readyAttackers, {
+      attackDanger: danger,
+      playerReadyBlockers,
+      playerHasSafetyOverride: Boolean(player.safetyOverrideActive),
+      playbook
+    });
+    if (plan.decision === 'GIGS' || plan.decision === 'UNIT') {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 13. COORDINADOR DE ORDEN DE ATAQUE EN EQUIPO (IA v7)
+ * Ordena todos los atacantes listos del Bot de forma coherente:
+ * 1) Unidades provocadas (obligatorio)
+ * 2) Johnny Silverhand cuando puede matar a una unidad gastada y enderezarse GRATIS
+ * 3) Baiteo con atacante barato ante Safety Override rival activo
+ * 4) Contra 1 Blocker rival: si un atacante vence limpiamente al Blocker, entra primero para forzar pérdida o paso libre
+ * 5) Motores de robo/Eddies (Satori, Zetatech Faceplate, Pepe Najarro) antes que atacantes planos
+ * 6) Mayor poder / 2-Gig attackers
+ */
+export function planCoordinatedBotAttackOrder(gameState, readyUnits = [], ctx = {}) {
+  const bot = gameState?.bot;
+  const player = gameState?.player;
+  if (!Array.isArray(readyUnits) || readyUnits.length <= 1 || !bot || !player) return readyUnits;
+
+  const {
+    playerReadyBlockers = [],
+    playerHasSafetyOverride = false,
+    playerHasHiddenTrickThreat = false,
+    attackDifficulty = 2,
+    getUnitStrategicValueFn = (u) => Number(u?.currentPower || 0)
+  } = ctx;
+
+  const spentEnemies = (player.field || []).filter((u) => u.isSpent && !u.cannotBeDefeatedThisTurn);
+  const hasValueEngine = (u) =>
+    ['CP-095', 'CP-023'].includes(resolveId(u)) ||
+    (u.gear || []).some((g) => ['CP-116', 'CP-151'].includes(resolveId(g)));
+
+  const canCleanBeatAllBlockers = (u) => {
+    if (playerReadyBlockers.length === 0) return false;
+    if (!canUnitBeBlocked(u, 'bot', gameState)) return true;
+    return playerReadyBlockers.every((b) => {
+      if (isJohnny(u) && isCorpo(b)) return true;
+      const myF = getEffectiveFightPower(u, bot, b, true).power;
+      const bF = getEffectiveFightPower(b, player, u, false).power;
+      return myF > bF;
+    });
+  };
+
+  const isJohnnyFreeKill = (u) => {
+    if (!isJohnny(u) || u.hasReadiedThisTurn || playerHasSafetyOverride) return false;
+    return spentEnemies.some((e) => {
+      if (isCorpo(e)) return true;
+      return getEffectiveFightPower(u, bot, e, true).power > getEffectiveFightPower(e, player, u, false).power;
+    });
+  };
+
+  return [...readyUnits].sort((a, b) => {
+    // 1. Ataque obligatorio primero
+    if (Boolean(a.mustAttackNextTurn) !== Boolean(b.mustAttackNextTurn)) {
+      return a.mustAttackNextTurn ? -1 : 1;
+    }
+    // 2. Johnny Silverhand con kill + enderezado gratis
+    const aJ = isJohnnyFreeKill(a) ? 1 : 0;
+    const bJ = isJohnnyFreeKill(b) ? 1 : 0;
+    if (aJ !== bJ) return bJ - aJ;
+
+    // 3. Si el rival tiene Safety Override activo o Blocker + truco oculto: mandar primero el sacrificable más barato
+    if ((playerHasSafetyOverride || (attackDifficulty >= 2 && playerReadyBlockers.length > 0 && playerHasHiddenTrickThreat)) && readyUnits.length >= 2) {
+      return getUnitStrategicValueFn(a) - getUnitStrategicValueFn(b);
+    }
+
+    // 4. Contra Blockers rivales sin Safety Override: liderar con quien vence limpiamente al Blocker (fuerza el dilema real)
+    if (playerReadyBlockers.length > 0) {
+      const aBeats = canCleanBeatAllBlockers(a) ? 1 : 0;
+      const bBeats = canCleanBeatAllBlockers(b) ? 1 : 0;
+      if (aBeats !== bBeats) return bBeats - aBeats;
+    }
+
+    // 5. Motores de robo / enderezado (Satori / Zetatech Faceplate / Pepe / Delamain)
+    const aVal = hasValueEngine(a) ? 1 : 0;
+    const bVal = hasValueEngine(b) ? 1 : 0;
+    if (aVal !== bVal) return bVal - aVal;
+
+    // 6. Mayor poder efectivo primero
+    return (b.currentPower || 0) - (a.currentPower || 0);
+  });
 }

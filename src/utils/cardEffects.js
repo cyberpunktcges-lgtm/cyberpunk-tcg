@@ -1212,7 +1212,13 @@ export function executeProgramEffect(state, playerKey, card) {
         onlyReady: true
       });
     } else {
-      const target = [...eligible].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+      // Bot AI v7: priorizar Blockers listos si el Bot tiene atacantes, y si no la mayor amenaza (poder + Gears)
+      const botHasReadyAtt = (p.field || []).some((u) => !u.isSpent && !u.isLagging);
+      const scoreTarget = (u) => {
+        const isBlk = /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''} ${u.ability || ''} ${(u.gear || []).map((g) => g.keywords || g.rulesText || '').join(' ')}`);
+        return (u.currentPower || 0) * 3 + (u.gear || []).length * 6 + (isBlk && botHasReadyAtt ? 40 : 0);
+      };
+      const target = [...eligible].sort((a, b) => scoreTarget(b) - scoreTarget(a))[0];
       target.isSpent = true;
       state.actionLog.unshift(`👁️ [Corporate Surveillance Rival] Gira (Spend) a tu unidad "${target.name}".`);
     }
@@ -1375,7 +1381,20 @@ export function executeProgramEffect(state, playerKey, card) {
           targetScope: 'RIVAL_UNITS'
         });
       } else {
-        const target = [...oppUnits].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+        // Bot AI v7: en Reacción apuntar SIEMPRE al atacante actual; en turno propio, a quien cambia combate con -1
+        const reactAttId = state.pendingReaction?.attackerUnitId || null;
+        const reactAtt = reactAttId ? oppUnits.find((u) => u.instanceId === reactAttId) : null;
+        let target = reactAtt || null;
+        if (!target) {
+          const myReady = (p.field || []).filter((u) => !u.isSpent && !u.isLagging);
+          const flipCandidate = oppUnits.find((eu) =>
+            myReady.some((mu) => (eu.currentPower || 0) === (mu.currentPower || 0) || (eu.currentPower || 0) === (mu.currentPower || 0) + 1)
+          );
+          target =
+            flipCandidate ||
+            oppUnits.find((eu) => (eu.currentPower || 0) === 10) ||
+            [...oppUnits].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+        }
         target.currentPower = Math.max(0, (target.currentPower || 1) - 1);
         state.actionLog.unshift(`🏎️ [Floor It! Rival] Reduce el poder de tu unidad "${target.name}" en 1.`);
       }
@@ -1622,9 +1641,13 @@ export function executeProgramEffect(state, playerKey, card) {
         targetScope: 'RIVAL_UNITS'
       });
     } else {
-      const readyFirst = oppUnits.filter((u) => !u.isSpent);
-      const pool = readyFirst.length > 0 ? readyFirst : oppUnits;
-      const target = [...pool].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+      // Bot AI v7: priorizar Blockers listos cuando vamos a atacar, o la mayor amenaza con Gears
+      const botHasReadyAtt = (p.field || []).some((u) => !u.isSpent && !u.isLagging);
+      const scoreTarget = (u) => {
+        const isBlk = /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''} ${u.ability || ''} ${(u.gear || []).map((g) => g.keywords || g.rulesText || '').join(' ')}`);
+        return (u.currentPower || 0) * 3.5 + (u.gear || []).length * 7 + (!u.isSpent ? 10 : 0) + (!u.isSpent && isBlk && botHasReadyAtt ? 38 : 0);
+      };
+      const target = [...oppUnits].sort((a, b) => scoreTarget(b) - scoreTarget(a))[0];
       const casterIsActive = state.activePlayer === playerKey;
       target.isSpent = true;
       target.cannotReadyUntilNextTurn = true;
@@ -1668,7 +1691,24 @@ export function executeProgramEffect(state, playerKey, card) {
         ]
       };
     } else {
-      drawCards(p, 2, state, cardName);
+      // Bot AI v7: congelar una amenaza gigante si el jugador amenaza victoria el próximo turno y faltan Blockers; si no, robar 2
+      const unfrozenOpp = (opp.field || []).filter((u) => !u.cannotAttackUntilNextTurn);
+      const biggestThreat = [...unfrozenOpp].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+      const botReadyBlockers = (p.field || []).filter((u) => !u.isSpent && /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`)).length;
+      const urgentFreeze =
+        biggestThreat &&
+        ((opp.gigs || []).length >= 5 && (biggestThreat.currentPower || 0) >= 6 && botReadyBlockers === 0) ||
+        ((p.deck || []).length < 2 && biggestThreat);
+      if (urgentFreeze && biggestThreat) {
+        const casterIsActive = state.activePlayer === playerKey;
+        biggestThreat.cannotAttackUntilNextTurn = true;
+        biggestThreat.frozenAtTurn = state.turnNumber;
+        biggestThreat.cannotAttackUntilTurn = state.turnNumber + (casterIsActive ? 2 : 1);
+        biggestThreat.frozenByPlayerKey = playerKey;
+        state.actionLog.unshift(`🎶 [Nocturne Op55N1 Rival] Congela a "${biggestThreat.name}": no podrá atacar hasta su próximo turno.`);
+      } else {
+        drawCards(p, 2, state, cardName);
+      }
     }
     return { executed: true };
   }
@@ -1730,26 +1770,49 @@ export function executeProgramEffect(state, playerKey, card) {
         selectedTargetGig: null
       });
     } else {
-      // Lógica de IA para el rival
+      // Bot AI v7: priorizar SIEMPRE crear un par de valores entre los Gigs PROPIOS para garantizar el ROBO DE 1 CARTA!
       const allFriendly = p.gigs || [];
       const allRival = opp.gigs || [];
       let targetGig = null;
       let sourceGig = null;
 
       const allGigs = [...allFriendly, ...allRival];
-      const highestVal = Math.max(...allGigs.map((g) => g.value || 0));
-      const sourceObj = allGigs.find((g) => (g.value || 0) === highestVal);
+      const alreadyHasPair = new Set(allFriendly.map((g) => Number(g.value))).size < allFriendly.length;
 
-      const upgradableFriendly = [...allFriendly]
-        .filter((g) => (g.value || 1) < getGigMaxFace(g))
-        .sort((a, b) => (Math.min(getGigMaxFace(b), highestVal) - (b.value || 1)) - (Math.min(getGigMaxFace(a), highestVal) - (a.value || 1)));
-      const bestFriendly = upgradableFriendly[0] || [...allFriendly].sort((a, b) => (a.value || 0) - (b.value || 0))[0];
-      if (bestFriendly && sourceObj && (bestFriendly.value || 0) < Math.min(getGigMaxFace(bestFriendly), highestVal)) {
-        targetGig = bestFriendly;
-        sourceGig = sourceObj;
-      } else if (allFriendly.length >= 2) {
-        targetGig = allFriendly[1];
-        sourceGig = allFriendly[0];
+      if (!alreadyHasPair && allFriendly.length >= 2) {
+        // Buscar la pareja más rentable (mayor ganancia de Street Cred que cree par propio)
+        let bestPairGain = -999;
+        for (const ownT of allFriendly) {
+          const maxF = getGigMaxFace(ownT);
+          for (const ownS of allFriendly) {
+            if (ownS === ownT) continue;
+            const sv = Number(ownS.value || 1);
+            if (sv <= maxF) {
+              const gain = sv - Number(ownT.value || 1);
+              if (gain > bestPairGain) {
+                bestPairGain = gain;
+                targetGig = ownT;
+                sourceGig = ownS;
+              }
+            }
+          }
+        }
+      }
+
+      if (!targetGig || !sourceGig) {
+        const highestVal = Math.max(...allGigs.map((g) => g.value || 0));
+        const sourceObj = allGigs.find((g) => (g.value || 0) === highestVal);
+        const upgradableFriendly = [...allFriendly]
+          .filter((g) => (g.value || 1) < getGigMaxFace(g))
+          .sort((a, b) => (Math.min(getGigMaxFace(b), highestVal) - (b.value || 1)) - (Math.min(getGigMaxFace(a), highestVal) - (a.value || 1)));
+        const bestFriendly = upgradableFriendly[0] || [...allFriendly].sort((a, b) => (a.value || 0) - (b.value || 0))[0];
+        if (bestFriendly && sourceObj && (bestFriendly.value || 0) < Math.min(getGigMaxFace(bestFriendly), highestVal)) {
+          targetGig = bestFriendly;
+          sourceGig = sourceObj;
+        } else if (allFriendly.length >= 2) {
+          targetGig = allFriendly[1];
+          sourceGig = allFriendly[0];
+        }
       }
 
       if (targetGig && sourceGig) {
@@ -1797,7 +1860,12 @@ export function executeProgramEffect(state, playerKey, card) {
         }
       } else {
         if (hasRivalUnits) {
-          const target = [...opp.field].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+          // Bot AI v7: con d4 mínimo (ambos efectos), priorizar la unidad rival más valiosa con poder <= 4
+          // para dejarla a 0 y enviarla al FONDO DEL MAZO!
+          const killableZero = opp.field
+            .filter((u) => (u.currentPower || 0) > 0 && (u.currentPower || 0) <= 4)
+            .sort((a, b) => ((b.currentPower || 0) + (b.gear || []).length * 2.5) - ((a.currentPower || 0) + (a.gear || []).length * 2.5));
+          const target = killableZero[0] || [...opp.field].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
           const before = target.currentPower || 0;
           target.currentPower = Math.max(0, before - 4);
           state.actionLog.unshift(
@@ -2005,10 +2073,19 @@ export function executeProgramEffect(state, playerKey, card) {
       };
     } else {
       if (top3.length > 0) {
-        // Priorizar cartas de mayor impacto sin revelar nombres en el log (Search es información privada)
-        const sorted = [...top3].sort(
-          (a, b) => (Number(b.parsedCost ?? b.costNum ?? 0) - Number(a.parsedCost ?? a.costNum ?? 0))
-        );
+        // Bot AI v7: puntuar por utilidad real en la curva actual (removal/robo/unidades jugables) sin revelar nombres
+        const totalCap = (p.eddies || []).length + (p.legends || []).filter((l) => !l.isOnField && !l.isRemovedFromGame).length;
+        const scorePick = (c) => {
+          const cid = resolveCardId(c);
+          const cost = Number(c.parsedCost ?? c.costNum ?? 3);
+          let sc = 20;
+          if (cost <= totalCap + 1) sc += 25;
+          else if (cost >= totalCap + 3) sc -= 12;
+          if (['CP-130', 'CP-062', 'CP-074', 'CP-085', 'CP-028', 'CP-112', 'CP-089', 'CP-116', 'CP-151'].includes(cid)) sc += 22;
+          if (String(c.officialType || '').toUpperCase() === 'UNIT' && (p.field || []).length < 2) sc += 14;
+          return sc;
+        };
+        const sorted = [...top3].sort((a, b) => scorePick(b) - scorePick(a));
         const taken = sorted.slice(0, maxPick);
         const rest = sorted.slice(maxPick);
         p.hand.push(...taken);
@@ -2070,7 +2147,15 @@ export function executeProgramEffect(state, playerKey, card) {
         ]
       };
     } else {
-      if (hasRivalUnits) {
+      if (hasZeroUnits) {
+        for (let i = (opp.field?.length || 0) - 1; i >= 0; i--) {
+          if ((opp.field[i].currentPower || 0) === 0) {
+            const [dead] = opp.field.splice(i, 1);
+            sendUnitToBottomDeck(opp, dead, state);
+            state.actionLog.unshift(`🏢 [Towerfall Rival] "${dead.name}" (poder 0) es enviada al fondo del mazo.`);
+          }
+        }
+      } else if (hasRivalUnits) {
         const changes = [];
         (opp.field || []).forEach((u) => {
           const before = u.currentPower || 0;
@@ -4113,9 +4198,19 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
         ]
       };
     } else {
-      if (hasFriendlyUnit) {
-        p.field[0].currentPower = (p.field[0].currentPower || 0) + 2;
-        state.actionLog.unshift(`💼 [Dexter DeShawn Rival] Otorga +2 de poder a "${p.field[0].name}".`);
+      // Bot AI v7: solo dar +2 si en turno del Bot ayuda a un atacante listo a llegar a 10+ (2 Gigs) o ganar combate real; si no, ROBAR 1!
+      const readyAttackers = state.activePlayer === 'bot' ? (p.field || []).filter((u) => !u.isSpent && !u.isLagging) : [];
+      const hits10 = readyAttackers.find((u) => (u.currentPower || 0) >= 8 && (u.currentPower || 0) < 10);
+      const oppTargets = (opp.field || []).filter((u) => u.isSpent || /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`));
+      const flipsCombat =
+        !hits10 &&
+        readyAttackers.find((u) =>
+          oppTargets.some((e) => (u.currentPower || 0) <= (e.currentPower || 0) && (u.currentPower || 0) + 2 > (e.currentPower || 0))
+        );
+      const chosenBuffUnit = hits10 || flipsCombat || null;
+      if (chosenBuffUnit) {
+        chosenBuffUnit.currentPower = (chosenBuffUnit.currentPower || 0) + 2;
+        state.actionLog.unshift(`💼 [Dexter DeShawn Rival] Otorga +2 de poder a "${chosenBuffUnit.name}".`);
       } else {
         drawCards(p, 1, state, cardName);
       }
@@ -4237,9 +4332,18 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
         ]
       };
     } else {
-      if (hasFriendlyUnit) {
-        p.field[0].cannotBeDefeatedThisTurn = true;
-        state.actionLog.unshift(`🚗 [Muamar Reyes Rival] Inmuniza a "${p.field[0].name}" en combate este turno.`);
+      // Bot AI v7: solo dar inmunidad en combate si un atacante listo va a chocar contra un Blocker/rival fuerte; si no, ROBAR 1!
+      const readyAttackers = state.activePlayer === 'bot' ? (p.field || []).filter((u) => !u.isSpent && !u.isLagging) : [];
+      const oppBlockers = (opp.field || []).filter((u) => !u.isSpent && /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`));
+      const needsProtect =
+        readyAttackers.length > 0 && oppBlockers.length > 0
+          ? [...readyAttackers]
+              .filter((u) => oppBlockers.some((b) => (b.currentPower || 0) >= (u.currentPower || 0)))
+              .sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0]
+          : null;
+      if (needsProtect) {
+        needsProtect.cannotBeDefeatedThisTurn = true;
+        state.actionLog.unshift(`🚗 [Muamar Reyes Rival] Inmuniza a "${needsProtect.name}" en combate este turno.`);
       } else {
         drawCards(p, 1, state, cardName);
       }
@@ -4276,10 +4380,23 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
         ]
       };
     } else {
-      const readyRival = (opp.field || []).find((u) => !u.isSpent);
-      if (readyRival) {
-        readyRival.isSpent = true;
-        state.actionLog.unshift(`✝️ [Padre Rival] Gira (Spend) a tu unidad "${readyRival.name}".`);
+      // Bot AI v7: solo girar una unidad rival si es turno del Bot, tenemos atacantes listos y despeja un Blocker (o un objetivo matable); si no, ROBAR 1!
+      const botReadyAttackers = state.activePlayer === 'bot' ? (p.field || []).filter((u) => !u.isSpent && !u.isLagging) : [];
+      const maxBotAtk = Math.max(0, ...botReadyAttackers.map((u) => u.currentPower || 0));
+      const readyRivals = (opp.field || []).filter((u) => !u.isSpent);
+      const readyBlocker = readyRivals
+        .filter((u) => /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''} ${(u.gear || []).map((g) => g.keywords || '').join(' ')}`))
+        .sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+      const killableThreat =
+        !readyBlocker && maxBotAtk > 0
+          ? readyRivals
+              .filter((u) => (u.currentPower || 0) < maxBotAtk && ((u.currentPower || 0) >= 4 || (u.gear || []).length > 0))
+              .sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0]
+          : null;
+      const tapTarget = botReadyAttackers.length > 0 ? (readyBlocker || killableThreat) : null;
+      if (tapTarget) {
+        tapTarget.isSpent = true;
+        state.actionLog.unshift(`✝️ [Padre Rival] Gira (Spend) a tu unidad "${tapTarget.name}".`);
       } else {
         drawCards(p, 1, state, cardName);
       }
@@ -4311,7 +4428,25 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
       };
     } else {
       if (eligibleProgs.length > 0) {
-        const [prog] = eligibleProgs;
+        // Bot AI v7: elegir el Programa de MAYOR impacto en Trash en lugar del primero al azar
+        const priorityMap = {
+          'CP-130': 98, // Towerfall
+          'CP-028': 95, // (Don't Fear) The Reaper
+          'CP-062': 90, // Les Éléments
+          'CP-085': 88, // Nocturne Op55N1
+          'CP-074': 85, // Memory Relapse
+          'CP-112': 84, // Safety Override
+          'CP-129': 82, // Three Mouths
+          'CP-146': 80, // Wild in the Streets
+          'CP-013': 78, // Bonnie and Clyde
+          'CP-098': 76, // Pyramid Song
+          'CP-036': 74, // Floor It!
+          'CP-125': 72  // Take Control
+        };
+        const sortedProgs = [...eligibleProgs].sort(
+          (a, b) => (priorityMap[resolveCardId(b)] || 50) - (priorityMap[resolveCardId(a)] || 50)
+        );
+        const prog = sortedProgs[0];
         const idx = p.trash.findIndex((c) => c.instanceId === prog.instanceId);
         if (idx !== -1) p.trash.splice(idx, 1);
         p.hand.push(prog);
@@ -4384,9 +4519,28 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
         ]
       };
     } else {
-      if (hasRivalUnits) {
-        opp.field[0].currentPower = Math.max(0, (opp.field[0].currentPower || 0) - 2);
-        state.actionLog.unshift(`🌸 [Wakako Okada Rival] Reduce el poder de "${opp.field[0].name}" en 2.`);
+      // Bot AI v7: solo aplicar -2 si cambia combate real o baja umbral de un atacante rival en Reacción; si no, ROBAR 1!
+      let debuffTarget = null;
+      if (state.pendingReaction?.attackerUnitId && state.pendingReaction?.attackerPlayerKey === 'player') {
+        const att = (opp.field || []).find((u) => u.instanceId === state.pendingReaction.attackerUnitId);
+        if (att && (att.currentPower || 0) >= 2) {
+          const dropsTier = (att.currentPower || 0) >= 10 && (att.currentPower || 0) - 2 < 10;
+          const flipsDef = (p.field || []).some(
+            (b) => !b.isSpent && /blocker/i.test(`${b.keywords || ''} ${b.rulesText || ''}`) && (b.currentPower || 0) <= (att.currentPower || 0) && (b.currentPower || 0) > (att.currentPower || 0) - 2
+          );
+          if (dropsTier || flipsDef) debuffTarget = att;
+        }
+      } else if (state.activePlayer === 'bot') {
+        const readyBotAtt = (p.field || []).filter((u) => !u.isSpent && !u.isLagging);
+        if (readyBotAtt.length > 0) {
+          debuffTarget = (opp.field || []).find((eu) =>
+            readyBotAtt.some((mu) => (eu.currentPower || 0) >= (mu.currentPower || 0) && (eu.currentPower || 0) - 2 < (mu.currentPower || 0))
+          );
+        }
+      }
+      if (debuffTarget) {
+        debuffTarget.currentPower = Math.max(0, (debuffTarget.currentPower || 0) - 2);
+        state.actionLog.unshift(`🌸 [Wakako Okada Rival] Reduce el poder de "${debuffTarget.name}" en 2.`);
       } else {
         drawCards(p, 1, state, cardName);
       }
