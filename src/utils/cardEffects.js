@@ -19,6 +19,124 @@ function getNumericUnitPower(unit) {
   return m ? parseInt(m[0], 10) : 0;
 }
 
+function isBotAltOrTowerfallDeck(side) {
+  if (!side) return false;
+  if ((side.legends || []).some((l) => resolveCardId(l) === 'CP-008')) return true;
+  const known = [...(side.hand || []), ...(side.deck || []), ...(side.trash || [])];
+  return known.some((c) => ['CP-130', 'CP-098'].includes(resolveCardId(c)));
+}
+
+/**
+ * Evalúa el mejor intercambio de Gigs (Hanako Arasaka CP-045 / MaxTac AV CP-070) para el Bot.
+ * - En mazos Alt / Towerfall (BBG Control): prioriza crear pares para Hanako, proteger d4=1,
+ *   traer min-Gigs (valor 1) y BAJAR la Street Cred propia para activar el doble efecto de Towerfall.
+ * - En mazos estándar: prioriza crear pares propios y maximizar ganancia de Street Cred.
+ */
+export function evaluateBestBotGigSwap(mySide, oppSide) {
+  const myGigs = mySide?.gigs || [];
+  const oppGigs = oppSide?.gigs || [];
+  if (myGigs.length === 0 || oppGigs.length === 0) return null;
+
+  const myLegends = mySide?.legends || [];
+  const hasHanako = myLegends.some((l) => resolveCardId(l) === 'CP-045' && !l.isRemovedFromGame);
+  const isLowCredMinGigDeck = isBotAltOrTowerfallDeck(mySide);
+  const oppHasHanako = (oppSide?.legends || []).some((l) => resolveCardId(l) === 'CP-045' && !l.isRemovedFromGame);
+  const oppHasMeredith = (oppSide?.field || []).some((u) => resolveCardId(u) === 'CP-075');
+
+  const countPairs = (gigs) => {
+    const counts = new Map();
+    for (const g of gigs) {
+      const v = Number(g.value || 0);
+      counts.set(v, (counts.get(v) || 0) + 1);
+    }
+    let pairs = 0;
+    for (const c of counts.values()) {
+      if (c >= 2) pairs += 1;
+    }
+    return pairs;
+  };
+
+  const baseMyPairs = countPairs(myGigs);
+  const baseOppPairs = countPairs(oppGigs);
+  const baseMyCred = myGigs.reduce((s, g) => s + Number(g.value || 0), 0);
+  const baseOppCred = oppGigs.reduce((s, g) => s + Number(g.value || 0), 0);
+
+  let best = null;
+
+  for (let i = 0; i < myGigs.length; i += 1) {
+    const myG = myGigs[i];
+    const myVal = Number(myG.value || 0);
+    const myDie = String(myG.die || myG.dieType || '').toLowerCase();
+
+    for (let j = 0; j < oppGigs.length; j += 1) {
+      const oppG = oppGigs[j];
+      const oppVal = Number(oppG.value || 0);
+      const oppDie = String(oppG.die || oppG.dieType || '').toLowerCase();
+
+      const nextMy = myGigs.map((g, idx) => (idx === i ? oppG : g));
+      const nextOpp = oppGigs.map((g, idx) => (idx === j ? myG : g));
+
+      const nextMyPairs = countPairs(nextMy);
+      const nextOppPairs = countPairs(nextOpp);
+      const pairDelta = nextMyPairs - baseMyPairs;
+      const oppPairDelta = nextOppPairs - baseOppPairs;
+      const nextMyCred = baseMyCred - myVal + oppVal;
+      const nextOppCred = baseOppCred - oppVal + myVal;
+
+      let score = 0;
+
+      // 1. Pares de valor propios (motor de robo de Hanako)
+      if (baseMyPairs === 0 && nextMyPairs > 0) {
+        score += hasHanako ? 48 : 26;
+      } else if (baseMyPairs > 0 && nextMyPairs === 0) {
+        score -= hasHanako ? 52 : 24;
+      } else if (pairDelta !== 0) {
+        score += pairDelta * (hasHanako ? 22 : 12);
+      }
+
+      // Romper/regalar par al rival
+      if (oppPairDelta < 0) score += oppHasHanako ? 22 : 8;
+      if (oppPairDelta > 0) score -= oppHasHanako ? 24 : 6;
+
+      if (isLowCredMinGigDeck) {
+        // 2. Blindar d4=1 (Pyramid Song + Alt + Hanako)
+        if (myDie === 'd4' && myVal === 1) score -= 75;
+        if (oppDie === 'd4' && oppVal === 1) score += 45;
+        // 3. Traer min-Gigs (valor 1) y no regalarlos
+        if (oppVal === 1 && myVal > 1) score += 34;
+        if (myVal === 1 && oppVal > 1) score -= 42;
+        // 4. Preferir Street Cred BAJA para activar el doble efecto de Towerfall
+        if (myVal > oppVal) {
+          score += (myVal - oppVal) * 3.5;
+          if (baseMyCred >= baseOppCred && nextMyCred < nextOppCred) {
+            score += 24;
+          }
+        } else if (oppVal > myVal) {
+          score -= (oppVal - myVal) * 2.5;
+          if (baseMyCred < baseOppCred && nextMyCred >= nextOppCred) {
+            score -= 22;
+          }
+        }
+        if (oppDie === 'd4' && myDie !== 'd4' && oppVal <= 3) score += 12;
+      } else {
+        // Mazos estándar: priorizar Street Cred alta y romper Gigs 8+
+        score += (oppVal - myVal) * 4.5;
+        if (oppVal >= 8 && myVal < 8) score += 10;
+        if (myVal >= 8 && oppVal < 8) score -= 12;
+        if (baseMyCred <= baseOppCred && nextMyCred > nextOppCred) score += 12;
+      }
+
+      if (oppHasMeredith) score -= 18;
+
+      if (!best || score > best.score) {
+        best = { myIdx: i, oppIdx: j, myGig: myG, oppGig: oppG, score, isLowCredMinGigDeck };
+      }
+    }
+  }
+
+  return best;
+}
+
 /**
  * Retorna el texto de reglas oficial de una carta según su ID, slug o nombre.
  */
@@ -795,15 +913,89 @@ export function executeJackiePourOneOutTrigger(state, playerKey, playedCard) {
       secondaryEffect: 'JACKIE_MIN_GIG_DRAW'
     });
   } else {
-    // Bot AI: prioriza un Gig aliado con valor 2 o 3 para convertirlo en 1 y robar carta
-    const idealGig = (p.gigs || []).find((g) => g.value === 2 || g.value === 3);
-    if (idealGig) {
-      const oldVal = idealGig.value;
-      idealGig.value = 1;
-      state.actionLog.unshift(
-        `🥃 [Jackie Welles Rival] Reduce su Gig ${String(idealGig.die).toUpperCase()} de ${oldVal} a 1 (Gig mínimo) y roba 1 carta.`
-      );
-      drawCards(p, 1, state, 'Jackie Welles Rival');
+    // Bot AI v7.1 (BBG Control):
+    // 1. d4 con valor 2 o 3 -> 1 (roba 1 + activa Pyramid Song!)
+    // 2. Cualquier Gig aliado con valor 2 o 3 -> 1 (roba 1 + min-Gig!)
+    // 3. d4 con valor 4 -> 2 (prepara d4=1 en el siguiente turno!)
+    // 4. Gig aliado no emparejado cuyo valor -1 o -2 forme un par de valores para Hanako!
+    // 5. En mazos Alt/Towerfall si Street Cred propia >= rival, bajar el mayor Gig no emparejado en -2!
+    const myGigs = p.gigs || [];
+    const opp = state[playerKey === 'player' ? 'bot' : 'player'];
+    const valCounts = new Map();
+    myGigs.forEach((g) => valCounts.set(Number(g.value || 0), (valCounts.get(Number(g.value || 0)) || 0) + 1));
+    const isPaired = (g) => (valCounts.get(Number(g.value || 0)) || 0) >= 2;
+
+    let chosenGig = null;
+    let targetVal = null;
+
+    // Prioridad 1: d4 en 2..3 -> 1
+    const d4NearMin = myGigs.find((g) => String(g.die || '').toLowerCase() === 'd4' && (g.value === 2 || g.value === 3));
+    if (d4NearMin) {
+      chosenGig = d4NearMin;
+      targetVal = 1;
+    }
+
+    // Prioridad 2: cualquier Gig aliado en 2..3 -> 1 (prefiriendo no romper un par existente si hay opción)
+    if (!chosenGig) {
+      const nearMins = myGigs.filter((g) => g.value === 2 || g.value === 3);
+      const nonPairNear = nearMins.find((g) => !isPaired(g));
+      chosenGig = nonPairNear || nearMins[0] || null;
+      if (chosenGig) targetVal = 1;
+    }
+
+    // Prioridad 3: d4 en 4 -> 2
+    if (!chosenGig) {
+      const d4Four = myGigs.find((g) => String(g.die || '').toLowerCase() === 'd4' && g.value === 4);
+      if (d4Four) {
+        chosenGig = d4Four;
+        targetVal = 2;
+      }
+    }
+
+    // Prioridad 4: crear par de valores para Hanako reduciendo -1 o -2 un Gig no emparejado
+    if (!chosenGig && myGigs.length >= 2) {
+      for (const g of myGigs) {
+        if (isPaired(g) || g.value <= 1) continue;
+        for (const delta of [2, 1]) {
+          const nv = Math.max(1, g.value - delta);
+          if (myGigs.some((other) => other !== g && Number(other.value) === nv)) {
+            chosenGig = g;
+            targetVal = nv;
+            break;
+          }
+        }
+        if (chosenGig) break;
+      }
+    }
+
+    // Prioridad 5: mazo Alt/Towerfall -> bajar Street Cred por debajo del rival sin romper pares
+    if (!chosenGig && isBotAltOrTowerfallDeck(p)) {
+      const myCred = myGigs.reduce((s, g) => s + Number(g.value || 0), 0);
+      const oppCred = (opp?.gigs || []).reduce((s, g) => s + Number(g.value || 0), 0);
+      if (myCred >= oppCred) {
+        const highUnpaired = [...myGigs]
+          .filter((g) => g.value > 1 && !isPaired(g))
+          .sort((a, b) => b.value - a.value)[0];
+        if (highUnpaired) {
+          chosenGig = highUnpaired;
+          targetVal = Math.max(1, highUnpaired.value - 2);
+        }
+      }
+    }
+
+    if (chosenGig && targetVal !== null && targetVal < chosenGig.value) {
+      const oldVal = chosenGig.value;
+      chosenGig.value = targetVal;
+      if (targetVal === 1) {
+        state.actionLog.unshift(
+          `🥃 [Jackie Welles Rival] Reduce su Gig ${String(chosenGig.die).toUpperCase()} de ${oldVal} a 1 (Gig mínimo) y roba 1 carta.`
+        );
+        drawCards(p, 1, state, 'Jackie Welles Rival');
+      } else {
+        state.actionLog.unshift(
+          `🥃 [Jackie Welles Rival] Reduce su Gig ${String(chosenGig.die).toUpperCase()} de ${oldVal} a ${targetVal}.`
+        );
+      }
     }
   }
 }
@@ -1770,16 +1962,54 @@ export function executeProgramEffect(state, playerKey, card) {
         selectedTargetGig: null
       });
     } else {
-      // Bot AI v7: priorizar SIEMPRE crear un par de valores entre los Gigs PROPIOS para garantizar el ROBO DE 1 CARTA!
+      // Bot AI v7.1:
+      // - En mazos Alt/Towerfall (BBG Control): si existe un Gig con valor 1 en mesa, copiar ese 1 sobre
+      //   su d4 (>1) o sobre su Gig más alto no emparejado -> crea par [1,1], roba 1, activa Alt/Hanako/Pyramid y baja Street Cred!
+      // - En mazos estándar: priorizar crear un par propio maximizando Street Cred para robar 1 carta.
       const allFriendly = p.gigs || [];
       const allRival = opp.gigs || [];
       let targetGig = null;
       let sourceGig = null;
 
       const allGigs = [...allFriendly, ...allRival];
+      const valCounts = new Map();
+      allFriendly.forEach((g) => valCounts.set(Number(g.value || 0), (valCounts.get(Number(g.value || 0)) || 0) + 1));
+      const isPaired = (g) => (valCounts.get(Number(g.value || 0)) || 0) >= 2;
       const alreadyHasPair = new Set(allFriendly.map((g) => Number(g.value))).size < allFriendly.length;
+      const isAltDeck = isBotAltOrTowerfallDeck(p);
 
-      if (!alreadyHasPair && allFriendly.length >= 2) {
+      if (isAltDeck) {
+        const anyOneSource = allFriendly.find((g) => Number(g.value) === 1) || allRival.find((g) => Number(g.value) === 1);
+        if (anyOneSource) {
+          // 1. Priorizar copiar 1 sobre propio d4 > 1 (enciende Pyramid Song + Alt + posible par [1,1]!)
+          const d4Above1 = allFriendly.find(
+            (g) => g !== anyOneSource && String(g.die || '').toLowerCase() === 'd4' && Number(g.value) > 1
+          );
+          if (d4Above1) {
+            targetGig = d4Above1;
+            sourceGig = anyOneSource;
+          } else {
+            // 2. Copiar 1 sobre el Gig aliado más alto no emparejado (crea par [1,1] + hunde Street Cred para Towerfall!)
+            const highNonPair = [...allFriendly]
+              .filter((g) => g !== anyOneSource && Number(g.value) > 1 && !isPaired(g))
+              .sort((a, b) => (b.value || 0) - (a.value || 0))[0];
+            const fallbackHigh = [...allFriendly]
+              .filter((g) => g !== anyOneSource && Number(g.value) > 1)
+              .sort((a, b) => (b.value || 0) - (a.value || 0))[0];
+            if (highNonPair || fallbackHigh) {
+              targetGig = highNonPair || fallbackHigh;
+              sourceGig = anyOneSource;
+            }
+          }
+        } else if (!alreadyHasPair && allFriendly.length >= 2) {
+          // Si no hay ningún 1 aún, crear el par MÁS BAJO posible (copia el menor valor sobre el mayor Gig aliado!)
+          const sortedLow = [...allFriendly].sort((a, b) => (a.value || 0) - (b.value || 0));
+          sourceGig = sortedLow[0];
+          targetGig = sortedLow[sortedLow.length - 1];
+        }
+      }
+
+      if (!targetGig && !alreadyHasPair && allFriendly.length >= 2) {
         // Buscar la pareja más rentable (mayor ganancia de Street Cred que cree par propio)
         let bestPairGain = -999;
         for (const ownT of allFriendly) {
@@ -2193,22 +2423,83 @@ export function executeProgramEffect(state, playerKey, card) {
         secondaryEffect: 'TRUST_NO_ONE_DRAW'
       });
     } else {
-      // Bot AI: prioriza llevar un Gig aliado de valor 2..4 a 1 para robar carta; si no, baja el mayor Gig rival
-      const ownNearMin = (p.gigs || []).find((g) => g.value >= 2 && g.value <= 4);
-      if (ownNearMin) {
-        const oldVal = ownNearMin.value;
-        ownNearMin.value = 1;
-        state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce su Gig ${String(ownNearMin.die).toUpperCase()} de ${oldVal} a 1.`);
-      } else if (opp.gigs && opp.gigs.length > 0) {
-        const highestOpp = [...opp.gigs].sort((a, b) => b.value - a.value)[0];
-        const oldVal = highestOpp.value;
-        highestOpp.value = Math.max(1, (highestOpp.value || 1) - 3);
-        state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce tu Gig ${String(highestOpp.die).toUpperCase()} de ${oldVal} a ${highestOpp.value}.`);
-        triggerMeredithStoutOnRivalGigModify(state, oppKey);
-      } else if (p.gigs && p.gigs.length > 0) {
-        const g = p.gigs[0];
-        g.value = Math.max(1, (g.value || 1) - 3);
-        state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce su Gig ${String(g.die).toUpperCase()} a ${g.value}.`);
+      // Bot AI v7.1 (BBG Control):
+      // 1. Propio d4 en 2..4 -> 1 (roba 1 + Pyramid Song!)
+      // 2. Cualquier Gig aliado en 2..4 -> 1 (prefiriendo no emparejado; roba 1 + min-Gig!)
+      // 3. Si YA tenemos un min-Gig (1), el robo está garantizado -> buscar crear par de Hanako o bajar Street Cred (Towerfall)
+      // 4. Si no, reducir el mayor Gig rival en -3 (evitando regalar trigger gratuito a Meredith si ya teníamos un 1).
+      const myGigs = p.gigs || [];
+      const oppGigs = opp.gigs || [];
+      const valCounts = new Map();
+      myGigs.forEach((g) => valCounts.set(Number(g.value || 0), (valCounts.get(Number(g.value || 0)) || 0) + 1));
+      const isPaired = (g) => (valCounts.get(Number(g.value || 0)) || 0) >= 2;
+      const alreadyHasMin = myGigs.some((g) => Number(g.value) === 1);
+      const isAltDeck = isBotAltOrTowerfallDeck(p);
+      const oppHasMeredith = (opp.field || []).some((u) => resolveCardId(u) === 'CP-075');
+
+      const d4NearMin = myGigs.find((g) => String(g.die || '').toLowerCase() === 'd4' && g.value >= 2 && g.value <= 4);
+      const nonPairNearMin = myGigs.find((g) => !isPaired(g) && g.value >= 2 && g.value <= 4);
+      const anyNearMin = myGigs.find((g) => g.value >= 2 && g.value <= 4);
+
+      if (d4NearMin) {
+        const oldVal = d4NearMin.value;
+        d4NearMin.value = 1;
+        state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce su Gig D4 de ${oldVal} a 1.`);
+      } else if (nonPairNearMin || anyNearMin) {
+        const chosen = nonPairNearMin || anyNearMin;
+        const oldVal = chosen.value;
+        chosen.value = 1;
+        state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce su Gig ${String(chosen.die).toUpperCase()} de ${oldVal} a 1.`);
+      } else {
+        // Buscar jugada de par propio o bajada de Street Cred si ya controlamos un 1
+        let handledOwn = false;
+        if (alreadyHasMin) {
+          // 3a. Crear par de valores propio con reducción -1..-3
+          for (const g of myGigs) {
+            if (isPaired(g) || g.value <= 1) continue;
+            for (const delta of [3, 2, 1]) {
+              const nv = Math.max(1, g.value - delta);
+              if (myGigs.some((other) => other !== g && Number(other.value) === nv)) {
+                const oldVal = g.value;
+                g.value = nv;
+                state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce su Gig ${String(g.die).toUpperCase()} de ${oldVal} a ${nv} (creando par).`);
+                handledOwn = true;
+                break;
+              }
+            }
+            if (handledOwn) break;
+          }
+          // 3b. En mazo Alt/Towerfall, bajar Street Cred propia si >= rival (o evitar trigger Meredith)
+          if (!handledOwn && (isAltDeck || oppHasMeredith)) {
+            const myCred = myGigs.reduce((s, g) => s + Number(g.value || 0), 0);
+            const oppCred = oppGigs.reduce((s, g) => s + Number(g.value || 0), 0);
+            if ((isAltDeck && myCred >= oppCred) || oppHasMeredith) {
+              const highUnpaired = [...myGigs]
+                .filter((g) => g.value > 1 && !isPaired(g))
+                .sort((a, b) => b.value - a.value)[0];
+              if (highUnpaired) {
+                const oldVal = highUnpaired.value;
+                highUnpaired.value = Math.max(1, oldVal - 3);
+                state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce su Gig ${String(highUnpaired.die).toUpperCase()} de ${oldVal} a ${highUnpaired.value}.`);
+                handledOwn = true;
+              }
+            }
+          }
+        }
+
+        if (!handledOwn) {
+          if (oppGigs.length > 0) {
+            const highestOpp = [...oppGigs].sort((a, b) => b.value - a.value)[0];
+            const oldVal = highestOpp.value;
+            highestOpp.value = Math.max(1, (highestOpp.value || 1) - 3);
+            state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce tu Gig ${String(highestOpp.die).toUpperCase()} de ${oldVal} a ${highestOpp.value}.`);
+            triggerMeredithStoutOnRivalGigModify(state, oppKey);
+          } else if (myGigs.length > 0) {
+            const g = [...myGigs].sort((a, b) => b.value - a.value)[0];
+            g.value = Math.max(1, (g.value || 1) - 3);
+            state.actionLog.unshift(`🗡️ [Trust No One Rival] Reduce su Gig ${String(g.die).toUpperCase()} a ${g.value}.`);
+          }
+        }
       }
       if ((p.gigs || []).some((g) => g.value === 1)) {
         drawCards(p, 1, state, cardName);
@@ -3045,16 +3336,66 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         };
       }
     } else if (handProgs.length >= 2 && rivalUnequipped.length > 0) {
-      for (let i = 0; i < 2; i++) {
-        const idx = p.hand.indexOf(handProgs[i]);
-        if (idx !== -1) p.trash.push(p.hand.splice(idx, 1)[0]);
-      }
-      const target = [...rivalUnequipped].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
-      const oIdx = opp.field.indexOf(target);
-      if (oIdx !== -1) {
-        const [removed] = opp.field.splice(oIdx, 1);
-        sendUnitToBottomDeck(opp, removed, state);
-        state.actionLog.unshift(`🕯️ [Maman Brigitte Rival] ¡PLAY! Descarta 2 Programas y envía a "${removed.name}" al fondo de tu mazo.`);
+      // Bot AI v7.1: solo descartar 2 Programas si el objetivo rival sin Gear justifica pagar 2 cartas,
+      // y elegir los 2 Programas MENOS valiosos / duplicados (protegiendo copias únicas de Towerfall/Nocturne/Three Mouths/Les Éléments).
+      const engineUnitIds = new Set(['CP-095', 'CP-077', 'CP-096', 'CP-064', 'CP-075', 'CP-054', 'CP-003']);
+      const isUnitBlocker = (u) =>
+        `${u.keywords || ''} ${u.rulesText || ''} ${u.ability || ''}`.toLowerCase().includes('blocker');
+      const scoreRivalTarget = (u) =>
+        Number(u.currentPower || 0) * 10 +
+        (isUnitBlocker(u) ? 20 : 0) +
+        (engineUnitIds.has(resolveCardId(u)) ? 18 : 0);
+
+      const target = [...rivalUnequipped].sort((a, b) => scoreRivalTarget(b) - scoreRivalTarget(a))[0];
+      const worthTwoPrograms =
+        (target.currentPower || 0) >= 4 ||
+        isUnitBlocker(target) ||
+        engineUnitIds.has(resolveCardId(target)) ||
+        (opp.gigs || []).length >= 6;
+
+      if (worthTwoPrograms) {
+        const progIdCounts = new Map();
+        handProgs.forEach((c) => {
+          const cid = resolveCardId(c);
+          progIdCounts.set(cid, (progIdCounts.get(cid) || 0) + 1);
+        });
+        const keepValue = (c) => {
+          const cid = resolveCardId(c);
+          const dupDiscount = (progIdCounts.get(cid) || 1) > 1 ? -25 : 0;
+          const baseKeep = {
+            'CP-130': 42, // Towerfall
+            'CP-085': 36, // Nocturne Op55N1
+            'CP-129': 32, // Three Mouths, One Desire
+            'CP-062': 30, // Les Éléments
+            'CP-125': 28, // Take Control
+            'CP-074': 24, // Memory Relapse
+            'CP-098': 22  // Pyramid Song
+          }[cid] ?? 12;
+          return baseKeep + dupDiscount;
+        };
+        const toDiscard = [];
+        const remainingProgs = [...handProgs];
+        for (let i = 0; i < 2; i += 1) {
+          remainingProgs.sort((a, b) => keepValue(a) - keepValue(b));
+          const chosen = remainingProgs.shift();
+          if (chosen) {
+            toDiscard.push(chosen);
+            const cid = resolveCardId(chosen);
+            progIdCounts.set(cid, Math.max(0, (progIdCounts.get(cid) || 1) - 1));
+          }
+        }
+        toDiscard.forEach((disc) => {
+          const idx = p.hand.indexOf(disc);
+          if (idx !== -1) p.trash.push(p.hand.splice(idx, 1)[0]);
+        });
+        const oIdx = opp.field.indexOf(target);
+        if (oIdx !== -1) {
+          const [removed] = opp.field.splice(oIdx, 1);
+          sendUnitToBottomDeck(opp, removed, state);
+          state.actionLog.unshift(
+            `🕯️ [Maman Brigitte Rival] ¡PLAY! Descarta 2 Programas (${toDiscard.map((c) => c.name).join(', ')}) y envía a "${removed.name}" al fondo de tu mazo.`
+          );
+        }
       }
     }
     return;
@@ -3081,17 +3422,11 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         step: 1
       });
     } else {
-      let minIdx = 0;
-      friendlyGigs.forEach((g, idx) => {
-        if (g.value < friendlyGigs[minIdx].value) minIdx = idx;
-      });
-      let maxIdx = 0;
-      rivalGigs.forEach((g, idx) => {
-        if (g.value > rivalGigs[maxIdx].value) maxIdx = idx;
-      });
-      if (rivalGigs[maxIdx].value > friendlyGigs[minIdx].value) {
-        const [myDie] = p.gigs.splice(minIdx, 1);
-        const [oppDie] = opp.gigs.splice(maxIdx, 1);
+      const bestSwap = evaluateBestBotGigSwap(p, opp);
+      const minThreshold = bestSwap?.isLowCredMinGigDeck ? 15 : 8;
+      if (bestSwap && bestSwap.score >= minThreshold) {
+        const [myDie] = p.gigs.splice(bestSwap.myIdx, 1);
+        const [oppDie] = opp.gigs.splice(bestSwap.oppIdx, 1);
         p.gigs.push(oppDie);
         opp.gigs.push(myDie);
         state.actionLog.unshift(

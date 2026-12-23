@@ -2676,13 +2676,22 @@ export function executeStartPhase(state, playerKey) {
       const oppThreatensSteal = oppField.length > myBlockers.length;
       const myCred = calculateStreetCred(p.gigs || []);
       const oppCred = calculateStreetCred(state.player?.gigs || []);
+      const botIsAltLowCred =
+        (p.legends || []).some((l) => String(l?.id || '').toUpperCase() === 'CP-008') ||
+        [...(p.hand || []), ...(p.deck || []), ...(p.trash || [])].some((c) =>
+          ['CP-130', 'CP-098'].includes(String(c?.id || '').toUpperCase())
+        );
       const botWantsMinGig =
         !(p.gigs || []).some((g) => Number(g.value) === 1) &&
-        ((p.legends || []).some((l) => String(l?.id || '').toUpperCase() === 'CP-008') ||
+        (botIsAltLowCred ||
           (p.hand || []).some((c) => ['CP-129', 'CP-018', 'CP-098'].includes(String(c?.id || '').toUpperCase())));
 
       let chosen = asc[0] || p.fixerDice[0];
-      if (botWantsMinGig && asc.includes('d4')) {
+      if (botIsAltLowCred) {
+        // BBG / Alt Control: SIEMPRE priorizar d4 primero (Pyramid Song + 25% de sacar 1) y luego
+        // dados pequeños seguros (d6/d8) para mantener Street Cred baja (doble efecto Towerfall) y facilitar pares [1,1].
+        chosen = asc.includes('d4') ? 'd4' : asc[0];
+      } else if (botWantsMinGig && asc.includes('d4')) {
         chosen = 'd4';
       } else if (oppThreatensSteal) {
         chosen = asc[0];

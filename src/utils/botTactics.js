@@ -108,9 +108,22 @@ export function evaluateBoardState(gameState) {
   }
 
   // Street Cred (útil para triggers, Flathead imbloqueable, Towerfall y desempates)
+  // En mazos Alt Control / Towerfall (BBG), mantener menor Street Cred que el rival es VENTAJOSO para doble Towerfall.
   const botCred = calculateStreetCred(bot.gigs || []);
   const playerCred = calculateStreetCred(player.gigs || []);
-  score += (botCred - playerCred) * 1.45;
+  const botIsAltControl = (bot.legends || []).some((l) => resolveId(l) === 'CP-008');
+  const botHoldsTowerfall = (bot.hand || []).some((c) => resolveId(c) === 'CP-130');
+  if (botIsAltControl || botHoldsTowerfall) {
+    score += (botCred - playerCred) * 0.25;
+    if (botCred < playerCred && (botHoldsTowerfall || botIsAltControl)) {
+      score += botHoldsTowerfall ? 16 : 6;
+    }
+    if ((bot.gigs || []).some((g) => String(g.die || '').toLowerCase() === 'd4' && Number(g.value) === 1)) {
+      score += 14; // d4=1 enciende Pyramid Song + Alt + Hanako
+    }
+  } else {
+    score += (botCred - playerCred) * 1.45;
+  }
 
   // Presencia de mesa (Unidades, Poder, Gears, Blockers, Ready vs Spent, motores de valor)
   const evalField = (side, oppSide) => {
@@ -577,11 +590,20 @@ export function chooseSmartFixerDieForBot(bot, player, eligibleDice = [], gameSt
   const botBlockers = (bot?.field || []).filter((u) => hasKeyword(u, 'Blocker'));
   const playerThreatensTheft = playerUnits.length > botBlockers.length;
 
-  // Sinergia de min-Gig (Alt Cunningham / Three Mouths / Chrome Reverie / Pyramid Song) -> D4 temprano
+  // Sinergia de min-Gig / Control de baja Street Cred (BBG Alt Cunningham / Towerfall / Pyramid Song)
+  // Estos mazos SIEMPRE ruedan d4 primero y luego dados pequeños seguros (d6/d8) para mantener Cred baja y pares [1,1].
+  const botIsAltLowCred =
+    (bot?.legends || []).some((l) => resolveId(l) === 'CP-008') ||
+    [...(bot?.hand || []), ...(bot?.deck || []), ...(bot?.trash || [])].some((c) =>
+      ['CP-130', 'CP-098'].includes(resolveId(c))
+    );
+  if (botIsAltLowCred) {
+    return safeAsc.includes('d4') ? 'd4' : safeAsc[0];
+  }
+
   const botWantsMinGig =
     !(bot?.gigs || []).some((g) => Number(g.value) === 1) &&
-    ((bot?.legends || []).some((l) => resolveId(l) === 'CP-008') ||
-      (bot?.hand || []).some((c) => ['CP-129', 'CP-018', 'CP-098'].includes(resolveId(c))));
+    (bot?.hand || []).some((c) => ['CP-129', 'CP-018', 'CP-098'].includes(resolveId(c)));
   if (botWantsMinGig && safeAsc.includes('d4')) {
     return 'd4';
   }

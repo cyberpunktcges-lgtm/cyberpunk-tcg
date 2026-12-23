@@ -25,7 +25,8 @@ import {
   queueCardChoice,
   executeCardSpentTriggers,
   triggerMeredithStoutOnRivalGigModify,
-  getGigMaxFace
+  getGigMaxFace,
+  evaluateBestBotGigSwap
 } from './cardEffects.js';
 
 /**
@@ -540,12 +541,13 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           return { success: true, requiresModal: true, message: 'Selecciona tu Gig y el Gig del rival a intercambiar.' };
         }
 
-        // Bot AI: intercambia su Gig de menor valor por el de mayor valor del jugador
-        const myMinGigIdx = p.gigs.reduce((minIdx, g, idx, arr) => (g.value < arr[minIdx].value ? idx : minIdx), 0);
-        const oppMaxGigIdx = opp.gigs.reduce((maxIdx, g, idx, arr) => (g.value > arr[maxIdx].value ? idx : maxIdx), 0);
+        // Bot AI v7.1: intercambio táctico inteligente (prioriza pares de Hanako, d4=1 / min-Gigs y baja Street Cred en Alt/Towerfall)
+        const bestSwap = evaluateBestBotGigSwap(p, opp);
+        const myIdx = bestSwap ? bestSwap.myIdx : p.gigs.reduce((minIdx, g, idx, arr) => (g.value < arr[minIdx].value ? idx : minIdx), 0);
+        const oppIdx = bestSwap ? bestSwap.oppIdx : opp.gigs.reduce((maxIdx, g, idx, arr) => (g.value > arr[maxIdx].value ? idx : maxIdx), 0);
 
-        const [myGig] = p.gigs.splice(myMinGigIdx, 1);
-        const [oppGig] = opp.gigs.splice(oppMaxGigIdx, 1);
+        const [myGig] = p.gigs.splice(myIdx, 1);
+        const [oppGig] = opp.gigs.splice(oppIdx, 1);
 
         p.gigs.push(oppGig);
         opp.gigs.push(myGig);

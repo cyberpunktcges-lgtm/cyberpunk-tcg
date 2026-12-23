@@ -43,6 +43,7 @@ import {
   executeUnitAttackTrigger,
   executeBlockerUsedTrigger,
   executeCardSpentTriggers,
+  evaluateBestBotGigSwap,
   resolveCardId,
   getGigMaxFace
 } from './cardEffects.js';
@@ -455,12 +456,16 @@ function evaluateProgramScore(card, bot, player, gameState) {
     // Trust No One: -3 Gig + robar si min Gig (1)
     if (myGigs.length + oppGigs.length === 0) return 0;
     const hitsMin = myGigs.some((g) => g.value >= 2 && g.value <= 4);
-    return hitsMin ? 64 : oppGigs.some((g) => g.value >= 6) ? 38 : 0;
+    const alreadyHasMin = myGigs.some((g) => Number(g.value) === 1);
+    return hitsMin ? 68 : alreadyHasMin ? 62 : oppGigs.some((g) => g.value >= 6) ? 38 : 0;
   }
   if (cid === 'CP-094') {
-    // Peace Offering: copiar valor + robar si pareja (si podemos formar par propio -> cantrip + Street Cred!)
+    // Peace Offering: copiar valor + robar si pareja (o fijar d4=1 en mazos Alt Control!)
     if (myGigs.length + oppGigs.length < 2) return 0;
-    return myGigs.length >= 2 ? 64 : 0;
+    const isAlt = (bot.legends || []).some((l) => resolveCardId(l) === 'CP-008');
+    if (myGigs.length >= 2) return isAlt ? 68 : 64;
+    if (isAlt && myGigs.some((g) => (g.value || 1) > 1) && oppGigs.some((g) => Number(g.value) === 1)) return 48;
+    return 0;
   }
 
   // --- BUFFOS DE COMBATE EN FASE PRINCIPAL ---
@@ -480,6 +485,31 @@ function chooseBestGearTarget(gear, bot, player, gameState) {
   const myUnits = bot.field || [];
   const isLegendFriendlyGear = ['CP-011', 'CP-084', 'CP-089', 'CP-102', 'CP-114', 'CP-126', 'CP-151'].includes(cid);
   const grantsBlocker = hasKeyword(gear, 'Blocker');
+  const faceUpLegends = (bot.legends || []).filter((l) => l.isFaceUp && !l.isRemovedFromGame && !l.isOnField);
+
+  // CP-084 (NetWatch Netdriver): en mazos Control / BBG, equiparlo en una Leyenda boca arriba
+  // es MUCHO más seguro (inmune a removal de unidades) y roba cada turno al girarla para Eddies/habilidad!
+  // Prioridad de Leyendas: Jackie MERC (Pepe la endereza para doble robo!) > Alt > Hanako > otras MERC > resto.
+  if (cid === 'CP-084' && faceUpLegends.length > 0) {
+    const pBonus = parseCardPower(gear.powerVal || gear.power) || 0;
+    const hasImmediateTwoGigCross = myUnits.some((u) => {
+      if (u.isSpent || u.isLagging || u.cannotAttackUntilNextTurn) return false;
+      const curPow = Number(u.currentPower || 0) + getAttackPowerBonus(u, bot).bonus;
+      return curPow < 10 && curPow + pBonus >= 10;
+    });
+    if (!hasImmediateTwoGigCross) {
+      const rankLegendForNetdriver = (leg) => {
+        const lid = resolveCardId(leg);
+        const alreadyGeared = (leg.gear || []).length > 0 ? -6 : 0;
+        const isMerc = `${leg.faction || ''} ${leg.traits || ''} ${leg.subtypes || ''}`.toLowerCase().includes('merc');
+        if (lid === 'CP-051') return 100 + alreadyGeared; // Jackie Pour One Out (MERC -> combo Pepe Najarro!)
+        if (lid === 'CP-008') return 88 + alreadyGeared;  // Alt Cunningham
+        if (lid === 'CP-045') return 80 + alreadyGeared;  // Hanako Arasaka
+        return (isMerc ? 70 : 55) + alreadyGeared;
+      };
+      return [...faceUpLegends].sort((a, b) => rankLegendForNetdriver(b) - rankLegendForNetdriver(a))[0];
+    }
+  }
 
   if (myUnits.length > 0) {
     const dangerInfo = assessDangerAndSurvival(gameState);
@@ -1243,10 +1273,10 @@ function tryActivateBotAbilities(gameState, bot, player, options = {}) {
             return drop >= 2 || breaksPair || dropsBelow8 || flipsCred;
           });
         } else if (cid === 'CP-045') {
-          // Hanako (Swap Gig): solo si el intercambio aporta >= +2 Street Cred reales
-          const minBot = Math.min(...(bot.gigs || []).map((g) => g.value || 99));
-          const maxPlayer = Math.max(0, ...(player.gigs || []).map((g) => g.value || 0));
-          shouldUse = (bot.gigs || []).length > 0 && (player.gigs || []).length > 0 && maxPlayer - minBot >= 2;
+          // Hanako (Swap Gig): evaluar par propio, d4=1 / min-Gigs y baja Street Cred (Alt/Towerfall)
+          const bestSwap = evaluateBestBotGigSwap(bot, player);
+          const minThreshold = bestSwap?.isLowCredMinGigDeck ? 20 : 12;
+          shouldUse = Boolean(bestSwap && bestSwap.score >= minThreshold);
         } else if (cid === 'CP-091') {
           // Padre (igualar Gig al del otro jugador): comprobar ganancia REAL respetando maxFace en ambas direcciones
           let bestSwing = 0;
@@ -2090,6 +2120,18 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
               else if ((sPlayer.field || []).length > (sBot.field || []).length) score += 16;
             }
             if (isJohnnyUnit(card) && (sPlayer.field || []).some(isCorpoUnit)) score += 24;
+            if (cid === 'CP-067') {
+              // Maman Brigitte: gran valor si tenemos 2+ Programas en mano y el rival tiene una amenaza sin Gear
+              const progsInHand = (sBot.hand || []).filter((c) => getCardType(c) === 'PROGRAM').length;
+              const rivalUnequippedThreat = (sPlayer.field || []).some(
+                (u) =>
+                  (!u.gear || u.gear.length === 0) &&
+                  ((u.currentPower || 0) >= 5 ||
+                    hasKeyword(u, 'Blocker') ||
+                    ['CP-095', 'CP-077', 'CP-096', 'CP-064', 'CP-075', 'CP-054'].includes(resolveCardId(u)))
+              );
+              if (progsInHand >= 2 && rivalUnequippedThreat) score += 24;
+            }
             if (dInfo.enemyHasJohnnyThreat && isCorpoUnit(card) && !hasKeyword(card, 'Blocker')) score -= 12;
             if (power >= 5 && (sBot.gigs?.length || 0) >= 4) score += 8;
             if (isLP) score += 55;
@@ -2109,7 +2151,11 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
             if (hasKeyword(card, 'Blocker') && !hasKeyword(target, 'Blocker')) {
               score += dInfo.isDanger ? 28 : 14;
             }
-            if (['CP-030', 'CP-039', 'CP-114', 'CP-116', 'CP-151'].includes(gid)) score += 12;
+            if (['CP-030', 'CP-039', 'CP-084', 'CP-114', 'CP-116', 'CP-151'].includes(gid)) score += 12;
+            if (gid === 'CP-084' && (sBot.legends || []).some((l) => l.instanceId === target.instanceId)) {
+              const hasMinNow = (sBot.gigs || []).some((g) => Number(g.value) === 1);
+              score += hasMinNow ? 20 : 12; // Motor de robo blindado en Leyenda (BBG Control)
+            }
             if (!target.isSpent && !target.isLagging) {
               const curPow = (target.currentPower || 0) + getAttackPowerBonus(target, sBot).bonus;
               const newPow = curPow + pBonus;
