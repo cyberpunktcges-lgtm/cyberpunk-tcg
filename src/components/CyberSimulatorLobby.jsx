@@ -68,6 +68,8 @@ export default function CyberSimulatorLobby({
   onOpenDeckSelector, // ('arasaka_tower' | 'ranked_bo3' | 'practice')
   onOpenPvpLobby,
   towerProgressVersion = 0,
+  towerSyncStatus = 'guest',
+  onForceSyncTower,
   onTowerProgressReset,
   onOpenLeaderboard,
   onOpenMatchHistory,
@@ -399,6 +401,43 @@ export default function CyberSimulatorLobby({
                 </span>
 
                 <div className="flex items-center gap-2">
+                  {card.isTower && (
+                    currentUser?.uid ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (onForceSyncTower) onForceSyncTower();
+                        }}
+                        className={`px-2 py-1 rounded border text-[10px] font-black uppercase tracking-wider cursor-pointer transition-colors ${
+                          towerSyncStatus === 'synced'
+                            ? 'bg-black/80 border-[#00FF9C]/60 text-[#00FF9C] hover:bg-[#00FF9C] hover:text-black'
+                            : towerSyncStatus === 'syncing'
+                            ? 'bg-black/80 border-[#FCEE0A]/70 text-[#FCEE0A] animate-pulse'
+                            : 'bg-[#1f0a10]/90 border-[#FF003C]/80 text-[#FF003C] hover:bg-[#FF003C] hover:text-white'
+                        }`}
+                        title="Progreso de Torre Arasaka sincronizado en tu cuenta (clic para forzar sincronización con la nube)"
+                      >
+                        {towerSyncStatus === 'synced'
+                          ? '☁️ NUBE OK'
+                          : towerSyncStatus === 'syncing'
+                          ? '🔄 SYNC...'
+                          : '⚠️ REINTENTAR'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (onOpenAuthModal) onOpenAuthModal();
+                        }}
+                        className="px-2 py-1 rounded bg-black/85 hover:bg-[#FCEE0A] border border-[#FCEE0A]/70 text-[#FCEE0A] hover:text-black text-[10px] font-black uppercase tracking-wider cursor-pointer transition-colors"
+                        title="Inicia sesión para guardar y sincronizar tu Torre Arasaka entre todos tus PCs y móvil"
+                      >
+                        ⚠️ SOLO LOCAL · ENTRAR
+                      </button>
+                    )
+                  )}
                   {card.isTower && towerProgress.defeatedCount > 0 && (
                     <button
                       type="button"

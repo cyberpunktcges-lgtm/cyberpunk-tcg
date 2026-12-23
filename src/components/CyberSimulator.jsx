@@ -108,6 +108,7 @@ import {
   recordLeaderboardMatch,
   recordLeaderboardTowerConquest,
   saveUserTowerProgress,
+  subscribeUserTowerProgress,
   saveUserMatchHistory
 } from '../utils/firebase.js';
 import {
@@ -970,6 +971,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   const [showLobby, setShowLobby] = useState(true);
   const [hasResumableMatch, setHasResumableMatch] = useState(false);
   const [towerProgressVersion, setTowerProgressVersion] = useState(0);
+  const [towerSyncStatus, setTowerSyncStatus] = useState('guest'); // 'guest' | 'syncing' | 'synced' | 'error'
   const [autoPayEddies, setAutoPayEddies] = useState(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -1726,7 +1728,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         getUserDecks(user.uid)
           .then((decks) => setUserCloudDecks(decks))
           .catch(() => {});
-        getUserProfile(user.uid)
+        getUserProfile(user.uid, { forceServer: true })
           .then((p) => {
             if (p) {
               setUserProfile(p);
@@ -1738,10 +1740,23 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             const { merged, needsCloudUpload } = syncTowerProgressWithCloud(user.uid, p?.arasakaTowerProgress || null);
             setTowerProgressVersion((v) => v + 1);
             if (needsCloudUpload) {
-              saveUserTowerProgress(user.uid, merged).catch(() => {});
+              setTowerSyncStatus('syncing');
+              saveUserTowerProgress(user.uid, merged)
+                .then((saved) => {
+                  if (saved) {
+                    syncTowerProgressWithCloud(user.uid, saved);
+                    setTowerProgressVersion((v) => v + 1);
+                    setTowerSyncStatus('synced');
+                  } else {
+                    setTowerSyncStatus('error');
+                  }
+                })
+                .catch(() => setTowerSyncStatus('error'));
+            } else {
+              setTowerSyncStatus('synced');
             }
           })
-          .catch(() => {});
+          .catch(() => setTowerSyncStatus('error'));
         getUserRankingStats(user.uid)
           .then((stats) => {
             if (stats) {
@@ -1759,10 +1774,91 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         setUserProfile(null);
         setUserRankingStats(null);
         setSelectedBotDifficulty(1);
+        setTowerSyncStatus('guest');
       }
     });
     return () => unsubscribe();
   }, []);
+
+  // Sincronización en TIEMPO REAL de la Torre Arasaka entre múltiples PCs/navegadores (onSnapshot + foco de pestaña)
+  const syncTowerFromServerNow = async (uid = currentUser?.uid) => {
+    if (!uid) {
+      setTowerSyncStatus('guest');
+      return;
+    }
+    setTowerSyncStatus('syncing');
+    try {
+      const p = await getUserProfile(uid, { forceServer: true });
+      if (p) setUserProfile(p);
+      const { merged, needsCloudUpload } = syncTowerProgressWithCloud(uid, p?.arasakaTowerProgress || null);
+      setTowerProgressVersion((v) => v + 1);
+      if (needsCloudUpload) {
+        const saved = await saveUserTowerProgress(uid, merged);
+        if (saved) {
+          syncTowerProgressWithCloud(uid, saved);
+          setTowerProgressVersion((v) => v + 1);
+          setTowerSyncStatus('synced');
+        } else {
+          setTowerSyncStatus('error');
+        }
+      } else {
+        setTowerSyncStatus('synced');
+      }
+    } catch {
+      setTowerSyncStatus('error');
+    }
+  };
+
+  useEffect(() => {
+    const uid = currentUser?.uid;
+    if (!uid) {
+      setTowerSyncStatus('guest');
+      return undefined;
+    }
+    let uploading = false;
+    const unsubTower = subscribeUserTowerProgress(
+      uid,
+      (cloudTower, fullProfile) => {
+        if (fullProfile) setUserProfile(fullProfile);
+        const { merged, needsCloudUpload } = syncTowerProgressWithCloud(uid, cloudTower);
+        setTowerProgressVersion((v) => v + 1);
+        if (needsCloudUpload && !uploading) {
+          uploading = true;
+          setTowerSyncStatus('syncing');
+          saveUserTowerProgress(uid, merged)
+            .then((saved) => {
+              if (saved) {
+                syncTowerProgressWithCloud(uid, saved);
+                setTowerProgressVersion((v) => v + 1);
+                setTowerSyncStatus('synced');
+              } else {
+                setTowerSyncStatus('error');
+              }
+            })
+            .catch(() => setTowerSyncStatus('error'))
+            .finally(() => {
+              uploading = false;
+            });
+        } else if (!uploading) {
+          setTowerSyncStatus('synced');
+        }
+      },
+      () => setTowerSyncStatus('error')
+    );
+
+    const handleTabReturn = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      syncTowerFromServerNow(uid);
+    };
+    window.addEventListener('focus', handleTabReturn);
+    document.addEventListener('visibilitychange', handleTabReturn);
+
+    return () => {
+      unsubTower();
+      window.removeEventListener('focus', handleTabReturn);
+      document.removeEventListener('visibilitychange', handleTabReturn);
+    };
+  }, [currentUser?.uid]);
 
   // Menú contextual flotante sobre una Leyenda (elección entre HACER CALL y SACAR EDDIE)
   const [legendMenuId, setLegendMenuId] = useState(null);
@@ -5846,7 +5942,18 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         const updatedTower = recordTowerFloorWin(currentUser?.uid || null, seriesState.towerStage || 1);
         setTowerProgressVersion((v) => v + 1);
         if (currentUser?.uid && updatedTower?.saveData) {
-          saveUserTowerProgress(currentUser.uid, updatedTower.saveData).catch(() => {});
+          setTowerSyncStatus('syncing');
+          saveUserTowerProgress(currentUser.uid, updatedTower.saveData)
+            .then((saved) => {
+              if (saved) {
+                syncTowerProgressWithCloud(currentUser.uid, saved);
+                setTowerProgressVersion((v) => v + 1);
+                setTowerSyncStatus('synced');
+              } else {
+                setTowerSyncStatus('error');
+              }
+            })
+            .catch(() => setTowerSyncStatus('error'));
         }
       }
       setSeriesState({
@@ -6712,6 +6819,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
             setShowPvpLobby(true);
           }}
           towerProgressVersion={towerProgressVersion}
+          towerSyncStatus={towerSyncStatus}
+          onForceSyncTower={() => syncTowerFromServerNow(currentUser?.uid)}
           onTowerProgressReset={() => setTowerProgressVersion((v) => v + 1)}
           onOpenLeaderboard={() => setShowLeaderboardModal(true)}
           onOpenMatchHistory={() => setShowMatchHistoryModal(true)}

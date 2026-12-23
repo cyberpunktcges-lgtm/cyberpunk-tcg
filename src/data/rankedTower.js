@@ -200,7 +200,9 @@ function getStorageKey(uid = null) {
 }
 
 export function loadTowerSave(uid = null) {
-  if (typeof window === 'undefined') return { defeatedCount: 0, completions: 0, updatedAt: 0, isReset: false };
+  if (typeof window === 'undefined') {
+    return { defeatedCount: 0, completions: 0, updatedAt: 0, revision: 0, isReset: false };
+  }
   try {
     const raw = localStorage.getItem(getStorageKey(uid));
     if (raw) {
@@ -209,6 +211,7 @@ export function loadTowerSave(uid = null) {
         defeatedCount: Math.max(0, Math.min(TOTAL_TOWER_STAGES, Number(parsed.defeatedCount) || 0)),
         completions: Math.max(0, Number(parsed.completions) || 0),
         updatedAt: Math.max(0, Number(parsed.updatedAt) || 0),
+        revision: Math.max(0, Number(parsed.revision) || 0),
         isReset: Boolean(parsed.isReset)
       };
     }
@@ -219,11 +222,12 @@ export function loadTowerSave(uid = null) {
         defeatedCount: Math.min(TOTAL_TOWER_STAGES, legacy),
         completions: legacy >= TOTAL_TOWER_STAGES ? 1 : 0,
         updatedAt: 1,
+        revision: 1,
         isReset: false
       };
     }
   } catch {}
-  return { defeatedCount: 0, completions: 0, updatedAt: 0, isReset: false };
+  return { defeatedCount: 0, completions: 0, updatedAt: 0, revision: 0, isReset: false };
 }
 
 export function saveTowerSave(uid = null, data = { defeatedCount: 0, completions: 0 }) {
@@ -231,6 +235,7 @@ export function saveTowerSave(uid = null, data = { defeatedCount: 0, completions
     defeatedCount: Math.max(0, Math.min(TOTAL_TOWER_STAGES, Number(data.defeatedCount) || 0)),
     completions: Math.max(0, Number(data.completions) || 0),
     updatedAt: Number(data.updatedAt) > 0 ? Number(data.updatedAt) : Date.now(),
+    revision: Math.max(0, Number(data.revision) || 0),
     isReset: Boolean(data.isReset)
   };
   if (typeof window === 'undefined') return normalized;
@@ -241,62 +246,138 @@ export function saveTowerSave(uid = null, data = { defeatedCount: 0, completions
 }
 
 /**
- * Fusiona progreso local y en la nube de la Torre Arasaka sin perder avances entre PC y portátil:
- * - Respeta un reinicio explícito (`isReset: true`) solo si es más reciente que el otro dispositivo.
- * - En el resto de casos conserva siempre el mayor número de conquistas y el piso más alto alcanzado.
+ * Fusiona progreso local y en la nube de la Torre Arasaka entre múltiples PCs/navegadores
+ * usando contador monótono `revision` (inmune a relojes desincronizados entre equipos):
+ * - Nunca inventa un `Date.now()` nuevo al aceptar datos de la nube (evita resucitar pisos viejos).
+ * - Respeta un reinicio explícito (`isReset: true`) si tiene mayor `revision` (o `updatedAt` en datos legacy).
+ * - Conserva siempre el mayor número de conquistas (`completions`) y nunca deja que un PC atrasado pise un piso superior.
  */
 export function mergeTowerSaves(localRaw = null, cloudRaw = null) {
   const norm = (s) => ({
     defeatedCount: Math.max(0, Math.min(TOTAL_TOWER_STAGES, Number(s?.defeatedCount) || 0)),
     completions: Math.max(0, Number(s?.completions) || 0),
     updatedAt: Math.max(0, Number(s?.updatedAt ?? s?.updatedAtMs) || 0),
+    revision: Math.max(0, Number(s?.revision) || 0),
     isReset: Boolean(s?.isReset)
   });
 
   const loc = norm(localRaw);
   const cld = norm(cloudRaw);
-  const locEmpty = loc.defeatedCount === 0 && loc.completions === 0 && loc.updatedAt === 0;
-  const cldEmpty = cld.defeatedCount === 0 && cld.completions === 0 && cld.updatedAt === 0;
+  const locEmpty = loc.defeatedCount === 0 && loc.completions === 0 && loc.updatedAt === 0 && loc.revision === 0;
+  const cldEmpty = cld.defeatedCount === 0 && cld.completions === 0 && cld.updatedAt === 0 && cld.revision === 0;
 
   if (locEmpty && cldEmpty) {
     return { merged: loc, needsCloudUpload: false };
   }
   if (cldEmpty) {
-    return { merged: { ...loc, updatedAt: loc.updatedAt || Date.now() }, needsCloudUpload: true };
+    return {
+      merged: {
+        ...loc,
+        updatedAt: loc.updatedAt || Date.now(),
+        revision: Math.max(1, loc.revision)
+      },
+      needsCloudUpload: true
+    };
   }
   if (locEmpty) {
     return { merged: cld, needsCloudUpload: false };
   }
 
-  const maxCompletions = Math.max(loc.completions, cld.completions);
+  // Si ambos coinciden exactamente en progreso y estado de reinicio, adoptar versión de la nube sin re-subir
+  if (
+    loc.defeatedCount === cld.defeatedCount &&
+    loc.completions === cld.completions &&
+    loc.isReset === cld.isReset
+  ) {
+    const merged = {
+      defeatedCount: cld.defeatedCount,
+      completions: cld.completions,
+      updatedAt: Math.max(loc.updatedAt, cld.updatedAt),
+      revision: Math.max(loc.revision, cld.revision),
+      isReset: cld.isReset
+    };
+    return { merged, needsCloudUpload: cld.revision === 0 && loc.revision > 0 };
+  }
 
-  // Si uno de los dos dispositivos reinició explícitamente más tarde que el último avance del otro
-  if (cld.isReset && cld.updatedAt > loc.updatedAt) {
-    const merged = { defeatedCount: cld.defeatedCount, completions: maxCompletions, updatedAt: cld.updatedAt, isReset: true };
+  const maxCompletions = Math.max(loc.completions, cld.completions);
+  const hasRevisions = loc.revision > 0 || cld.revision > 0;
+
+  // 1) Manejo de reinicios explícitos (`isReset: true`) guiado por `revision` (o `updatedAt` si legacy)
+  if (cld.isReset) {
+    const cloudResetWins = hasRevisions
+      ? cld.revision > loc.revision || (cld.revision === loc.revision && cld.updatedAt >= loc.updatedAt)
+      : cld.updatedAt >= loc.updatedAt;
+    if (cloudResetWins) {
+      const merged = {
+        defeatedCount: cld.defeatedCount,
+        completions: maxCompletions,
+        updatedAt: cld.updatedAt,
+        revision: Math.max(cld.revision, loc.revision),
+        isReset: true
+      };
+      return { merged, needsCloudUpload: maxCompletions !== cld.completions };
+    }
+  }
+  if (loc.isReset) {
+    const localResetWins = hasRevisions
+      ? loc.revision > cld.revision || (loc.revision === cld.revision && loc.updatedAt > cld.updatedAt)
+      : loc.updatedAt > cld.updatedAt;
+    if (localResetWins) {
+      const merged = {
+        defeatedCount: loc.defeatedCount,
+        completions: maxCompletions,
+        updatedAt: loc.updatedAt,
+        revision: Math.max(loc.revision, cld.revision + 1),
+        isReset: true
+      };
+      return { merged, needsCloudUpload: true };
+    }
+  }
+
+  // 2) Si la nube tiene revisión estrictamente mayor y además no pierde progreso frente al local, la nube manda al instante
+  if (cld.revision > loc.revision && cld.defeatedCount >= loc.defeatedCount) {
+    const merged = {
+      defeatedCount: cld.defeatedCount,
+      completions: maxCompletions,
+      updatedAt: cld.updatedAt,
+      revision: cld.revision,
+      isReset: false
+    };
     return { merged, needsCloudUpload: maxCompletions !== cld.completions };
   }
-  if (loc.isReset && loc.updatedAt > cld.updatedAt) {
-    const merged = { defeatedCount: loc.defeatedCount, completions: maxCompletions, updatedAt: loc.updatedAt, isReset: true };
-    return { merged, needsCloudUpload: true };
-  }
 
+  // 3) Fusión segura de avances (nunca retrocede un piso ganado en otro PC)
   const maxDefeated = Math.max(loc.defeatedCount, cld.defeatedCount);
+  const cloudAlreadyMatches =
+    maxDefeated === cld.defeatedCount &&
+    maxCompletions === cld.completions &&
+    !cld.isReset;
+
   const merged = {
     defeatedCount: maxDefeated,
     completions: maxCompletions,
-    updatedAt: Math.max(loc.updatedAt, cld.updatedAt, Date.now()),
+    updatedAt: cloudAlreadyMatches ? cld.updatedAt : Math.max(loc.updatedAt, cld.updatedAt) || Date.now(),
+    revision: cloudAlreadyMatches
+      ? Math.max(cld.revision, loc.revision)
+      : Math.max(loc.revision, cld.revision) + 1,
     isReset: false
   };
-  const needsCloudUpload =
-    merged.defeatedCount !== cld.defeatedCount ||
-    merged.completions !== cld.completions ||
-    Boolean(cld.isReset && maxDefeated > 0);
+  const needsCloudUpload = !cloudAlreadyMatches || cld.revision < merged.revision;
   return { merged, needsCloudUpload };
 }
 
 export function syncTowerProgressWithCloud(uid, cloudRaw = null) {
   if (!uid) return { merged: loadTowerSave(null), needsCloudUpload: false };
-  const localSave = loadTowerSave(uid);
+  let localSave = loadTowerSave(uid);
+  // Si el usuario jugó antes como invitado en este navegador y aún no tiene progreso en su cuenta/nube, migrarlo
+  const localEmpty = localSave.defeatedCount === 0 && localSave.completions === 0 && localSave.revision === 0;
+  const cloudEmpty = !cloudRaw || ((Number(cloudRaw.defeatedCount) || 0) === 0 && (Number(cloudRaw.completions) || 0) === 0 && !cloudRaw.isReset);
+  if (localEmpty && cloudEmpty) {
+    const guestSave = loadTowerSave(null);
+    if (guestSave.defeatedCount > 0 || guestSave.completions > 0) {
+      localSave = { ...guestSave, revision: Math.max(1, guestSave.revision) };
+    }
+  }
   const { merged, needsCloudUpload } = mergeTowerSaves(localSave, cloudRaw);
   saveTowerSave(uid, merged);
   return { merged, needsCloudUpload };
@@ -322,6 +403,7 @@ export function recordTowerFloorWin(uid = null, stageWon = 1) {
     defeatedCount: nextDefeated,
     completions: nextCompletions,
     updatedAt: Date.now(),
+    revision: (Number(prev.revision) || 0) + 1,
     isReset: false
   });
   return { ...getTowerProgress(uid, nextData), saveData: nextData };
@@ -336,6 +418,7 @@ export function resetTowerRun(uid = null) {
     defeatedCount: 0,
     completions: prev.completions,
     updatedAt: Date.now(),
+    revision: (Number(prev.revision) || 0) + 1,
     isReset: true
   });
   try {

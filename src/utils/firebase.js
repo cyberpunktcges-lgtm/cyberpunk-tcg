@@ -15,14 +15,18 @@ import {
   doc,
   setDoc,
   getDoc,
+  getDocFromServer,
   getDocs,
   deleteDoc,
+  onSnapshot,
+  runTransaction,
   query,
   where,
   orderBy,
   limit,
   serverTimestamp
 } from 'firebase/firestore';
+import { mergeTowerSaves } from '../data/rankedTower.js';
 import {
   computeMatchRankingUpdate,
   computeTowerConquestRankingUpdate,
@@ -210,25 +214,37 @@ export async function saveUserProfile(userId, profileData) {
     } catch {}
   }
 
-  // Guardar en caché local
+  // Guardar en caché local preservando arasakaTowerProgress existente
   try {
-    localStorage.setItem(`cp_profile_${userId}`, JSON.stringify(payload));
+    const prevRaw = localStorage.getItem(`cp_profile_${userId}`);
+    const prev = prevRaw ? JSON.parse(prevRaw) : {};
+    localStorage.setItem(`cp_profile_${userId}`, JSON.stringify({ ...prev, ...payload }));
   } catch {}
 
   return payload;
 }
 
 /**
- * Obtener perfil de usuario
+ * Obtener perfil de usuario (intenta lectura directa de servidor primero para no quedar en caché vieja entre PCs)
  * @param {string} userId - UID del usuario autenticado
  */
-export async function getUserProfile(userId) {
+export async function getUserProfile(userId, options = {}) {
   if (!userId) return null;
+  const forceServer = Boolean(options?.forceServer);
 
   try {
     const profileRef = doc(db, 'users', userId, 'profile', 'info');
-    const snap = await getDoc(profileRef);
-    if (snap.exists()) {
+    let snap = null;
+    if (forceServer) {
+      try {
+        snap = await getDocFromServer(profileRef);
+      } catch {
+        snap = await getDoc(profileRef);
+      }
+    } else {
+      snap = await getDoc(profileRef);
+    }
+    if (snap && snap.exists()) {
       const data = snap.data();
       try {
         localStorage.setItem(`cp_profile_${userId}`, JSON.stringify(data));
@@ -249,40 +265,95 @@ export async function getUserProfile(userId) {
 }
 
 /**
- * Sincroniza el progreso de la Torre Arasaka (piso actual y conquistas) en Firestore (`users/{uid}/profile/info`)
- * para que se comparta automáticamente entre PC, portátil y móvil al iniciar sesión.
+ * Sincroniza atómicamente el progreso de la Torre Arasaka (piso actual, conquistas y revisión)
+ * en Firestore (`users/{uid}/profile/info`) usando transacción para que ningún PC atrasado
+ * pueda machacar nunca un piso superior guardado desde otro dispositivo.
  */
 export async function saveUserTowerProgress(userId, towerSave = {}) {
   if (!userId) return null;
-  const payload = {
+  const incoming = {
     defeatedCount: Math.max(0, Number(towerSave?.defeatedCount) || 0),
     completions: Math.max(0, Number(towerSave?.completions) || 0),
     updatedAt: Number(towerSave?.updatedAt) > 0 ? Number(towerSave.updatedAt) : Date.now(),
+    revision: Math.max(1, Number(towerSave?.revision) || 1),
     isReset: Boolean(towerSave?.isReset)
   };
+  const profileRef = doc(db, 'users', userId, 'profile', 'info');
   try {
-    const profileRef = doc(db, 'users', userId, 'profile', 'info');
-    await setDoc(
-      profileRef,
-      {
-        arasakaTowerProgress: payload,
-        updatedAt: serverTimestamp()
-      },
-      { merge: true }
-    );
+    let finalPayload = incoming;
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(profileRef);
+      const cloudExisting = snap.exists() ? snap.data()?.arasakaTowerProgress || null : null;
+      const { merged } = mergeTowerSaves(incoming, cloudExisting);
+      finalPayload = {
+        defeatedCount: merged.defeatedCount,
+        completions: merged.completions,
+        updatedAt: merged.updatedAt || Date.now(),
+        revision: Math.max(1, merged.revision || incoming.revision),
+        isReset: Boolean(merged.isReset)
+      };
+      tx.set(
+        profileRef,
+        {
+          arasakaTowerProgress: finalPayload,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+    });
     try {
       const cachedRaw = localStorage.getItem(`cp_profile_${userId}`);
       const cached = cachedRaw ? JSON.parse(cachedRaw) : {};
       localStorage.setItem(
         `cp_profile_${userId}`,
-        JSON.stringify({ ...cached, arasakaTowerProgress: payload })
+        JSON.stringify({ ...cached, arasakaTowerProgress: finalPayload })
       );
     } catch {}
-    return payload;
+    return finalPayload;
   } catch (err) {
-    console.warn('No se pudo sincronizar progreso de Torre Arasaka en Firestore:', err);
-    return null;
+    // Fallback a setDoc directo si la transacción falla por reconexión puntual
+    try {
+      await setDoc(
+        profileRef,
+        {
+          arasakaTowerProgress: incoming,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+      return incoming;
+    } catch (err2) {
+      console.warn('No se pudo sincronizar progreso de Torre Arasaka en Firestore:', err, err2);
+      return null;
+    }
   }
+}
+
+/**
+ * Suscripción en tiempo real (`onSnapshot`) al progreso de la Torre Arasaka del usuario.
+ * Si avanzas de piso o reinicias en el portátil, el PC de casa (y el móvil) se actualizan AL INSTANTE.
+ */
+export function subscribeUserTowerProgress(userId, onTowerData, onError) {
+  if (!userId) return () => {};
+  const profileRef = doc(db, 'users', userId, 'profile', 'info');
+  return onSnapshot(
+    profileRef,
+    (snap) => {
+      const data = snap.exists() ? snap.data() : null;
+      if (data) {
+        try {
+          localStorage.setItem(`cp_profile_${userId}`, JSON.stringify(data));
+        } catch {}
+      }
+      if (onTowerData) {
+        onTowerData(data?.arasakaTowerProgress || null, data);
+      }
+    },
+    (err) => {
+      console.warn('Error en suscripción en tiempo real de Torre Arasaka:', err);
+      if (onError) onError(err);
+    }
+  );
 }
 
 // =========================================================================
