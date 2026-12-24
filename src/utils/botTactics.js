@@ -158,9 +158,15 @@ export function evaluateBoardState(gameState) {
     score -= (playerFutureAttackers - botReadyBlockers) * 28;
   }
 
-  // Mano y economía de Eddies (ponderación realista de ventaja de cartas)
+  // Mano y economía de Eddies (ponderación realista de ventaja de cartas y fuentes permanentes de Eddies, incluyendo Leyendas en zona)
   score += ((bot.hand || []).length - (player.hand || []).length) * 14;
-  score += ((bot.eddies || []).length - (player.eddies || []).length) * 10;
+  const botEddieSources =
+    (bot.eddies || []).length +
+    (bot.legends || []).filter((l) => !l.isOnField && !l.isRemovedFromGame).length;
+  const playerEddieSources =
+    (player.eddies || []).length +
+    (player.legends || []).filter((l) => !l.isOnField && !l.isRemovedFromGame).length;
+  score += (botEddieSources - playerEddieSources) * 13;
 
   // Leyendas boca arriba y sinergias activas (Hanako pares, Alt min-Gigs, River Ward, Overwatch en Leyenda)
   const evalLegends = (side) => {
@@ -601,11 +607,16 @@ export function chooseSmartFixerDieForBot(bot, player, eligibleDice = [], gameSt
     return safeAsc.includes('d4') ? 'd4' : safeAsc[0];
   }
 
+  const botHasTrustNoOne = (bot?.hand || []).some((c) => resolveId(c) === 'CP-132');
+  const botHasIndustrial = (bot?.hand || []).some((c) => resolveId(c) === 'CP-048');
   const botWantsMinGig =
     !(bot?.gigs || []).some((g) => Number(g.value) === 1) &&
     (bot?.hand || []).some((c) => ['CP-129', 'CP-018', 'CP-098'].includes(resolveId(c)));
-  if (botWantsMinGig && safeAsc.includes('d4')) {
+  if ((botWantsMinGig || botHasTrustNoOne) && safeAsc.includes('d4')) {
     return 'd4';
+  }
+  if (botHasIndustrial && safeDesc.includes('d12') && !playerThreatensTheft) {
+    return 'd12';
   }
 
   // Si el jugador amenaza robo sin bloquear -> rodar dado pequeño seguro
@@ -787,7 +798,22 @@ export function chooseBotSideboardAdjustments(botDeck, playerLegends = [], allCa
 export function detectBotArchetypePlaybook(botState) {
   const legendIds = new Set((botState?.legends || []).map((l) => resolveId(l)));
 
-  // 1. Control Doble Azul con Alt Cunningham (BBG Ryan Miles / BBR Christian Calcano)
+  // 1a. Mono-Blue Judy (Alt + Jackie + Judy) — Jackie 1º > Judy 2ª > Alt 3ª, objetivo 8 €$ (Placide / Alt+Towerfall)
+  if (legendIds.has('CP-008') && legendIds.has('CP-057')) {
+    return {
+      id: 'MONO_BLUE_JUDY',
+      callPriorityIds: ['CP-051', 'CP-057', 'CP-008'],
+      protectFromSellIds: new Set(['CP-056', 'CP-130', 'CP-098', 'CP-062', 'CP-096', 'CP-129', 'CP-018', 'CP-064']),
+      preferHoldQuickGear: false,
+      preferMinGigs: true,
+      preferGigPairs: false,
+      reserveReactiveCallEddie: false,
+      targetEddieCap: 8,
+      gigAggressionBonus: -4
+    };
+  }
+
+  // 1b. Control Doble Azul con Alt Cunningham (BBG Ryan Miles / BBR Christian Calcano)
   if (legendIds.has('CP-008')) {
     return {
       id: 'ALT_CONTROL',
@@ -796,37 +822,89 @@ export function detectBotArchetypePlaybook(botState) {
       preferHoldQuickGear: false,
       preferMinGigs: true,
       preferGigPairs: legendIds.has('CP-045'),
+      reserveReactiveCallEddie: false,
+      targetEddieCap: 8,
       gigAggressionBonus: -4
     };
   }
 
-  // 2. Tempo / Ramp con River Ward (YYB Turbo Placide / YYR Smasher)
-  if (legendIds.has('CP-104')) {
+  // 2. Triple Fixers (Dexter + Muamar + Wakako — WeirdCo Bryan EOR Chicago)
+  // Regla de oro ("Eddie Math"): reservar 1 €$ al final del turno para amenazar Call reactivo en el turno rival!
+  if (legendIds.has('CP-026') && legendIds.has('CP-082') && legendIds.has('CP-143')) {
     return {
-      id: 'RIVER_GEAR_TEMPO',
-      callPriorityIds: ['CP-104', 'CP-082', 'CP-135', 'CP-003'],
-      protectFromSellIds: new Set(['CP-096', 'CP-004', 'CP-151', 'CP-116', 'CP-069', 'CP-112', 'CP-014']),
+      id: 'TRIPLE_FIXERS',
+      callPriorityIds: ['CP-082', 'CP-143', 'CP-026'],
+      protectFromSellIds: new Set(['CP-054', 'CP-096', 'CP-085', 'CP-088', 'CP-116', 'CP-151', 'CP-036', 'CP-084']),
+      preferHoldQuickGear: false,
+      preferMinGigs: false,
+      preferGigPairs: false,
+      reserveReactiveCallEddie: true,
+      targetEddieCap: 8,
+      gigAggressionBonus: 4
+    };
+  }
+
+  // 3a. YYR Gear Midrange (Viktor + River Ward + Adam Smasher — Takes the Crown)
+  if (legendIds.has('CP-141') && legendIds.has('CP-104')) {
+    return {
+      id: 'YYR_VIKTOR',
+      callPriorityIds: ['CP-141', 'CP-104', 'CP-002'],
+      protectFromSellIds: new Set(['CP-054', 'CP-004', 'CP-151', 'CP-116', 'CP-068', 'CP-063', 'CP-014']),
       preferHoldQuickGear: true,
       preferMinGigs: false,
       preferGigPairs: false,
+      reserveReactiveCallEddie: false,
+      targetEddieCap: 9,
       gigAggressionBonus: 12
     };
   }
 
-  // 3. Midrange Overwatch / Tempo (GGY Ricky Mullins / GGR Cer0 / RRG Hulk)
+  // 3b. YYB Turbo Placide / Tempo River Ward (River Ward + Muamar + V Corporate Exile / Smasher)
+  if (legendIds.has('CP-104')) {
+    return {
+      id: 'RIVER_GEAR_TEMPO',
+      callPriorityIds: ['CP-104', 'CP-082', 'CP-135', 'CP-002'],
+      protectFromSellIds: new Set(['CP-096', 'CP-014', 'CP-085', 'CP-004', 'CP-151', 'CP-116', 'CP-069', 'CP-112', 'CP-064']),
+      preferHoldQuickGear: true,
+      preferMinGigs: false,
+      preferGigPairs: false,
+      reserveReactiveCallEddie: false,
+      targetEddieCap: legendIds.has('CP-002') ? 9 : 8,
+      gigAggressionBonus: 12
+    };
+  }
+
+  // 4. RRY Smasher, Dum Dum & V (Adam Smasher + V Streetkid + Dum Dum — Yorinobu T4 / Smasher T6)
+  if (legendIds.has('CP-002') && legendIds.has('CP-137') && legendIds.has('CP-029')) {
+    return {
+      id: 'RRY_SMASHER',
+      callPriorityIds: ['CP-137', 'CP-029', 'CP-002'],
+      protectFromSellIds: new Set(['CP-149', 'CP-009', 'CP-001', 'CP-116', 'CP-151', 'CP-013', 'CP-016', 'CP-088']),
+      preferHoldQuickGear: false,
+      preferMinGigs: false,
+      preferGigPairs: false,
+      reserveReactiveCallEddie: false,
+      targetEddieCap: 9,
+      gigAggressionBonus: 10
+    };
+  }
+
+  // 5. Midrange Overwatch / Tempo (GGY Ricky Mullins / GGR Cer0 / RRG Hulk)
   if (legendIds.has('CP-050') || legendIds.has('CP-042') || legendIds.has('CP-091')) {
     return {
       id: 'OVERWATCH_MIDRANGE',
-      callPriorityIds: ['CP-137', 'CP-050', 'CP-091', 'CP-042', 'CP-082', 'CP-003'],
+      callPriorityIds: ['CP-137', 'CP-050', 'CP-091', 'CP-042', 'CP-082', 'CP-002'],
       protectFromSellIds: new Set(['CP-089', 'CP-114', 'CP-074', 'CP-028', 'CP-095', 'CP-054', 'CP-116', 'CP-069']),
       preferHoldQuickGear: false,
       preferMinGigs: false,
       preferGigPairs: true,
+      reserveReactiveCallEddie: false,
+      targetEddieCap: legendIds.has('CP-002') ? 9 : 7,
       gigAggressionBonus: 6
     };
   }
 
-  // 4. Control Judy Álvarez
+  // 6. Control Judy Álvarez
   if (legendIds.has('CP-057')) {
     return {
       id: 'JUDY_PROGRAM',
@@ -835,17 +913,21 @@ export function detectBotArchetypePlaybook(botState) {
       preferHoldQuickGear: false,
       preferMinGigs: true,
       preferGigPairs: legendIds.has('CP-045'),
+      reserveReactiveCallEddie: false,
+      targetEddieCap: 8,
       gigAggressionBonus: 0
     };
   }
 
   return {
     id: 'BALANCED_MIDRANGE',
-    callPriorityIds: ['CP-137', 'CP-104', 'CP-008', 'CP-045', 'CP-091', 'CP-082', 'CP-050', 'CP-003'],
+    callPriorityIds: ['CP-137', 'CP-104', 'CP-008', 'CP-045', 'CP-091', 'CP-082', 'CP-050', 'CP-002'],
     protectFromSellIds: new Set(['CP-054', 'CP-089', 'CP-116', 'CP-039', 'CP-114', 'CP-096']),
     preferHoldQuickGear: false,
     preferMinGigs: false,
     preferGigPairs: false,
+    reserveReactiveCallEddie: false,
+    targetEddieCap: legendIds.has('CP-002') ? 9 : 7,
     gigAggressionBonus: 0
   };
 }

@@ -1660,7 +1660,8 @@ export function getGoSoloEffectiveCost(state, playerKey, legendCard, isGoSolo = 
       : parseCardCost(legendCard.cost) || 0;
   if (!isGoSolo || !state) return baseCost;
   const riotShields = getRivalRiotShieldCount(state, playerKey);
-  return baseCost + riotShields * 2;
+  const discount = Number(state[playerKey]?.goSoloDiscountThisTurn || 0);
+  return Math.max(1, baseCost + riotShields * 2 - discount);
 }
 
 export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo = true) {
@@ -1706,6 +1707,9 @@ export function playLegendToField(state, playerKey, legendInstanceId, isGoSolo =
 
   // Pagar coste de los Eddies girados
   spendEddies(p, cost);
+  if (isGoSolo && p.goSoloDiscountThisTurn) {
+    delete p.goSoloDiscountThisTurn;
+  }
 
   // Al salir al campo, se revela boca arriba si estaba boca abajo
   leg.isFaceUp = true;
@@ -2605,6 +2609,7 @@ export function executeStartPhase(state, playerKey) {
   p.hasCalledLegendThisTurn = false;
   p.programsPlayedThisTurn = 0;
   delete p.altCunninghamProgramDiscount;
+  delete p.goSoloDiscountThisTurn;
   delete p.chromeFangProtectionActive;
   delete p.westbrookProtectionActive;
   delete p.usedViktorCyberwareDiscountThisTurn;
@@ -2686,13 +2691,19 @@ export function executeStartPhase(state, playerKey) {
         (botIsAltLowCred ||
           (p.hand || []).some((c) => ['CP-129', 'CP-018', 'CP-098'].includes(String(c?.id || '').toUpperCase())));
 
+      const botHasTrustNoOne = (p.hand || []).some((c) => String(c?.id || '').toUpperCase() === 'CP-132');
+      const botHasIndustrial = (p.hand || []).some((c) => String(c?.id || '').toUpperCase() === 'CP-048');
+
       let chosen = asc[0] || p.fixerDice[0];
       if (botIsAltLowCred) {
-        // BBG / Alt Control: SIEMPRE priorizar d4 primero (Pyramid Song + 25% de sacar 1) y luego
+        // BBG / Alt Control / Mono-Blue Judy: SIEMPRE priorizar d4 primero (Pyramid Song + 25% de sacar 1) y luego
         // dados pequeños seguros (d6/d8) para mantener Street Cred baja (doble efecto Towerfall) y facilitar pares [1,1].
         chosen = asc.includes('d4') ? 'd4' : asc[0];
-      } else if (botWantsMinGig && asc.includes('d4')) {
+      } else if ((botWantsMinGig || botHasTrustNoOne) && asc.includes('d4')) {
         chosen = 'd4';
+      } else if (botHasIndustrial && desc.includes('d12') && !oppThreatensSteal) {
+        // Triple Fixers / RRY Smasher: d12 en Turno 1 con Industrial Assembly tiene 75% de llegar a 8+ y robar 1 (y abaratar Carnage!)
+        chosen = 'd12';
       } else if (oppThreatensSteal) {
         chosen = asc[0];
       } else if ((p.field || []).length >= oppField.length || myCred < oppCred) {

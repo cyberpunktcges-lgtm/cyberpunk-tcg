@@ -138,6 +138,182 @@ export function evaluateBestBotGigSwap(mySide, oppSide) {
 }
 
 /**
+ * Helper táctico unificado para ajustes de Gig en ±1 del Bot
+ * (Muamar Reyes CP-082, Dexter DeShawn CP-027, Afterparty at Lizzie's CP-005, Zetatech Faceplate CP-151).
+ * Prioriza:
+ * 1. Conseguir [PAR + IMPAR] si el Bot tiene Bootleg Black Sapphire Show (CP-014) en mano (+2 cartas!).
+ * 2. Alcanzar el umbral de valores distintos (3 para Faceplate, 2 para Afterparty) para garantizar robo.
+ * 3. Sinergias de mazo (d4=1 en Alt/Towerfall, pares Hanako, romper pares rivales, umbral 8+ Carnage/Industrial,
+ *    y diferencia 10+ de Street Cred para Dexter DeShawn DEFEATED).
+ */
+export function executeSmartBotAdjustGigByOne(state, playerKey, sourceLabel, options = {}) {
+  const { requireDistinctValues = 0, allowOpponent = true, icon = '🎲' } = options;
+  const p = state[playerKey];
+  const oppKey = playerKey === 'player' ? 'bot' : 'player';
+  const opp = state[oppKey];
+  const ownGigs = p?.gigs || [];
+  const oppGigs = allowOpponent ? opp?.gigs || [] : [];
+  if (ownGigs.length === 0 && oppGigs.length === 0) return { adjusted: false };
+
+  const hasBootlegInHand = (p.hand || []).some((c) => resolveCardId(c) === 'CP-014');
+  const hasEvenNow = ownGigs.some((g) => Number(g.value) % 2 === 0);
+  const hasOddNow = ownGigs.some((g) => Number(g.value) % 2 !== 0);
+  const needsParityFix = hasBootlegInHand && ownGigs.length >= 2 && !(hasEvenNow && hasOddNow);
+
+  const curDistinct = new Set(ownGigs.map((g) => Number(g.value))).size;
+  const ownCounts = new Map();
+  ownGigs.forEach((g) => ownCounts.set(Number(g.value), (ownCounts.get(Number(g.value)) || 0) + 1));
+  const oppCounts = new Map();
+  oppGigs.forEach((g) => oppCounts.set(Number(g.value), (oppCounts.get(Number(g.value)) || 0) + 1));
+
+  const isAltDeck = isBotAltOrTowerfallDeck(p);
+  const hasHanako = (p.legends || []).some((l) => resolveCardId(l) === 'CP-045' && !l.isRemovedFromGame);
+  const oppHasHanako = (opp?.legends || []).some((l) => resolveCardId(l) === 'CP-045' && !l.isRemovedFromGame);
+  const oppHasMeredith = (opp?.field || []).some((u) => resolveCardId(u) === 'CP-075');
+  const hasDexterOnField = (p.field || []).some((u) => resolveCardId(u) === 'CP-027');
+  const myCred = ownGigs.reduce((s, g) => s + Number(g.value || 0), 0);
+  const oppCred = oppGigs.reduce((s, g) => s + Number(g.value || 0), 0);
+
+  let bestMove = null;
+
+  for (const g of ownGigs) {
+    const curVal = Number(g.value || 1);
+    const maxF = getGigMaxFace(g);
+    const dieLower = String(g.die || g.dieType || '').toLowerCase();
+    const deltas = [];
+    if (curVal < maxF) deltas.push(1);
+    if (curVal > 1) deltas.push(-1);
+
+    for (const d of deltas) {
+      const nv = curVal + d;
+      const nextVals = ownGigs.map((x) => (x === g ? nv : Number(x.value)));
+      const nextDistinct = new Set(nextVals).size;
+      const nextHasEven = nextVals.some((v) => v % 2 === 0);
+      const nextHasOdd = nextVals.some((v) => v % 2 !== 0);
+
+      let sc = isAltDeck ? (d < 0 ? 6 : 1) : (d > 0 ? 6 : 2);
+
+      // 1. Par/Impar para Bootleg Black Sapphire Show (+2 cartas!)
+      if (needsParityFix && nextHasEven && nextHasOdd) sc += 85;
+      else if (hasBootlegInHand && hasEvenNow && hasOddNow && !(nextHasEven && nextHasOdd)) sc -= 60;
+
+      // 2. Valores distintos para Faceplate (3) o Afterparty (2)
+      if (requireDistinctValues > 0) {
+        if (curDistinct < requireDistinctValues && nextDistinct >= requireDistinctValues) sc += 75;
+        else if (curDistinct >= requireDistinctValues && nextDistinct < requireDistinctValues) sc -= 65;
+        else if (nextDistinct > curDistinct) sc += 18;
+      }
+
+      // 3. Alt / Towerfall / Pyramid Song (d4=1 y min-Gigs)
+      if (isAltDeck) {
+        if (dieLower === 'd4' && nv === 1) sc += 55;
+        if (dieLower === 'd4' && curVal === 1 && nv > 1) sc -= 65;
+        if (nv === 1 && curVal === 2) sc += 32;
+      }
+
+      // 4. Pares de Hanako (solo si no estamos buscando valores distintos)
+      if (requireDistinctValues === 0) {
+        if ((ownCounts.get(nv) || 0) >= 1 && (ownCounts.get(curVal) || 0) === 1) sc += hasHanako ? 38 : 16;
+        if ((ownCounts.get(curVal) || 0) >= 2 && (ownCounts.get(nv) || 0) === 0 && hasHanako) sc -= 32;
+      }
+
+      // 5. Umbral 8+ (Carnage / Industrial Assembly) y Street Cred
+      if (!isAltDeck && curVal === 7 && nv === 8) sc += 22;
+      if (hasDexterOnField && Math.abs(myCred - oppCred) === 9 && Math.abs(myCred + d - oppCred) >= 10) sc += 16;
+
+      if (!bestMove || sc > bestMove.score) {
+        bestMove = { gig: g, isOwn: true, oldVal: curVal, newVal: nv, score: sc };
+      }
+    }
+  }
+
+  for (const g of oppGigs) {
+    const curVal = Number(g.value || 1);
+    const maxF = getGigMaxFace(g);
+    const dieLower = String(g.die || g.dieType || '').toLowerCase();
+    const deltas = [];
+    if (curVal > 1) deltas.push(-1);
+    if (curVal < maxF) deltas.push(1);
+
+    for (const d of deltas) {
+      const nv = curVal + d;
+      let sc = d < 0 ? 5 : 1;
+
+      // Romper par rival (especialmente contra Hanako)
+      if ((oppCounts.get(curVal) || 0) >= 2 && (oppCounts.get(nv) || 0) === 0) sc += oppHasHanako ? 42 : 22;
+      // Levantar un d4=1 rival de BBG para apagar Pyramid Song / Alt!
+      if (dieLower === 'd4' && curVal === 1 && nv === 2) sc += 36;
+      // Bajar un 8 rival a 7
+      if (curVal === 8 && nv === 7) sc += 20;
+      if (oppHasMeredith) sc -= 28;
+
+      if (!bestMove || sc > bestMove.score) {
+        bestMove = { gig: g, isOwn: false, oldVal: curVal, newVal: nv, score: sc };
+      }
+    }
+  }
+
+  if (!bestMove) return { adjusted: false };
+  bestMove.gig.value = bestMove.newVal;
+  const dieLabel = String(bestMove.gig.die || bestMove.gig.dieType || 'GIG').toUpperCase();
+  state.actionLog.unshift(
+    `${icon} [${sourceLabel}] Ajustó el Gig ${dieLabel} (${bestMove.isOwn ? 'propio' : 'tuyo'}) de ${bestMove.oldVal} a ${bestMove.newVal}.`
+  );
+  if (!bestMove.isOwn) {
+    triggerMeredithStoutOnRivalGigModify(state, oppKey);
+  }
+  return { adjusted: true, ...bestMove };
+}
+
+/**
+ * Elige los N Programas menos valiosos / duplicados para descartar (Placide / Maman Brigitte),
+ * protegiendo copias únicas de cartas clave (Safety Override, Nocturne, Towerfall, Bootleg, Les Éléments).
+ */
+function pickLeastValuableProgramsToDiscard(handProgs, count = 1, side = null) {
+  if (!Array.isArray(handProgs) || handProgs.length < count) return [];
+  const progIdCounts = new Map();
+  handProgs.forEach((c) => {
+    const cid = resolveCardId(c);
+    progIdCounts.set(cid, (progIdCounts.get(cid) || 0) + 1);
+  });
+  const cap = ((side?.eddies || []).length + (side?.legends || []).filter((l) => !l.isOnField && !l.isRemovedFromGame).length);
+  const keepValue = (c) => {
+    const cid = resolveCardId(c);
+    const dupDiscount = (progIdCounts.get(cid) || 1) > 1 ? -26 : 0;
+    const baseKeep = {
+      'CP-130': 44, // Towerfall
+      'CP-112': 40, // Safety Override
+      'CP-085': 38, // Nocturne Op55N1
+      'CP-014': cap < 8 ? 36 : 14, // Bootleg Black Sapphire (clave para rampear, prescindible a 8+ €$)
+      'CP-129': 32, // Three Mouths
+      'CP-062': 30, // Les Éléments
+      'CP-125': 28, // Take Control
+      'CP-063': 26, // Live With the Aftermath
+      'CP-074': 24, // Memory Relapse
+      'CP-098': 22, // Pyramid Song
+      'CP-018': 20, // Chrome Reverie
+      'CP-088': 20, // Over the Edge
+      'CP-100': 14, // Reboot Optics
+      'CP-005': 10, // Afterparty at Lizzie's
+      'CP-036': 10  // Floor It!
+    }[cid] ?? 12;
+    return baseKeep + dupDiscount;
+  };
+  const chosen = [];
+  const pool = [...handProgs];
+  for (let i = 0; i < count; i += 1) {
+    pool.sort((a, b) => keepValue(a) - keepValue(b));
+    const pick = pool.shift();
+    if (pick) {
+      chosen.push(pick);
+      const cid = resolveCardId(pick);
+      progIdCounts.set(cid, Math.max(0, (progIdCounts.get(cid) || 1) - 1));
+    }
+  }
+  return chosen;
+}
+
+/**
  * Retorna el texto de reglas oficial de una carta según su ID, slug o nombre.
  */
 export function getCardRulesText(card) {
@@ -690,30 +866,12 @@ function _executeCardSpentTriggers(state, playerKey, spentCard) {
         secondaryEffect: 'ZETATECH_3_DIFF_DRAW'
       });
     } else {
-      // Bot AI: prioriza ajustar un Gig para conseguir 3 valores distintos (y robar carta) o subir uno que no esté al máximo
-      const ownGigs = p.gigs || [];
-      let chosenMove = null;
-      const curDistinct = new Set(ownGigs.map((g) => Number(g.value))).size;
-      for (const g of ownGigs) {
-        const maxFace = getGigMaxFace(g);
-        const candidates = [];
-        if ((g.value || 1) < maxFace) candidates.push((g.value || 1) + 1);
-        if ((g.value || 1) > 1) candidates.push((g.value || 1) - 1);
-        for (const nv of candidates) {
-          const nextDistinct = new Set(ownGigs.map((x) => (x === g ? nv : Number(x.value)))).size;
-          let sc = nv > g.value ? 10 : 2;
-          if (curDistinct < 3 && nextDistinct >= 3) sc += 50;
-          else if (nextDistinct > curDistinct) sc += 15;
-          if (!chosenMove || sc > chosenMove.sc) chosenMove = { gig: g, newVal: nv, sc };
-        }
-      }
-      if (chosenMove) {
-        const oldVal = chosenMove.gig.value;
-        chosenMove.gig.value = chosenMove.newVal;
-        state.actionLog.unshift(
-          `🎭 [Zetatech Faceplate Rival] "${spentCard.name}" girada: ajusta su Gig ${String(chosenMove.gig.die || chosenMove.gig.dieType || 'GIG').toUpperCase()} de ${oldVal} a ${chosenMove.newVal}.`
-        );
-      }
+      // Bot AI v7.2: usa el evaluador unificado ±1 (prioriza 3 valores distintos para robar + par/impar para Bootleg + romper pares BBG)
+      executeSmartBotAdjustGigByOne(state, playerKey, 'Zetatech Faceplate Rival', {
+        requireDistinctValues: 3,
+        allowOpponent: true,
+        icon: '🎭'
+      });
       const distinct = new Set((p.gigs || []).map((g) => Number(g.value))).size;
       if (distinct >= 3) {
         drawCards(p, 1, state, 'Zetatech Faceplate Rival');
@@ -1168,11 +1326,11 @@ export function executeProgramEffect(state, playerKey, card) {
         secondaryEffect: 'AFTERPARTY_DRAW'
       });
     } else {
-      if (p.gigs && p.gigs.length > 0) {
-        const g = p.gigs[0];
-        g.value = Math.min(getGigMaxFace(g), (g.value || 1) + 1);
-        state.actionLog.unshift(`🎉 [Afterparty at Lizzie's Rival] Ajusta su Gig ${String(g.die).toUpperCase()} a ${g.value}.`);
-      }
+      executeSmartBotAdjustGigByOne(state, playerKey, "Afterparty at Lizzie's Rival", {
+        requireDistinctValues: 2,
+        allowOpponent: true,
+        icon: '🎉'
+      });
       const values = (p.gigs || []).map((g) => g.value);
       if (new Set(values).size >= 2) {
         drawCards(p, 1, state, cardName);
@@ -1883,15 +2041,40 @@ export function executeProgramEffect(state, playerKey, card) {
         ]
       };
     } else {
-      // Bot AI v7: congelar una amenaza gigante si el jugador amenaza victoria el próximo turno y faltan Blockers; si no, robar 2
+      // Bot AI v7.2:
+      // 1. Modo GO SOLO -2 €$ (ej. bajar V // Corporate Exile por 3 €$ o Smasher por 7 €$) si habilita un Go Solo decisivo este turno!
+      // 2. Modo Congelar si una amenaza gigante amenaza victoria próxima y faltan Blockers.
+      // 3. Por defecto: Robar 2 cartas.
       const unfrozenOpp = (opp.field || []).filter((u) => !u.cannotAttackUntilNextTurn);
       const biggestThreat = [...unfrozenOpp].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
       const botReadyBlockers = (p.field || []).filter((u) => !u.isSpent && /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`)).length;
+      const openNow =
+        Number(p.floatingEddies || 0) +
+        (p.eddies || []).filter((e) => !e.isSpent).length +
+        (p.legends || []).filter((l) => !l.isSpent && !l.isOnField && !l.isRemovedFromGame).length;
+      const goSoloCandidate = (p.legends || []).find((l) => {
+        if (!l.isFaceUp || l.isOnField || l.isRemovedFromGame) return false;
+        const kw = `${l.keywords || ''} ${l.rulesText || ''} ${l.ability || ''}`.toLowerCase();
+        if (!kw.includes('go solo')) return false;
+        const baseC = Number(l.parsedCost ?? l.costNum ?? parseInt(String(l.cost || '').replace(/\D/g, ''), 10)) || 0;
+        if (baseC <= 0) return false;
+        const discounted = Math.max(1, baseC - 2);
+        return openNow < baseC && openNow >= discounted;
+      });
+      const shouldDiscountGoSolo =
+        Boolean(goSoloCandidate) &&
+        ((opp.gigs || []).length >= 5 || (p.gigs || []).length >= 5 || (opp.field || []).some((u) => u.isSpent && (u.currentPower || 0) >= 5));
+
       const urgentFreeze =
-        biggestThreat &&
-        ((opp.gigs || []).length >= 5 && (biggestThreat.currentPower || 0) >= 6 && botReadyBlockers === 0) ||
-        ((p.deck || []).length < 2 && biggestThreat);
-      if (urgentFreeze && biggestThreat) {
+        (biggestThreat && (opp.gigs || []).length >= 5 && (biggestThreat.currentPower || 0) >= 6 && botReadyBlockers === 0) ||
+        ((p.deck || []).length < 2 && Boolean(biggestThreat));
+
+      if (shouldDiscountGoSolo && !urgentFreeze) {
+        p.goSoloDiscountThisTurn = (p.goSoloDiscountThisTurn || 0) + 2;
+        state.actionLog.unshift(
+          `🎶 [Nocturne Op55N1 Rival] Reduce en -2 €$ el coste de GO SOLO este turno (listo para "${goSoloCandidate.name}").`
+        );
+      } else if (urgentFreeze && biggestThreat) {
         const casterIsActive = state.activePlayer === playerKey;
         biggestThreat.cannotAttackUntilNextTurn = true;
         biggestThreat.frozenAtTurn = state.turnNumber;
@@ -3025,12 +3208,11 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         allowZero: true
       });
     } else {
-      const targetGig = (p.gigs || [])[0];
-      if (targetGig) {
-        const dieLabel = (targetGig.die || targetGig.dieType || 'GIG').toUpperCase();
-        targetGig.value = Math.min(getGigMaxFace(targetGig), (targetGig.value || 1) + 1);
-        state.actionLog.unshift(`🎲 [Dexter DeShawn Rival] ¡PLAY! Ajusta su Gig ${dieLabel} a ${targetGig.value}.`);
-      }
+      executeSmartBotAdjustGigByOne(state, playerKey, 'Dexter DeShawn Rival', {
+        requireDistinctValues: 0,
+        allowOpponent: true,
+        icon: '🎲'
+      });
     }
     return;
   }
@@ -3286,19 +3468,51 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         };
       }
     } else if (eligibleProgs.length > 0) {
-      const chosen = eligibleProgs[0];
-      if (chosen._lizzyZone === 'HAND') {
-        const hIdx = (p.hand || []).findIndex((c) => c.instanceId === chosen.instanceId);
-        if (hIdx !== -1) p.hand.splice(hIdx, 1);
-      } else {
-        const tIdx = (p.trash || []).findIndex((c) => c.instanceId === chosen.instanceId);
-        if (tIdx !== -1) p.trash.splice(tIdx, 1);
+      // Bot AI v7.2 (YYB / Mono-Blue Judy): priorizar reciclar desde la BASURA (+1 carta gratis!) y elegir el Programa de mayor impacto real;
+      // NUNCA malgastar Safety Override o Reboot Optics desde la mano ni suicidar a Placide con Live With the Aftermath!
+      const oppUnits = opp.field || [];
+      const myUnits = p.field || [];
+      const hasMinD4 = (p.gigs || []).some((g) => String(g.die || '').toLowerCase() === 'd4' && Number(g.value) === 1);
+      const scoreLizzyProg = (prog) => {
+        const pid = resolveCardId(prog);
+        const zoneBonus = prog._lizzyZone === 'TRASH' ? 28 : 0;
+        if (pid === 'CP-112' || pid === 'CP-100' || pid === 'CP-125') return -50; // Nunca gastar Quick defensivos en turno propio!
+        if (pid === 'CP-085') return 95 + zoneBonus; // Nocturne Op55N1 -> Roba 2 gratis!
+        if (pid === 'CP-098') return (oppUnits.length > 0 ? (hasMinD4 ? 92 : 70) : 0) + zoneBonus; // Pyramid Song
+        if (pid === 'CP-129') return 86 + zoneBonus; // Three Mouths, One Desire
+        if (pid === 'CP-018') return (oppUnits.length > 0 ? 80 : 0) + zoneBonus; // Chrome Reverie
+        if (pid === 'CP-063') {
+          // Live With the Aftermath: solo si el rival tiene amenaza claramente superior a nuestra unidad más débil (y no sacrificamos Placide!)
+          if (oppUnits.length === 0) return -50;
+          const maxOpp = Math.max(...oppUnits.map((u) => getNumericUnitPower(u) + (u.gear?.length || 0) * 2));
+          const minMy = myUnits.length > 0 ? Math.min(...myUnits.map((u) => getNumericUnitPower(u) + (u.gear?.length || 0) * 2)) : 0;
+          return maxOpp >= minMy + 4 ? 76 + zoneBonus : -40;
+        }
+        if (pid === 'CP-005') return ((p.gigs || []).length >= 2 ? 64 : 18) + zoneBonus; // Afterparty
+        if (pid === 'CP-036') return (oppUnits.length > 0 ? 58 : 35) + zoneBonus; // Floor It!
+        if (pid === 'CP-132') return 56 + zoneBonus; // Trust No One
+        if (pid === 'CP-013') return (oppUnits.some((u) => getNumericUnitPower(u) <= 4) ? 74 : -20) + zoneBonus; // Bonnie and Clyde
+        return 30 + zoneBonus;
+      };
+      const ranked = eligibleProgs
+        .map((prog) => ({ prog, sc: scoreLizzyProg(prog) }))
+        .filter((x) => x.sc > 0)
+        .sort((a, b) => b.sc - a.sc);
+      if (ranked.length > 0) {
+        const chosen = ranked[0].prog;
+        if (chosen._lizzyZone === 'HAND') {
+          const hIdx = (p.hand || []).findIndex((c) => c.instanceId === chosen.instanceId);
+          if (hIdx !== -1) p.hand.splice(hIdx, 1);
+        } else {
+          const tIdx = (p.trash || []).findIndex((c) => c.instanceId === chosen.instanceId);
+          if (tIdx !== -1) p.trash.splice(tIdx, 1);
+        }
+        p.programsPlayedThisTurn = (p.programsPlayedThisTurn || 0) + 1;
+        executeProgramEffect(state, 'bot', chosen);
+        if (!p.deck) p.deck = [];
+        p.deck.push(chosen);
+        state.actionLog.unshift(`🎤 [Lizzy Wizzy Rival] ¡PLAY! Juega gratis el Programa "${chosen.name}" (${chosen._lizzyZone === 'TRASH' ? 'desde Basura' : 'desde Mano'}) y lo envía al fondo de su mazo.`);
       }
-      p.programsPlayedThisTurn = (p.programsPlayedThisTurn || 0) + 1;
-      executeProgramEffect(state, 'bot', chosen);
-      if (!p.deck) p.deck = [];
-      p.deck.push(chosen);
-      state.actionLog.unshift(`🎤 [Lizzy Wizzy Rival] ¡PLAY! Juega gratis el Programa "${chosen.name}" y lo envía al fondo de su mazo.`);
     }
     return;
   }
@@ -3496,8 +3710,29 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         targetScope: 'RIVAL_UNITS'
       });
     } else {
-      oppUnits[0].mustAttackNextTurn = true;
-      state.actionLog.unshift(`⚡ [Mox Inciters Rival] ¡PLAY! Tu unidad "${oppUnits[0].name}" debe atacar el próximo turno.`);
+      // Bot AI v7.2: priorizar forzar a atacar a un Blocker rival (para girarlo/exponerlo) o a una unidad que podamos bloquear/cazar limpiamente
+      const maxBotBlocker = Math.max(
+        0,
+        ...(p.field || [])
+          .filter((u) => !u.isSpent && /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`))
+          .map((u) => getNumericUnitPower(u))
+      );
+      const scoreMoxTarget = (u) => {
+        if (u.cannotAttackUntilNextTurn) return -50;
+        const isBlocker = /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`);
+        const pow = getNumericUnitPower(u);
+        let sc = 0;
+        if (isBlocker && !u.isSpent) sc += 40; // Forzar a girarse un Blocker rival!
+        if (maxBotBlocker > 0 && pow < maxBotBlocker) sc += 30 + pow * 3; // Cazarlo con Rita/Meredith!
+        else if (pow <= 4) sc += 20;
+        else sc += 10 - pow; // Evitar forzar monstruos que prefiramos que no ataquen salvo si no hay otra opción
+        return sc;
+      };
+      const bestMoxTarget = [...oppUnits].sort((a, b) => scoreMoxTarget(b) - scoreMoxTarget(a))[0];
+      if (bestMoxTarget) {
+        bestMoxTarget.mustAttackNextTurn = true;
+        state.actionLog.unshift(`⚡ [Mox Inciters Rival] ¡PLAY! Tu unidad "${bestMoxTarget.name}" debe atacar el próximo turno.`);
+      }
     }
     return;
   }
@@ -3597,14 +3832,29 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         };
       }
     } else if (handProgs.length > 0 && oppUnits.length > 0) {
-      const idx = p.hand.indexOf(handProgs[0]);
-      if (idx !== -1) p.trash.push(p.hand.splice(idx, 1)[0]);
-      const target = [...oppUnits].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
-      const oIdx = opp.field.indexOf(target);
-      if (oIdx !== -1) {
-        const [removed] = opp.field.splice(oIdx, 1);
-        sendUnitToBottomDeck(opp, removed, state);
-        state.actionLog.unshift(`📡 [Placide Rival] ¡PLAY! Descarta 1 Programa y envía a "${removed.name}" al fondo de tu mazo.`);
+      const engineIds = new Set(['CP-095', 'CP-077', 'CP-096', 'CP-064', 'CP-075', 'CP-054', 'CP-056', 'CP-149']);
+      const scorePlacideTarget = (u) =>
+        getNumericUnitPower(u) * 10 +
+        (u.gear?.length || 0) * 24 +
+        (/blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`) ? 18 : 0) +
+        (engineIds.has(resolveCardId(u)) ? 16 : 0);
+      const target = [...oppUnits].sort((a, b) => scorePlacideTarget(b) - scorePlacideTarget(a))[0];
+      const [toDiscard] = pickLeastValuableProgramsToDiscard(handProgs, 1, p);
+      const isTinyChump =
+        getNumericUnitPower(target) <= 2 &&
+        (target.gear?.length || 0) === 0 &&
+        !/blocker/i.test(`${target.keywords || ''} ${target.rulesText || ''}`) &&
+        (opp.gigs || []).length < 6;
+      const onlyHasPremium = handProgs.length === 1 && ['CP-112', 'CP-130', 'CP-085'].includes(resolveCardId(toDiscard));
+      if (toDiscard && !(isTinyChump && onlyHasPremium)) {
+        const idx = p.hand.indexOf(toDiscard);
+        if (idx !== -1) p.trash.push(p.hand.splice(idx, 1)[0]);
+        const oIdx = opp.field.indexOf(target);
+        if (oIdx !== -1) {
+          const [removed] = opp.field.splice(oIdx, 1);
+          sendUnitToBottomDeck(opp, removed, state);
+          state.actionLog.unshift(`📡 [Placide Rival] ¡PLAY! Descarta "${toDiscard.name}" y envía a "${removed.name}" al fondo de tu mazo.`);
+        }
       }
     }
     return;
@@ -3872,7 +4122,12 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         };
       }
     } else if (eligibleUnits.length > 0) {
-      const chosen = [...eligibleUnits].sort((a, b) => (b.parsedPower || 0) - (a.parsedPower || 0))[0];
+      // Bot AI v7.2 (RRY Smasher): priorizar SIEMPRE sacar la Unidad de la BASURA (+1 carta gratis!) y usar fuerza numérica real
+      const chosen = [...eligibleUnits].sort((a, b) => {
+        const aScore = getNumericUnitPower(a) * 10 + (a._yorinobuZone === 'TRASH' ? 15 : 0);
+        const bScore = getNumericUnitPower(b) * 10 + (b._yorinobuZone === 'TRASH' ? 15 : 0);
+        return bScore - aScore;
+      })[0];
       if (chosen._yorinobuZone === 'HAND') {
         const idx = p.hand.findIndex((c) => c.instanceId === chosen.instanceId);
         if (idx !== -1) p.hand.splice(idx, 1);
@@ -3889,11 +4144,11 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         hasAdrenaline: hasInnateAdrenaline,
         canAttackSpentUnitsTurnPlayed: true,
         turnEntered: state.turnNumber,
-        currentPower: chosen.parsedPower || Number(chosen.powerVal) || 1,
+        currentPower: getNumericUnitPower(chosen) || 1,
         gear: []
       };
       p.field.push(deployed);
-      state.actionLog.unshift(`🐉 [Yorinobu Arasaka Rival] ¡PLAY! Despliega gratis a "${deployed.name}".`);
+      state.actionLog.unshift(`🐉 [Yorinobu Arasaka Rival] ¡PLAY! Despliega gratis a "${deployed.name}" (${chosen._yorinobuZone === 'TRASH' ? 'desde Basura' : 'desde Mano'}).`);
       executeUnitPlayTrigger(state, 'bot', deployed);
     }
     return;
@@ -3986,14 +4241,27 @@ function _executeUnitAttackTrigger(state, playerKey, attackerUnit) {
         filterDescription: 'Elige 1 Programa para descartar (o ninguno para omitir)'
       };
     } else if (playerKey === 'bot' && handProgs.length > 0 && oppUnits.length > 0) {
-      const idx = p.hand.indexOf(handProgs[0]);
-      if (idx !== -1) p.trash.push(p.hand.splice(idx, 1)[0]);
-      const target = [...oppUnits].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
-      const oIdx = opp.field.indexOf(target);
-      if (oIdx !== -1) {
-        const [removed] = opp.field.splice(oIdx, 1);
-        sendUnitToBottomDeck(opp, removed, state);
-        state.actionLog.unshift(`📡 [Placide Rival] ¡ATTACK! Descarta 1 Programa y envía a "${removed.name}" al fondo de tu mazo.`);
+      const engineIds = new Set(['CP-095', 'CP-077', 'CP-096', 'CP-064', 'CP-075', 'CP-054', 'CP-056', 'CP-149']);
+      const scorePlacideTarget = (u) => {
+        const isReadyBlocker = !u.isSpent && /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`);
+        return (
+          getNumericUnitPower(u) * 10 +
+          (u.gear?.length || 0) * 24 +
+          (isReadyBlocker ? 32 : 0) + // Al atacar, despejar el Blocker listo asegura 2 Gigs!
+          (engineIds.has(resolveCardId(u)) ? 16 : 0)
+        );
+      };
+      const target = [...oppUnits].sort((a, b) => scorePlacideTarget(b) - scorePlacideTarget(a))[0];
+      const [toDiscard] = pickLeastValuableProgramsToDiscard(handProgs, 1, p);
+      if (toDiscard && target) {
+        const idx = p.hand.indexOf(toDiscard);
+        if (idx !== -1) p.trash.push(p.hand.splice(idx, 1)[0]);
+        const oIdx = opp.field.indexOf(target);
+        if (oIdx !== -1) {
+          const [removed] = opp.field.splice(oIdx, 1);
+          sendUnitToBottomDeck(opp, removed, state);
+          state.actionLog.unshift(`📡 [Placide Rival] ¡ATTACK! Descarta "${toDiscard.name}" y envía a "${removed.name}" al fondo de tu mazo.`);
+        }
       }
     }
   }
@@ -4105,18 +4373,11 @@ function _executeUnitAttackTrigger(state, playerKey, attackerUnit) {
           allowZero: true
         });
       } else {
-        const targetGig = (p.gigs || [])[0] || (opp.gigs || [])[0];
-        if (targetGig) {
-          const oldVal = targetGig.value;
-          const isOwn = (p.gigs || []).includes(targetGig);
-          targetGig.value = isOwn
-            ? Math.min(getGigMaxFace(targetGig), (targetGig.value || 1) + 1)
-            : Math.max(1, (targetGig.value || 1) - 1);
-          state.actionLog.unshift(
-            `🎲 [Dexter DeShawn Rival] ¡ATTACK! Ajusta el Gig ${String(targetGig.die).toUpperCase()} de ${oldVal} a ${targetGig.value}.`
-          );
-          if (!isOwn) triggerMeredithStoutOnRivalGigModify(state, oppKey);
-        }
+        executeSmartBotAdjustGigByOne(state, playerKey, 'Dexter DeShawn Rival', {
+          requireDistinctValues: 0,
+          allowOpponent: true,
+          icon: '🎲'
+        });
       }
     }
   }
@@ -4533,16 +4794,29 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
         ]
       };
     } else {
-      // Bot AI v7: solo dar +2 si en turno del Bot ayuda a un atacante listo a llegar a 10+ (2 Gigs) o ganar combate real; si no, ROBAR 1!
-      const readyAttackers = state.activePlayer === 'bot' ? (p.field || []).filter((u) => !u.isSpent && !u.isLagging) : [];
-      const hits10 = readyAttackers.find((u) => (u.currentPower || 0) >= 8 && (u.currentPower || 0) < 10);
-      const oppTargets = (opp.field || []).filter((u) => u.isSpent || /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`));
-      const flipsCombat =
-        !hits10 &&
-        readyAttackers.find((u) =>
-          oppTargets.some((e) => (u.currentPower || 0) <= (e.currentPower || 0) && (u.currentPower || 0) + 2 > (e.currentPower || 0))
-        );
-      const chosenBuffUnit = hits10 || flipsCombat || null;
+      // Bot AI v7.2 (Triple Fixers React Call + Proactivo):
+      // - En Reacción durante ataque rival: dar +2 al defensor si voltea una derrota/empate (gap 0..2)!
+      // - En turno propio: dar +2 si sube a un atacante de 8-9 a 10+ (2 Gigs) o voltea combate real; si no, ROBAR 1!
+      let chosenBuffUnit = null;
+      const rCtx = state._botReactionContext || null;
+      if (state.activePlayer !== 'bot' && rCtx?.defenderUnitId && rCtx?.attackerUnitId) {
+        const defU = (p.field || []).find((u) => u.instanceId === rCtx.defenderUnitId);
+        const attU = (opp.field || []).find((u) => u.instanceId === rCtx.attackerUnitId);
+        if (defU && attU) {
+          const gap = (attU.currentPower || 0) - (defU.currentPower || 0);
+          if (gap >= 0 && gap <= 2) chosenBuffUnit = defU;
+        }
+      } else if (state.activePlayer === 'bot') {
+        const readyAttackers = (p.field || []).filter((u) => !u.isSpent && !u.isLagging);
+        const hits10 = readyAttackers.find((u) => (u.currentPower || 0) >= 8 && (u.currentPower || 0) < 10);
+        const oppTargets = (opp.field || []).filter((u) => u.isSpent || /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`));
+        const flipsCombat =
+          !hits10 &&
+          readyAttackers.find((u) =>
+            oppTargets.some((e) => (u.currentPower || 0) <= (e.currentPower || 0) && (u.currentPower || 0) + 2 > (e.currentPower || 0))
+          );
+        chosenBuffUnit = hits10 || flipsCombat || null;
+      }
       if (chosenBuffUnit) {
         chosenBuffUnit.currentPower = (chosenBuffUnit.currentPower || 0) + 2;
         state.actionLog.unshift(`💼 [Dexter DeShawn Rival] Otorga +2 de poder a "${chosenBuffUnit.name}".`);
@@ -4667,15 +4941,27 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
         ]
       };
     } else {
-      // Bot AI v7: solo dar inmunidad en combate si un atacante listo va a chocar contra un Blocker/rival fuerte; si no, ROBAR 1!
-      const readyAttackers = state.activePlayer === 'bot' ? (p.field || []).filter((u) => !u.isSpent && !u.isLagging) : [];
-      const oppBlockers = (opp.field || []).filter((u) => !u.isSpent && /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`));
-      const needsProtect =
-        readyAttackers.length > 0 && oppBlockers.length > 0
-          ? [...readyAttackers]
-              .filter((u) => oppBlockers.some((b) => (b.currentPower || 0) >= (u.currentPower || 0)))
-              .sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0]
-          : null;
+      // Bot AI v7.2 (Triple Fixers React Call + Proactivo):
+      // - En Reacción: dar inmunidad al defensor si va a perder o empatar el combate!
+      // - En turno propio: dar inmunidad si un atacante listo chocará contra un Blocker/unidad igual o mayor; si no, ROBAR 1!
+      let needsProtect = null;
+      const rCtx = state._botReactionContext || null;
+      if (state.activePlayer !== 'bot' && rCtx?.defenderUnitId && rCtx?.attackerUnitId) {
+        const defU = (p.field || []).find((u) => u.instanceId === rCtx.defenderUnitId);
+        const attU = (opp.field || []).find((u) => u.instanceId === rCtx.attackerUnitId);
+        if (defU && attU && (attU.currentPower || 0) >= (defU.currentPower || 0)) {
+          needsProtect = defU;
+        }
+      } else if (state.activePlayer === 'bot') {
+        const readyAttackers = (p.field || []).filter((u) => !u.isSpent && !u.isLagging);
+        const oppBlockers = (opp.field || []).filter((u) => !u.isSpent && /blocker/i.test(`${u.keywords || ''} ${u.rulesText || ''}`));
+        needsProtect =
+          readyAttackers.length > 0 && oppBlockers.length > 0
+            ? [...readyAttackers]
+                .filter((u) => oppBlockers.some((b) => (b.currentPower || 0) >= (u.currentPower || 0)))
+                .sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0]
+            : null;
+      }
       if (needsProtect) {
         needsProtect.cannotBeDefeatedThisTurn = true;
         state.actionLog.unshift(`🚗 [Muamar Reyes Rival] Inmuniza a "${needsProtect.name}" en combate este turno.`);
@@ -4816,7 +5102,20 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
         destination: 'HAND'
       };
     } else {
-      const chosen = eligibleGears.slice(0, 2);
+      // Bot AI v7.2 (YYR Takes the Crown): priorizar Adrenaline Converter, Zetatech Faceplate, Satori y Mandibular Upgrade!
+      const rivalAheadGigs = (opp?.gigs?.length || 0) >= (p.gigs?.length || 0) + 1;
+      const hasJohnny = (p.hand || []).some((c) => resolveCardId(c) === 'CP-054') || (p.field || []).some((u) => resolveCardId(u) === 'CP-054');
+      const rankViktorGear = (g) => {
+        const gid = resolveCardId(g);
+        if (gid === 'CP-004') return rivalAheadGigs || hasJohnny ? 100 : 84; // Adrenaline Converter
+        if (gid === 'CP-151') return 92; // Zetatech Faceplate (motor en Leyenda)
+        if (gid === 'CP-116') return 86; // Satori
+        if (gid === 'CP-068') return hasJohnny ? 82 : 68; // Mandibular Upgrade (Blocker en Johnny!)
+        if (gid === 'CP-069') return 74; // Mantis Blades
+        if (gid === 'CP-102') return 72; // Riot Shield
+        return 50;
+      };
+      const chosen = [...eligibleGears].sort((a, b) => rankViktorGear(b) - rankViktorGear(a)).slice(0, 2);
       const remaining = top5.filter((c) => !chosen.some((g) => g.instanceId === c.instanceId));
       p.hand.push(...chosen);
       p.deck.push(...remaining);
@@ -4856,14 +5155,19 @@ function _executeCallLegendTrigger(state, playerKey, legendCard) {
     } else {
       // Bot AI v7: solo aplicar -2 si cambia combate real o baja umbral de un atacante rival en Reacción; si no, ROBAR 1!
       let debuffTarget = null;
-      if (state.pendingReaction?.attackerUnitId && state.pendingReaction?.attackerPlayerKey === 'player') {
-        const att = (opp.field || []).find((u) => u.instanceId === state.pendingReaction.attackerUnitId);
+      const reactAttId = state.pendingReaction?.attackerUnitId || state._botReactionContext?.attackerUnitId;
+      const reactDefId = state._botReactionContext?.defenderUnitId;
+      if (reactAttId && state.activePlayer !== 'bot') {
+        const att = (opp.field || []).find((u) => u.instanceId === reactAttId);
         if (att && (att.currentPower || 0) >= 2) {
           const dropsTier = (att.currentPower || 0) >= 10 && (att.currentPower || 0) - 2 < 10;
-          const flipsDef = (p.field || []).some(
+          const defUnit = reactDefId ? (p.field || []).find((u) => u.instanceId === reactDefId) : null;
+          const flipsDirectDef =
+            defUnit && (att.currentPower || 0) >= (defUnit.currentPower || 0) && (att.currentPower || 0) - 2 <= (defUnit.currentPower || 0);
+          const flipsBlocker = (p.field || []).some(
             (b) => !b.isSpent && /blocker/i.test(`${b.keywords || ''} ${b.rulesText || ''}`) && (b.currentPower || 0) <= (att.currentPower || 0) && (b.currentPower || 0) > (att.currentPower || 0) - 2
           );
-          if (dropsTier || flipsDef) debuffTarget = att;
+          if (dropsTier || flipsDirectDef || flipsBlocker) debuffTarget = att;
         }
       } else if (state.activePlayer === 'bot') {
         const readyBotAtt = (p.field || []).filter((u) => !u.isSpent && !u.isLagging);

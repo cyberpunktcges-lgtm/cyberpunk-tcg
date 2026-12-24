@@ -20,13 +20,16 @@ import {
 
 import {
   executeProgramEffect,
+  executeUnitPlayTrigger,
+  executeJackiePourOneOutTrigger,
   sendDefeatedUnitToGraveyardOrExile,
   queueTargetSelection,
   queueCardChoice,
   executeCardSpentTriggers,
   triggerMeredithStoutOnRivalGigModify,
   getGigMaxFace,
-  evaluateBestBotGigSwap
+  evaluateBestBotGigSwap,
+  executeSmartBotAdjustGigByOne
 } from './cardEffects.js';
 
 /**
@@ -634,10 +637,63 @@ export const ACTIVATED_ABILITIES_CONFIG = {
       },
       execute: (state, playerKey, card) => {
         const p = state[playerKey];
+        const opp = state[playerKey === 'player' ? 'bot' : 'player'];
         spendEddies(p, 1);
         card.isSpent = true;
 
         const [revealed] = p.deck.splice(0, 1);
+
+        // Bot AI v7.2 (Mono-Blue Judy): jugar GRATIS la carta revelada si es Unidad o Programa con objetivo útil; si no, añadirla a la mano!
+        if (playerKey === 'bot') {
+          const rType = String(revealed.officialType || revealed.type || '').toUpperCase();
+          const rId = String(revealed.id || '').toUpperCase();
+          const isUnit = rType.includes('UNIT');
+          const isProg = rType.includes('PROGRAM');
+          const oppHasUnits = (opp?.field || []).length > 0;
+          const usefulFreeProg =
+            isProg &&
+            (['CP-129', 'CP-085', 'CP-094', 'CP-132'].includes(rId) ||
+              (['CP-130', 'CP-098', 'CP-062', 'CP-018', 'CP-074'].includes(rId) && oppHasUnits));
+
+          if (isUnit) {
+            const basePow = parseCardPower(revealed.powerVal || revealed.power) || 0;
+            const hasAdr = hasKeyword(revealed, 'Adrenaline');
+            const deployed = {
+              ...revealed,
+              isSpent: false,
+              isLagging: !hasAdr,
+              hasAdrenaline: hasAdr,
+              turnEntered: state.turnNumber,
+              currentPower: basePow,
+              gear: []
+            };
+            p.field.push(deployed);
+            state.actionLog.unshift(
+              `📹 [Judy Álvarez Rival] Paga 1 €$, gira a Judy y ¡JUEGA GRATIS "${deployed.name}" desde el tope del mazo!`
+            );
+            executeUnitPlayTrigger(state, 'bot', deployed);
+            executeJackiePourOneOutTrigger(state, 'bot', deployed);
+            return { success: true, message: `Judy Rival jugó gratis "${deployed.name}".` };
+          }
+
+          if (usefulFreeProg) {
+            p.programsPlayedThisTurn = (p.programsPlayedThisTurn || 0) + 1;
+            state.actionLog.unshift(
+              `📹 [Judy Álvarez Rival] Paga 1 €$, gira a Judy y ¡LANZA GRATIS el Programa "${revealed.name}" desde el tope del mazo!`
+            );
+            executeProgramEffect(state, 'bot', revealed);
+            if (!p.trash) p.trash = [];
+            p.trash.push(revealed);
+            return { success: true, message: `Judy Rival lanzó gratis "${revealed.name}".` };
+          }
+
+          p.hand.push(revealed);
+          state.actionLog.unshift(
+            `📹 [Judy Álvarez Rival] Paga 1 €$, gira a Judy y añade la carta revelada del mazo a su mano.`
+          );
+          return { success: true, message: `Judy Rival añadió "${revealed.name}" a su mano.` };
+        }
+
         revealed.isJustDrawn = true;
         p.hand.push(revealed);
 
@@ -773,44 +829,14 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           );
           return { success: true, requiresModal: true, message: 'Selecciona el Gig a ajustar en +1 o -1.' };
         }
-        // Bot AI: elige el ajuste ±1 de mayor ventaja real (crear pareja, romper pareja rival, umbral 8+, o nunca +0)
-        const oppGigs = state.player?.gigs || [];
-        const ownGigs = p.gigs || [];
-        const ownCounts = new Map();
-        ownGigs.forEach((g) => ownCounts.set(g.value, (ownCounts.get(g.value) || 0) + 1));
-        const oppCounts = new Map();
-        oppGigs.forEach((g) => oppCounts.set(g.value, (oppCounts.get(g.value) || 0) + 1));
-
-        let bestMove = null;
-        for (const g of ownGigs) {
-          const maxF = getGigMaxFace(g);
-          if ((g.value || 1) < maxF) {
-            const newV = (g.value || 1) + 1;
-            let score = 5;
-            if ((ownCounts.get(newV) || 0) >= 1 && (ownCounts.get(g.value) || 0) === 1) score += 25;
-            if (g.value === 7 && newV === 8) score += 20;
-            if (!bestMove || score > bestMove.score) bestMove = { gig: g, isOwn: true, newVal: newV, score };
-          }
-        }
-        for (const g of oppGigs) {
-          if ((g.value || 1) > 1) {
-            const newV = (g.value || 1) - 1;
-            let score = 4;
-            if ((oppCounts.get(g.value) || 0) >= 2 && (oppCounts.get(newV) || 0) === 0) score += 24;
-            if (g.value === 8 && newV === 7) score += 18;
-            if (!bestMove || score > bestMove.score) bestMove = { gig: g, isOwn: false, newVal: newV, score };
-          }
-        }
-        if (bestMove) {
-          const targetGig = bestMove.gig;
-          const dieLabel = String(targetGig.die || targetGig.dieType || 'GIG').toUpperCase();
-          const oldVal = targetGig.value;
-          targetGig.value = bestMove.newVal;
-          state.actionLog.unshift(
-            `🚗 [Muamar Reyes Rival] Activa (↷): Ajustó el Gig ${dieLabel} (${bestMove.isOwn ? 'propio' : 'tuyo'}) de ${oldVal} a ${targetGig.value}.`
-          );
-          if (!bestMove.isOwn) triggerMeredithStoutOnRivalGigModify(state, 'player');
-          return { success: true, message: `Gig ${dieLabel} ajustado a ${targetGig.value}.` };
+        // Bot AI v7.2: usa el evaluador unificado ±1 (par/impar para Bootleg, pares Hanako, romper pares BBG, 8+ Carnage)
+        const res = executeSmartBotAdjustGigByOne(state, 'bot', 'Muamar Reyes Rival', {
+          requireDistinctValues: 0,
+          allowOpponent: true,
+          icon: '🚗'
+        });
+        if (res.adjusted) {
+          return { success: true, message: `Gig ajustado a ${res.newVal}.` };
         }
         return { success: false, reason: 'No se encontró un Gig válido para mejorar.' };
       }
@@ -1198,6 +1224,8 @@ export const ACTIVATED_ABILITIES_CONFIG = {
         if (eligibleGears.length === 0) {
           return { success: false, reason: 'Sin Gears de coste ≤ 2 en mano.' };
         }
+        const opp = state[playerKey === 'player' ? 'bot' : 'player'];
+        const rivalAheadBy2Gigs = (opp?.gigs?.length || 0) >= (p.gigs?.length || 0) + 2;
         const gearPriority = (g) => {
           const gid = String(g.id || '').toUpperCase();
           const pBonus = parseCardPower(g.powerBonus ?? g.parsedPower ?? g.powerVal ?? g.power) || 0;
@@ -1205,8 +1233,8 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           if (gid === 'CP-116') sc += 32; // Satori
           if (gid === 'CP-151') sc += 28; // Zetatech Faceplate
           if (gid === 'CP-069') sc += 22; // Mantis Blades
-          if (gid === 'CP-004') sc += 20; // Adrenaline Converter
-          if (gid === 'CP-103') sc += 18; // Riot Shield (Blocker)
+          if (gid === 'CP-004') sc += rivalAheadBy2Gigs ? 38 : 20; // Adrenaline Converter
+          if (gid === 'CP-102' || gid === 'CP-068') sc += 22; // Riot Shield / Mandibular Upgrade (Blocker!)
           if (gid === 'CP-039') sc += 20; // Gorilla Arms
           return sc;
         };
@@ -1222,21 +1250,36 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           ? (p.field || []).find((u) => u.instanceId === preferredId) || null
           : null;
 
+        // Zetatech Faceplate (CP-151): si Adam Smasher está boca arriba en Zona de Leyendas y no hay unidad lista cruzando 10, blindarlo en Smasher!
+        const faceUpLegends = (p.legends || []).filter((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
+        if (!targetHost && chosenGid === 'CP-151' && faceUpLegends.length > 0) {
+          const hasReadyCross10 = (p.field || []).some(
+            (u) => !u.isSpent && !u.isLagging && Number(u.currentPower || 0) >= 8 && Number(u.currentPower || 0) < 10
+          );
+          const smasherLeg = faceUpLegends.find((l) => String(l.id || '').toUpperCase() === 'CP-002');
+          if (!hasReadyCross10 && (smasherLeg || (p.field || []).length === 0)) {
+            targetHost = smasherLeg || faceUpLegends[0];
+          }
+        }
+
         if (!targetHost && (p.field || []).length > 0) {
           targetHost = [...p.field].sort((a, b) => {
             const scoreU = (u) => {
               const cur = Number(u.currentPower || 0);
+              const uid = String(u.id || '').toUpperCase();
               let sc = cur * 3 + (!u.isSpent && !u.isLagging ? 18 : 0);
               if (cur < 10 && cur + pBonus >= 10) sc += 35; // Umbral 2 Gigs!
-              if (chosenGid === 'CP-004' && u.isLagging) sc += 40; // Adrenaline Converter quita Lag!
-              if (chosenGid === 'CP-103' && !hasKeyword(u, 'Blocker') && !u.isSpent) sc += 25;
+              if (chosenGid === 'CP-004' && u.isLagging && rivalAheadBy2Gigs) sc += 45; // Adrenaline Converter quita Lag con 2+ Gigs abajo!
+              if ((chosenGid === 'CP-102' || chosenGid === 'CP-068') && !hasKeyword(u, 'Blocker') && !u.isSpent) {
+                sc += uid === 'CP-054' ? 45 : 25; // Mandibular sobre Johnny Silverhand!
+              }
+              if ((chosenGid === 'CP-102' || chosenGid === 'CP-068') && hasKeyword(u, 'Blocker')) sc -= 40;
               return sc;
             };
             return scoreU(b) - scoreU(a);
           })[0];
         }
         if (!targetHost) {
-          const faceUpLegends = (p.legends || []).filter((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
           targetHost = faceUpLegends[0] || null;
         }
         if (!targetHost) {
@@ -1252,7 +1295,7 @@ export const ACTIVATED_ABILITIES_CONFIG = {
         targetHost.gear.push({ ...gearCard, powerBonus: pBonus, isSpent: false });
         if (typeof targetHost.currentPower === 'number' || targetHost.officialType === 'UNIT' || targetHost.isOnField) {
           targetHost.currentPower = Math.max(0, (Number(targetHost.currentPower) || 0) + pBonus);
-          if (chosenGid === 'CP-004' && targetHost.isLagging) {
+          if (chosenGid === 'CP-004' && targetHost.isLagging && rivalAheadBy2Gigs) {
             targetHost.isLagging = false;
             targetHost.hasAdrenaline = true;
           }

@@ -304,10 +304,16 @@ function evaluateProgramScore(card, bot, player, gameState) {
     return (bot.deck?.length || 0) >= 2 || oppUnits.some((u) => (u.currentPower || 0) >= 6) ? 78 : 0;
   }
   if (cid === 'CP-014') {
-    // Bootleg Black Sapphire: vender top + robar 2 si tienes Gig par e impar
+    // Bootleg Black Sapphire Show (5 €$): vender top + robar 2 si tienes Gig par e impar.
+    // Guía YYB Turbo Placide / YYR: la rampa manda si capacidad < 8 y NO estamos en peligro aggro; contra aggro letal no suicidar el tempo!
     const hasEven = myGigs.some((g) => Number(g.value) % 2 === 0);
     const hasOdd = myGigs.some((g) => Number(g.value) % 2 === 1);
-    return hasEven && hasOdd ? 82 : 28;
+    const danger = assessDangerAndSurvival(gameState);
+    const cap = getBotMaxCapacity(bot);
+    if (danger.isCriticalDanger) return 20;
+    if (hasEven && hasOdd) return danger.isDanger ? 58 : 88;
+    // Sin par/impar aún: sigue siendo excelente rampa si necesitamos llegar a 8-9 €$ (Placide / Smasher) y la mesa está estable
+    return cap < 8 && !danger.isDanger ? 68 : 28;
   }
   if (cid === 'CP-120') {
     // Shattered Memories: solo si tiene pocas cartas en mano (<= 2) y el rival tiene más
@@ -441,9 +447,13 @@ function evaluateProgramScore(card, bot, player, gameState) {
 
   // --- AJUSTE DE GIGS (secundarios: solo si realmente dan robo o ventaja clara, tras Unidades/Gears) ---
   if (cid === 'CP-005') {
-    // Afterparty at Lizzie's: ±1 Gig + robar si 2+ valores distintos
+    // Afterparty at Lizzie's: ±1 Gig + robar si 2+ valores distintos (prioridad máxima si arregla par/impar para Bootleg en mano!)
     if (myGigs.length + oppGigs.length === 0) return 0;
-    return myGigs.length >= 2 ? 60 : 0;
+    const hasBootleg = (bot.hand || []).some((c) => resolveCardId(c) === 'CP-014');
+    const hasEven = myGigs.some((g) => Number(g.value) % 2 === 0);
+    const hasOdd = myGigs.some((g) => Number(g.value) % 2 !== 0);
+    if (hasBootleg && myGigs.length >= 2 && !(hasEven && hasOdd)) return 78;
+    return myGigs.length >= 2 ? 62 : 0;
   }
   if (cid === 'CP-048') {
     // Industrial Assembly: +4 Gig + robar si 8+
@@ -511,16 +521,39 @@ function chooseBestGearTarget(gear, bot, player, gameState) {
     }
   }
 
+  // CP-151 (Zetatech Faceplate): en mazos YYR/RRY/Triple Fixers, equiparlo en Adam Smasher boca arriba (o Leyenda boca arriba)
+  // blinda el motor de robo contra removal de unidades y conserva el +2 poder cuando Smasher hace Go Solo (llega a 11)!
+  if (cid === 'CP-151' && faceUpLegends.length > 0) {
+    const hasReadyUnitCrossing10 = myUnits.some((u) => {
+      if (u.isSpent || u.isLagging || u.cannotAttackUntilNextTurn) return false;
+      const curPow = Number(u.currentPower || 0) + getAttackPowerBonus(u, bot).bonus;
+      return curPow >= 8 && curPow < 10;
+    });
+    const smasherFaceUp = faceUpLegends.find((l) => resolveCardId(l) === 'CP-002');
+    if (smasherFaceUp && !hasReadyUnitCrossing10) {
+      return smasherFaceUp;
+    }
+    if (myUnits.length === 0) {
+      return faceUpLegends[0];
+    }
+  }
+
   if (myUnits.length > 0) {
     const dangerInfo = assessDangerAndSurvival(gameState);
     let best = null;
     let bestScore = -999;
     for (const u of myUnits) {
+      const uid = resolveCardId(u);
       let score = (u.currentPower || 0) * 2;
       if (!u.isSpent) score += 8;
       if (canUnitAttack(u, bot, gameState)) score += 10;
       if (grantsBlocker) {
-        score += hasKeyword(u, 'Blocker') ? -20 : dangerInfo.isDanger ? 30 : 18;
+        if (hasKeyword(u, 'Blocker')) {
+          score -= 45; // NUNCA redundar Mandibular Upgrade sobre Secondhand Bombus / otro Blocker!
+        } else {
+          score += dangerInfo.isDanger ? 30 : 18;
+          if (uid === 'CP-054') score += 28; // Johnny Silverhand con Mandibular bloquea, gana y SE ENDEREZA!
+        }
       }
       if (dangerInfo.isDanger && !u.isSpent && hasKeyword(u, 'Blocker')) {
         score += 14; // Reforzar un Blocker listo en turno crítico defensivo
@@ -575,9 +608,10 @@ function chooseCardToSellForBot(bot, player, gameState) {
   const isTurn1GoingFirst = gameState.turnNumber === 1;
   const isTurn1GoingSecond = gameState.turnNumber === 2;
   const maxHandCost = Math.max(0, ...bot.hand.map((c) => getEffectiveCardCost(c, bot, gameState)));
+  const playbookCap = detectBotArchetypePlaybook(bot).targetEddieCap || 7;
 
-  // Si ya tiene mucha capacidad (>= 7) y puede pagar toda su mano con holgura, conservar cartas
-  if (!isTurn1GoingFirst && !isTurn1GoingSecond && currentCap >= 7 && currentCap >= maxHandCost) {
+  // Escalar hasta el tope real del arquetipo (8 €$ para Placide/Judy/Triple Fixers, 9 €$ para Smasher, 7 €$ estándar)
+  if (!isTurn1GoingFirst && !isTurn1GoingSecond && currentCap >= playbookCap && currentCap >= maxHandCost) {
     return null;
   }
   // Si solo le queda 1 carta y ya tiene >= 4 Eddies, no quedarse con la mano vacía salvo que no pueda jugarla
@@ -627,6 +661,18 @@ function chooseCardToSellForBot(bot, player, gameState) {
     }
     if (copies === 1 && playbook.protectFromSellIds.has(cid)) {
       sellScore -= 16; // Proteger piezas clave del arquetipo (Towerfall, Les Éléments, Placide, Overwatch, Satori, Pepe...)
+    }
+    // Si Placide está en mano o mesa, proteger al menos 1 Programa en mano para alimentar su habilidad de bottom-deck!
+    if (type === 'PROGRAM') {
+      const hasPlacideActive =
+        (bot.field || []).some((u) => resolveCardId(u) === 'CP-096') ||
+        (bot.hand || []).some((c) => resolveCardId(c) === 'CP-096');
+      const progsInHand = (bot.hand || []).filter((c) => getCardType(c) === 'PROGRAM').length;
+      if (hasPlacideActive && progsInHand === 1) sellScore -= 30;
+      // Over the Edge (CP-088) es carta muerta antes de que salga el d20 (Turno < 5) -> excelente fodder de venta temprana!
+      if (cid === 'CP-088' && !(bot.gigs || []).some((g) => String(g.die || '').toLowerCase() === 'd20') && gameState.turnNumber <= 4) {
+        sellScore += 28;
+      }
     }
     // Con River Ward boca arriba, proteger al menos 1 Gear de coste <= 2 para jugarlo GRATIS a velocidad Quick
     if (
@@ -1134,16 +1180,32 @@ function tryActivateBotAbilities(gameState, bot, player, options = {}) {
 
       if (phase === 'PRE_PLAY') {
         // ANTES de jugar cartas de la mano, activar habilidades de tempo/ventaja neta inmediata
-        if (cid === 'CP-104' && ab.id === 'CP-104-TAP') {
-          // River Ward (QUICK ↷): equipar GRATIS un Gear de coste <= 2 sobre unidad en campo (ahorra 1-2 €$)
-          const hasCheapGear = (bot.hand || []).some(
-            (c) => getCardType(c) === 'GEAR' && getNumericCost(c) <= 2
-          );
-          const hasUnit = (bot.field || []).length > 0;
-          const hasAdrenalineLag =
+        if (cid === 'CP-082' && ab.id === 'CP-082-TAP') {
+          // Muamar Reyes (↷) en PRE_PLAY: si el Bot tiene Bootleg Black Sapphire Show (5 €$) jugable este turno
+          // y tiene 2+ Gigs todos pares o todos impares, ajustar 1 Gig ANTES de lanzar Bootleg para robar 2 cartas!
+          const hasBootleg = (bot.hand || []).some((c) => resolveCardId(c) === 'CP-014');
+          const ownG = bot.gigs || [];
+          const hasEven = ownG.some((g) => Number(g.value) % 2 === 0);
+          const hasOdd = ownG.some((g) => Number(g.value) % 2 !== 0);
+          shouldUse = hasBootleg && ownG.length >= 2 && !(hasEven && hasOdd) && openCapacity >= 6;
+        } else if (cid === 'CP-056' && ab.id === 'CP-056-TAP') {
+          // Judy Álvarez // Nothing to Doubt (1 €$, ↷): revelar tope y jugar GRATIS (corazón de Mono-Blue Judy!)
+          shouldUse = !mustAttackForGigs && (bot.deck || []).length >= 1 && openCapacity >= 1;
+        } else if (cid === 'CP-104' && ab.id === 'CP-104-TAP') {
+          // River Ward (QUICK ↷) en PRE_PLAY: activar solo si aporta impacto ofensivo inmediato
+          // (Adrenaline Converter quitando Lag con 2+ Gigs abajo, o cruzar 10 fuerza / equipar Satori para atacar YA).
+          // Si no, guardarla abierta para truco QUICK en el turno rival (guía YYR)!
+          const rivalAhead2 = (player.gigs?.length || 0) >= (bot.gigs?.length || 0) + 2;
+          const hasAdrenalineNow =
+            rivalAhead2 &&
             (bot.hand || []).some((c) => resolveCardId(c) === 'CP-004') &&
-            (bot.field || []).some((u) => u.isLagging);
-          shouldUse = hasCheapGear && (hasUnit || hasAdrenalineLag);
+            (bot.field || []).some((u) => u.isLagging && !u.isSpent);
+          const hasImmediateCross10 = (bot.hand || []).some((g) => {
+            if (getCardType(g) !== 'GEAR' || getNumericCost(g) > 2) return false;
+            const bonus = parseCardPower(g.powerVal || g.power) || 0;
+            return (bot.field || []).some((u) => !u.isSpent && !u.isLagging && (u.currentPower || 0) < 10 && (u.currentPower || 0) + bonus >= 10);
+          });
+          shouldUse = hasAdrenalineNow || hasImmediateCross10;
         } else if (cid === 'CP-089' && ab.id === 'CP-089-TAP') {
           // Overwatch (QUICK 1 €$, ↷): destruir una unidad rival gastada peligrosa descartando carta sobrante
           const killableByOverwatch = (player.field || []).some(
@@ -1523,7 +1585,7 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
         (c) => getCardType(c) === 'GEAR' && ((c.costNum ?? c.parsedCost ?? parseInt(String(c.cost || '').replace(/\D/g, ''), 10)) || 0) <= 2
       );
       const maxCheapPow = Math.max(0, ...cheapHandGears.map((g) => parseCardPower(g.powerVal || g.power || 0) || 0));
-      const hasRiotShield = cheapHandGears.some((g) => resolveCardId(g) === 'CP-103');
+      const hasBlockerGear = cheapHandGears.some((g) => ['CP-068', 'CP-102'].includes(resolveCardId(g)));
       if (willFight && defenderUnit && (botWillLoseFight || fightGap === 0) && maxCheapPow > 0 && fightGap <= maxCheapPow) {
         gameState._botRiverPreferredTargetId = defenderUnit.instanceId;
         const snapRw = captureBotActionSnapshot(gameState);
@@ -1538,8 +1600,10 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
             (isJohnnyUnit(attackerUnit) && isCorpoUnit(defenderUnit)) ||
             (!(isJohnnyUnit(defenderUnit) && isCorpoUnit(attackerUnit)) && attFightPow > defFightPow);
         }
-      } else if (isGigAttack && !chosenBlocker && !attackerIsUnblockable && hasRiotShield && gigsStolen >= 1 && (bot.field || []).some((u) => !u.isSpent)) {
-        const readyHost = [...(bot.field || [])].filter((u) => !u.isSpent).sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
+      } else if (isGigAttack && !chosenBlocker && !attackerIsUnblockable && hasBlockerGear && gigsStolen >= 1 && (bot.field || []).some((u) => !u.isSpent && !hasKeyword(u, 'Blocker'))) {
+        const readyHost = [...(bot.field || [])]
+          .filter((u) => !u.isSpent && !hasKeyword(u, 'Blocker'))
+          .sort((a, b) => (resolveCardId(b) === 'CP-054' ? 100 : 0) + (b.currentPower || 0) - ((resolveCardId(a) === 'CP-054' ? 100 : 0) + (a.currentPower || 0)))[0];
         if (readyHost) {
           gameState._botRiverPreferredTargetId = readyHost.instanceId;
           const rwRes = executeCardActivatedAbility(gameState, 'bot', readyRiver.instanceId, riverAb.id);
@@ -1689,17 +1753,26 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
     if (getBotMaxCapacity(bot) - 1 >= reservedForNextAttack) {
       const uncalledLeg = chooseBestLegendToCall(bot, gameState.player);
       if (uncalledLeg) {
-        const snapBeforeCall = captureBotActionSnapshot(gameState);
-        botPrepareEddies(bot, 1, uncalledLeg.instanceId, gameState);
-        callLegendFaceUp(gameState, 'bot', uncalledLeg.instanceId);
-        recordBotActionArrows(snapBeforeCall, gameState, {
-          actionType: 'CALL_LEGEND',
-          card: uncalledLeg,
-          sourceAnchor: uncalledLeg.instanceId
-        });
-        gameState.actionLog.unshift(
-          `👑 [FASE 2: REACCIÓN] ¡CALL! El rival responde llamando a su Leyenda "${uncalledLeg.name}" boca arriba.`
-        );
+        gameState._botReactionContext = {
+          attackerUnitId: attackerUnit?.instanceId || null,
+          defenderUnitId: (chosenBlocker || defenderUnit)?.instanceId || null,
+          isGigAttack
+        };
+        try {
+          const snapBeforeCall = captureBotActionSnapshot(gameState);
+          botPrepareEddies(bot, 1, uncalledLeg.instanceId, gameState);
+          callLegendFaceUp(gameState, 'bot', uncalledLeg.instanceId);
+          recordBotActionArrows(snapBeforeCall, gameState, {
+            actionType: 'CALL_LEGEND',
+            card: uncalledLeg,
+            sourceAnchor: uncalledLeg.instanceId
+          });
+          gameState.actionLog.unshift(
+            `👑 [FASE 2: REACCIÓN] ¡CALL! El rival responde llamando a su Leyenda "${uncalledLeg.name}" boca arriba.`
+          );
+        } finally {
+          delete gameState._botReactionContext;
+        }
       }
     }
   }
@@ -2074,17 +2147,29 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
         const mustDrop7 = (sPlayer.gigs || []).length >= 7;
 
         let resQuickCost = 0;
-        if (!mustDrop7 && !lPlan.isLethalWindow && (sPlayer.field || []).length > 0 && !st.overtime) {
-          const defQuick = (sBot.hand || [])
-            .filter(
-              (c) =>
-                hasKeyword(c, 'Quick') &&
-                getCardType(c) === 'PROGRAM' &&
-                getEffectiveCardCost(c, sBot, st) <= Math.max(2, rawCap - (dInfo.isDanger ? 1 : 2))
-            )
-            .sort((a, b) => getEffectiveCardCost(a, sBot, st) - getEffectiveCardCost(b, sBot, st))[0];
-          if (defQuick) {
-            resQuickCost = getEffectiveCardCost(defQuick, sBot, st);
+        const sPlaybook = detectBotArchetypePlaybook(sBot);
+        if (!mustDrop7 && !lPlan.isLethalWindow && !st.overtime) {
+          if ((sPlayer.field || []).length > 0) {
+            const defQuick = (sBot.hand || [])
+              .filter(
+                (c) =>
+                  hasKeyword(c, 'Quick') &&
+                  getCardType(c) === 'PROGRAM' &&
+                  getEffectiveCardCost(c, sBot, st) <= Math.max(2, rawCap - (dInfo.isDanger ? 1 : 2))
+              )
+              .sort((a, b) => getEffectiveCardCost(a, sBot, st) - getEffectiveCardCost(b, sBot, st))[0];
+            if (defQuick) {
+              resQuickCost = getEffectiveCardCost(defQuick, sBot, st);
+            }
+          }
+          // Triple Fixers "Eddie Math": reservar siempre 1 €$ abierto para Call reactivo en el turno rival (desde T2 con Leyendas boca abajo)
+          if (
+            sPlaybook.reserveReactiveCallEddie &&
+            st.turnNumber >= 2 &&
+            rawCap >= 2 &&
+            (sBot.legends || []).some((l) => !l.isFaceUp && !l.isOnField && !l.isRemovedFromGame)
+          ) {
+            resQuickCost = Math.max(resQuickCost, 1);
           }
         }
         const effMaxCap = Math.max(0, rawCap - resQuickCost);
@@ -2132,6 +2217,29 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
               );
               if (progsInHand >= 2 && rivalUnequippedThreat) score += 24;
             }
+            if (cid === 'CP-064') {
+              // Lizzy Wizzy: gran valor si hay Programa útil de coste <= 3 en Basura (Nocturne, Pyramid, Three Mouths, Chrome Reverie)
+              const hasJuicyTrashProg = (sBot.trash || []).some((c) =>
+                ['CP-085', 'CP-098', 'CP-129', 'CP-018', 'CP-005', 'CP-013'].includes(resolveCardId(c))
+              );
+              if (hasJuicyTrashProg) score += 26;
+            }
+            if (cid === 'CP-149') {
+              // Yorinobu Arasaka (RRY Smasher): pico brutal de 15 de poder si hay Unidad coste <= 4 en Basura o Mano!
+              const hasFreeTarget = [...(sBot.trash || []), ...(sBot.hand || [])].some(
+                (c) => c.instanceId !== card.instanceId && getCardType(c) === 'UNIT' && (c.parsedCost ?? c.costNum ?? parseCardCost(c.cost) ?? 99) <= 4
+              );
+              if (hasFreeTarget) score += 28;
+            }
+            if (cid === 'CP-056') {
+              // Judy Álvarez // Nothing to Doubt: motor principal de Mono-Blue Judy
+              score += 24;
+            }
+            if (cid === 'CP-096') {
+              // Placide // Voodoo Sentinel: monstruo de 10 poder + bottom-deck si tenemos 1+ Programa y rival tiene mesa
+              const hasProg = (sBot.hand || []).some((c) => getCardType(c) === 'PROGRAM');
+              if (hasProg && (sPlayer.field || []).length > 0) score += 22;
+            }
             if (dInfo.enemyHasJohnnyThreat && isCorpoUnit(card) && !hasKeyword(card, 'Blocker')) score -= 12;
             if (power >= 5 && (sBot.gigs?.length || 0) >= 4) score += 8;
             if (isLP) score += 55;
@@ -2155,6 +2263,19 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
             if (gid === 'CP-084' && (sBot.legends || []).some((l) => l.instanceId === target.instanceId)) {
               const hasMinNow = (sBot.gigs || []).some((g) => Number(g.value) === 1);
               score += hasMinNow ? 20 : 12; // Motor de robo blindado en Leyenda (BBG Control)
+            }
+            if (gid === 'CP-151' && (sBot.legends || []).some((l) => l.instanceId === target.instanceId)) {
+              score += 14; // Faceplate blindado en Leyenda (Smasher / Muamar / Viktor)
+            }
+            // Con River Ward boca arriba y lista, no gastar 2 €$ de curva en un Gear coste <= 2 si tenemos Unidad/Programa jugable en mano!
+            const riverReady = (sBot.legends || []).some(
+              (l) => l.isFaceUp && !l.isSpent && !l.isOnField && !l.isRemovedFromGame && resolveCardId(l) === 'CP-104'
+            );
+            if (riverReady && cost <= 2 && !mustDrop7) {
+              const hasOtherPlay = (sBot.hand || []).some(
+                (c) => c.instanceId !== card.instanceId && getCardType(c) !== 'GEAR' && getEffectiveCardCost(c, sBot, st) <= cap
+              );
+              if (hasOtherPlay) score -= 22;
             }
             if (!target.isSpent && !target.isLagging) {
               const curPow = (target.currentPower || 0) + getAttackPowerBonus(target, sBot).bonus;
@@ -2194,6 +2315,9 @@ export async function runBotTurn(gameState, updateCallback, delayMs = 1450, paus
           let score = 68 + power * 4;
           if (st.overtime && (sBot.gigs?.length || 0) >= 5) score += 32;
           if ((sBot.gigs?.length || 0) >= 4) score += 12;
+          if ((sBot.gigs?.length || 0) <= 2 && !mustDrop7 && !st.overtime && !isLP) {
+            score -= 32; // Evitar d-ramp prematuro en Turnos 2-3 cuando hay rampa/curva disponible!
+          }
           if (power > pMaxBlockerPow || (sPlayer.field || []).length === 0) score += 16;
           if (mustDrop7) score += 110;
           if (isLP) score += 60;
