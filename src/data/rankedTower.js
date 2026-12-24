@@ -388,12 +388,18 @@ export function syncTowerProgressWithCloud(uid, cloudRaw = null) {
  */
 export function recordTowerFloorWin(uid = null, stageWon = 1) {
   const prev = loadTowerSave(uid);
+  const stageNum = Math.max(1, Math.min(TOTAL_TOWER_STAGES, Number(stageWon) || 1));
   const expectedStage = prev.defeatedCount + 1;
   let nextDefeated = prev.defeatedCount;
   let nextCompletions = prev.completions;
+  let startedNewAscent = false;
 
-  if (prev.defeatedCount < TOTAL_TOWER_STAGES && Number(stageWon) >= expectedStage) {
-    nextDefeated = Math.min(TOTAL_TOWER_STAGES, Number(stageWon));
+  if (prev.defeatedCount >= TOTAL_TOWER_STAGES && stageNum === 1) {
+    // Tras conquistar los 11 pisos, ganar el Piso 1 inicia una nueva escalada ordenada (1 -> 2 -> ... -> 11)
+    nextDefeated = 1;
+    startedNewAscent = true;
+  } else if (prev.defeatedCount < TOTAL_TOWER_STAGES && stageNum >= expectedStage) {
+    nextDefeated = Math.min(TOTAL_TOWER_STAGES, stageNum);
     if (nextDefeated >= TOTAL_TOWER_STAGES) {
       nextCompletions = prev.completions + 1;
     }
@@ -404,7 +410,7 @@ export function recordTowerFloorWin(uid = null, stageWon = 1) {
     completions: nextCompletions,
     updatedAt: Date.now(),
     revision: (Number(prev.revision) || 0) + 1,
-    isReset: false
+    isReset: startedNewAscent
   });
   return { ...getTowerProgress(uid, nextData), saveData: nextData };
 }
@@ -455,6 +461,8 @@ export function getTowerProgress(uid = null, overrideSave = null) {
 
 /**
  * Elige el rival activo para una partida del Modo Aventura «Conquista la Torre Arasaka».
+ * Siempre sigue el orden estricto de pisos (Piso 1 -> Piso 2 -> ... -> Piso 11).
+ * Si el jugador ya conquistó los 11 pisos, inicia una nueva escalada ordenada desde el Piso 1 (Pepe Najarro).
  */
 export function pickTowerAdventureRival(uid = null, overrideSave = null) {
   const progress = getTowerProgress(uid, overrideSave);
@@ -465,14 +473,9 @@ export function pickTowerAdventureRival(uid = null, overrideSave = null) {
       progress
     };
   }
-  const randomIdx = Math.floor(Math.random() * ARASAKA_TOWER_RIVALS.length);
-  const picked = ARASAKA_TOWER_RIVALS[randomIdx];
   return {
-    rival: {
-      ...picked,
-      botDifficulty: 3
-    },
-    isChampionRematch: true,
+    rival: getRivalByStage(1),
+    isChampionRematch: false,
     progress
   };
 }

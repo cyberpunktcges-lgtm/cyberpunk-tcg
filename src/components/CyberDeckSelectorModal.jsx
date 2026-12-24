@@ -757,8 +757,8 @@ export default function CyberDeckSelectorModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
                         <span className="px-1.5 py-0.5 bg-[#FF003C] text-white text-[9px] font-black uppercase tracking-wider">
-                          {activeTowerMatchup.isChampionRematch
-                            ? `👑 RETO LEYENDA • PISO ${rival.stage}/${TOTAL_TOWER_STAGES}`
+                          {activeTowerMatchup.progress?.isChampion
+                            ? `👑 NUEVA ESCALADA (×${activeTowerMatchup.progress.completions || 1}) • PISO ${rival.stage}/${TOTAL_TOWER_STAGES}`
                             : `🗼 TORRE ARASAKA • PISO ${rival.stage}/${TOTAL_TOWER_STAGES}`}
                         </span>
                         <span
