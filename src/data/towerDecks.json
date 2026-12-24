@@ -1,62 +1,42 @@
 {
   "pepe-najarro": {
-    "id": "tower_deck_pepe-najarro",
-    "name": "Mazo de Pepe Najarro (El Coyote Cojo)",
-    "faction": "MERCENARIO / CORPO",
+    "id": "TOWER-PEPE",
+    "name": "Mazo de Pepe Najarro (BBG Control — 1º Chicago)",
+    "faction": "NETRUNNER // BBG CHICAGO",
     "legends": [
       {
-        "id": "CP-091",
-        "name": "Padre // Man of the Cross",
+        "id": "CP-008",
+        "name": "Alt Cunningham // Soulkiller Architect",
         "type": "LEGEND",
         "qty": 1
       },
       {
-        "id": "CP-050",
-        "name": "Jackie Welles // Mama's Favorite",
+        "id": "CP-045",
+        "name": "Hanako Arasaka // Daughter of the Emperor",
         "type": "LEGEND",
         "qty": 1
       },
       {
-        "id": "CP-040",
-        "name": "Goro Takemura // Hands Unclean",
+        "id": "CP-051",
+        "name": "Jackie Welles // Pour One Out for Me",
         "type": "LEGEND",
         "qty": 1
       }
     ],
     "deckList": [
       {
-        "id": "CP-123",
-        "name": "Synapse Burnout",
-        "qty": 2
-      },
-      {
-        "id": "CP-114",
-        "name": "Sandevistan",
+        "id": "CP-049",
+        "name": "Jacked-In Voodoo Boy",
         "qty": 3
       },
       {
-        "id": "CP-101",
-        "name": "Riding Nomad",
+        "id": "CP-067",
+        "name": "Maman Brigitte // Spirit of Death",
         "qty": 3
       },
       {
-        "id": "CP-019",
-        "name": "Corpo Security",
-        "qty": 3
-      },
-      {
-        "id": "CP-102",
-        "name": "Riot Shield",
-        "qty": 2
-      },
-      {
-        "id": "CP-125",
-        "name": "Take Control",
-        "qty": 3
-      },
-      {
-        "id": "CP-020",
-        "name": "Corporate Surveillance",
+        "id": "CP-095",
+        "name": "Pepe Najarro // Working Doubles",
         "qty": 3
       },
       {
@@ -65,51 +45,103 @@
         "qty": 2
       },
       {
-        "id": "CP-146",
-        "name": "Wild in the Streets",
+        "id": "CP-084",
+        "name": "NetWatch Netdriver",
+        "qty": 1
+      },
+      {
+        "id": "CP-102",
+        "name": "Riot Shield",
+        "qty": 1
+      },
+      {
+        "id": "CP-036",
+        "name": "Floor It!",
         "qty": 3
       },
       {
-        "id": "CP-083",
-        "name": "Nadia // Fighting Through Grief",
+        "id": "CP-094",
+        "name": "Peace Offering",
+        "qty": 3
+      },
+      {
+        "id": "CP-132",
+        "name": "Trust No One",
+        "qty": 3
+      },
+      {
+        "id": "CP-129",
+        "name": "Three Mouths, One Desire",
+        "qty": 3
+      },
+      {
+        "id": "CP-125",
+        "name": "Take Control",
+        "qty": 2
+      },
+      {
+        "id": "CP-018",
+        "name": "Chrome Reverie",
+        "qty": 1
+      },
+      {
+        "id": "CP-085",
+        "name": "Nocturne Op55N1",
+        "qty": 3
+      },
+      {
+        "id": "CP-098",
+        "name": "Pyramid Song",
+        "qty": 3
+      },
+      {
+        "id": "CP-062",
+        "name": "Les Éléments",
+        "qty": 3
+      },
+      {
+        "id": "CP-130",
+        "name": "Towerfall",
+        "qty": 3
+      }
+    ],
+    "sideboard": [
+      {
+        "id": "CP-024",
+        "name": "Delamain // Rideshare AI",
         "qty": 2
       },
       {
         "id": "CP-074",
         "name": "Memory Relapse",
-        "qty": 2
+        "qty": 1
       },
       {
-        "id": "CP-041",
-        "name": "Goro Takemura // Losing His Way",
-        "qty": 3
+        "id": "CP-080",
+        "name": "Mox Inciters",
+        "qty": 1
       },
       {
-        "id": "CP-113",
-        "name": "Sandayu Oda // Hanako's Guardian",
-        "qty": 2
+        "id": "CP-102",
+        "name": "Riot Shield",
+        "qty": 1
       },
       {
-        "id": "CP-037",
-        "name": "Fool on the Hill",
-        "qty": 3
+        "id": "CP-139",
+        "name": "Valentino Street Racer",
+        "qty": 1
       },
       {
-        "id": "CP-071",
-        "name": "MaxTac Heavy",
-        "qty": 2
-      },
-      {
-        "id": "CP-032",
-        "name": "Emergency Atlus",
-        "qty": 2
+        "id": "CP-144",
+        "name": "We Gotta Live Together",
+        "qty": 1
       }
     ]
   },
   "muamar": {
-    "id": "tower_deck_muamar",
-    "name": "Mazo de Muamar «El Capitán» Reyes",
-    "faction": "MERCENARIO / CORPO",
+    "id": "TOWER-MUAMAR",
+    "name": "Mazo de Muamar Reyes (RYG Midrange — 11º Chicago)",
+    "faction": "FIXER // RYG CHICAGO",
     "legends": [
       {
         "id": "CP-082",
@@ -118,42 +150,42 @@
         "qty": 1
       },
       {
-        "id": "CP-137",
-        "name": "V // Streetkid",
+        "id": "CP-026",
+        "name": "Dexter DeShawn // Off the Grid",
         "type": "LEGEND",
         "qty": 1
       },
       {
-        "id": "CP-002",
-        "name": "Adam Smasher // Ender of Legends",
+        "id": "CP-050",
+        "name": "Jackie Welles // Mama's Favorite",
         "type": "LEGEND",
         "qty": 1
       }
     ],
     "deckList": [
       {
-        "id": "CP-012",
-        "name": "Augmented Negotiators",
-        "qty": 3
-      },
-      {
-        "id": "CP-001",
-        "name": "6th Street Recruits",
-        "qty": 3
+        "id": "CP-011",
+        "name": "Arasaka Emergency Radioport",
+        "qty": 2
       },
       {
         "id": "CP-073",
         "name": "MaxTac Suppression Team",
+        "qty": 2
+      },
+      {
+        "id": "CP-102",
+        "name": "Riot Shield",
+        "qty": 2
+      },
+      {
+        "id": "CP-075",
+        "name": "Meredith Stout // Stone-Cold Corpo",
         "qty": 3
       },
       {
-        "id": "CP-009",
-        "name": "Animals Wrecker",
-        "qty": 3
-      },
-      {
-        "id": "CP-149",
-        "name": "Yorinobu Arasaka // Steel Dragon",
+        "id": "CP-025",
+        "name": "Detonate",
         "qty": 3
       },
       {
@@ -162,34 +194,34 @@
         "qty": 3
       },
       {
+        "id": "CP-074",
+        "name": "Memory Relapse",
+        "qty": 2
+      },
+      {
+        "id": "CP-047",
+        "name": "Heywood Ripperdoc",
+        "qty": 1
+      },
+      {
         "id": "CP-116",
         "name": "Satori // Sword of Saburo",
         "qty": 3
       },
       {
-        "id": "CP-151",
-        "name": "Zetatech Faceplate",
-        "qty": 3
+        "id": "CP-117",
+        "name": "Saul Bright // Stormrider",
+        "qty": 1
       },
       {
-        "id": "CP-006",
-        "name": "All Is Lost",
+        "id": "CP-027",
+        "name": "Dexter DeShawn // One Last Chance",
+        "qty": 1
+      },
+      {
+        "id": "CP-123",
+        "name": "Synapse Burnout",
         "qty": 2
-      },
-      {
-        "id": "CP-025",
-        "name": "Detonate",
-        "qty": 2
-      },
-      {
-        "id": "CP-048",
-        "name": "Industrial Assembly",
-        "qty": 3
-      },
-      {
-        "id": "CP-013",
-        "name": "Bonnie and Clyde",
-        "qty": 3
       },
       {
         "id": "CP-088",
@@ -197,8 +229,55 @@
         "qty": 3
       },
       {
-        "id": "CP-016",
-        "name": "Carnage at the Colosseum",
+        "id": "CP-125",
+        "name": "Take Control",
+        "qty": 1
+      },
+      {
+        "id": "CP-070",
+        "name": "MaxTac AV",
+        "qty": 3
+      },
+      {
+        "id": "CP-139",
+        "name": "Valentino Street Racer",
+        "qty": 2
+      },
+      {
+        "id": "CP-095",
+        "name": "Pepe Najarro // Working Doubles",
+        "qty": 3
+      },
+      {
+        "id": "CP-151",
+        "name": "Zetatech Faceplate",
+        "qty": 3
+      }
+    ],
+    "sideboard": [
+      {
+        "id": "CP-073",
+        "name": "MaxTac Suppression Team",
+        "qty": 1
+      },
+      {
+        "id": "CP-047",
+        "name": "Heywood Ripperdoc",
+        "qty": 1
+      },
+      {
+        "id": "CP-117",
+        "name": "Saul Bright // Stormrider",
+        "qty": 1
+      },
+      {
+        "id": "CP-001",
+        "name": "6th Street Recruits",
+        "qty": 1
+      },
+      {
+        "id": "CP-108",
+        "name": "Royce // Don't Call Me Simon",
         "qty": 3
       }
     ]
@@ -467,13 +546,13 @@
     ]
   },
   "royce": {
-    "id": "tower_deck_royce",
-    "name": "Mazo de Royce (Maelstrom)",
-    "faction": "BANDAS / MERCENARIO",
+    "id": "TOWER-ROYCE",
+    "name": "Mazo de Royce (RYB Go Solo — EOR Chicago)",
+    "faction": "MAELSTROM // RYB CHICAGO",
     "legends": [
       {
-        "id": "CP-109",
-        "name": "Royce // Psycho on the Edge",
+        "id": "CP-135",
+        "name": "V // Corporate Exile",
         "type": "LEGEND",
         "qty": 1
       },
@@ -484,82 +563,67 @@
         "qty": 1
       },
       {
-        "id": "CP-029",
-        "name": "Dum Dum // Maelstrom Triggerman",
+        "id": "CP-109",
+        "name": "Royce // Psycho on the Edge",
         "type": "LEGEND",
         "qty": 1
       }
     ],
     "deckList": [
       {
+        "id": "CP-011",
+        "name": "Arasaka Emergency Radioport",
+        "qty": 3
+      },
+      {
+        "id": "CP-052",
+        "name": "Jackie Welles // Ride or Die Choom",
+        "qty": 2
+      },
+      {
+        "id": "CP-073",
+        "name": "MaxTac Suppression Team",
+        "qty": 3
+      },
+      {
+        "id": "CP-105",
+        "name": "Rockin' Rockerboy",
+        "qty": 3
+      },
+      {
+        "id": "CP-075",
+        "name": "Meredith Stout // Stone-Cold Corpo",
+        "qty": 3
+      },
+      {
+        "id": "CP-030",
+        "name": "Dying Night // V's Pistol",
+        "qty": 3
+      },
+      {
+        "id": "CP-021",
+        "name": "Cyberpsychosis",
+        "qty": 3
+      },
+      {
         "id": "CP-069",
         "name": "Mantis Blades",
         "qty": 3
       },
       {
-        "id": "CP-014",
-        "name": "Bootleg Black Sapphire Show",
-        "qty": 2
-      },
-      {
-        "id": "CP-119",
-        "name": "Secondhand Bombus",
+        "id": "CP-084",
+        "name": "NetWatch Netdriver",
         "qty": 3
       },
       {
-        "id": "CP-039",
-        "name": "Gorilla Arms",
-        "qty": 2
-      },
-      {
-        "id": "CP-068",
-        "name": "Mandibular Upgrade",
-        "qty": 2
-      },
-      {
-        "id": "CP-021",
-        "name": "Cyberpsychosis",
-        "qty": 2
-      },
-      {
-        "id": "CP-065",
-        "name": "Maelstrom Goons",
-        "qty": 2
-      },
-      {
-        "id": "CP-060",
-        "name": "Kiroshi Optics",
-        "qty": 2
-      },
-      {
-        "id": "CP-012",
-        "name": "Augmented Negotiators",
-        "qty": 2
-      },
-      {
-        "id": "CP-151",
-        "name": "Zetatech Faceplate",
+        "id": "CP-047",
+        "name": "Heywood Ripperdoc",
         "qty": 3
       },
       {
-        "id": "CP-127",
-        "name": "The Heist",
-        "qty": 2
-      },
-      {
-        "id": "CP-128",
-        "name": "The Relic // Experimental Biochip",
-        "qty": 1
-      },
-      {
-        "id": "CP-122",
-        "name": "Swordwise Huscle",
-        "qty": 2
-      },
-      {
-        "id": "CP-142",
-        "name": "Viktor Vektor // You Might Feel a Little Pinch",
-        "qty": 1
+        "id": "CP-036",
+        "name": "Floor It!",
+        "qty": 3
       },
       {
         "id": "CP-116",
@@ -567,40 +631,42 @@
         "qty": 3
       },
       {
-        "id": "CP-007",
-        "name": "Alt Cunningham // Mother of Daemons",
-        "qty": 1
+        "id": "CP-151",
+        "name": "Zetatech Faceplate",
+        "qty": 3
       },
       {
-        "id": "CP-005",
-        "name": "Afterparty at Lizzie's",
+        "id": "CP-001",
+        "name": "6th Street Recruits",
+        "qty": 3
+      }
+    ],
+    "sideboard": [
+      {
+        "id": "CP-025",
+        "name": "Detonate",
+        "qty": 3
+      },
+      {
+        "id": "CP-054",
+        "name": "Johnny Silverhand // Never Stop Fighting",
         "qty": 2
       },
       {
-        "id": "CP-004",
-        "name": "Adrenaline Converter",
-        "qty": 1
-      },
-      {
-        "id": "CP-121",
-        "name": "Sketchy Ripper",
-        "qty": 2
-      },
-      {
-        "id": "CP-112",
-        "name": "Safety Override",
+        "id": "CP-100",
+        "name": "Reboot Optics",
         "qty": 2
       }
     ]
   },
   "placide": {
-    "id": "tower_deck_placide",
-    "name": "Mazo de Placide (Voodoo Boys)",
-    "faction": "MERCENARIO / BANDAS",
+    "id": "TOWER-PLACIDE",
+    "name": "Mazo de Placide (YYB Turbo Placide — 2º Chicago)",
+    "faction": "VOODOO BOYS // YYB CHICAGO",
     "legends": [
       {
-        "id": "CP-026",
-        "name": "Dexter DeShawn // Off the Grid",
+        "id": "CP-135",
+        "name": "V // Corporate Exile",
         "type": "LEGEND",
         "qty": 1
       },
@@ -611,36 +677,21 @@
         "qty": 1
       },
       {
-        "id": "CP-143",
-        "name": "Wakako Okada // Peace and Harmony",
+        "id": "CP-104",
+        "name": "River Ward // Detective on the Hunt",
         "type": "LEGEND",
         "qty": 1
       }
     ],
     "deckList": [
       {
-        "id": "CP-119",
-        "name": "Secondhand Bombus",
-        "qty": 1
+        "id": "CP-027",
+        "name": "Dexter DeShawn // One Last Chance",
+        "qty": 3
       },
       {
-        "id": "CP-012",
-        "name": "Augmented Negotiators",
-        "qty": 1
-      },
-      {
-        "id": "CP-001",
-        "name": "6th Street Recruits",
-        "qty": 2
-      },
-      {
-        "id": "CP-075",
-        "name": "Meredith Stout // Stone-Cold Corpo",
-        "qty": 2
-      },
-      {
-        "id": "CP-087",
-        "name": "Off-Duty Malfini",
+        "id": "CP-080",
+        "name": "Mox Inciters",
         "qty": 2
       },
       {
@@ -649,33 +700,23 @@
         "qty": 2
       },
       {
-        "id": "CP-073",
-        "name": "MaxTac Suppression Team",
-        "qty": 3
+        "id": "CP-064",
+        "name": "Lizzy Wizzy // Delicate Weapon",
+        "qty": 2
       },
       {
-        "id": "CP-054",
-        "name": "Johnny Silverhand // Never Stop Fighting",
-        "qty": 2
+        "id": "CP-073",
+        "name": "MaxTac Suppression Team",
+        "qty": 1
       },
       {
         "id": "CP-096",
         "name": "Placide // Voodoo Sentinel",
-        "qty": 1
+        "qty": 3
       },
       {
-        "id": "CP-068",
-        "name": "Mandibular Upgrade",
-        "qty": 1
-      },
-      {
-        "id": "CP-069",
-        "name": "Mantis Blades",
-        "qty": 2
-      },
-      {
-        "id": "CP-116",
-        "name": "Satori // Sword of Saburo",
+        "id": "CP-004",
+        "name": "Adrenaline Converter",
         "qty": 3
       },
       {
@@ -684,13 +725,28 @@
         "qty": 3
       },
       {
-        "id": "CP-084",
-        "name": "NetWatch Netdriver",
+        "id": "CP-036",
+        "name": "Floor It!",
         "qty": 3
       },
       {
-        "id": "CP-025",
-        "name": "Detonate",
+        "id": "CP-005",
+        "name": "Afterparty at Lizzie's",
+        "qty": 3
+      },
+      {
+        "id": "CP-014",
+        "name": "Bootleg Black Sapphire Show",
+        "qty": 3
+      },
+      {
+        "id": "CP-063",
+        "name": "Live With the Aftermath",
+        "qty": 3
+      },
+      {
+        "id": "CP-112",
+        "name": "Safety Override",
         "qty": 3
       },
       {
@@ -702,22 +758,44 @@
         "id": "CP-085",
         "name": "Nocturne Op55N1",
         "qty": 3
+      }
+    ],
+    "sideboard": [
+      {
+        "id": "CP-015",
+        "name": "Caliber // Totentanz's Top Dog",
+        "qty": 3
       },
       {
-        "id": "CP-134",
-        "name": "Unlikely Bond",
-        "qty": 3
+        "id": "CP-073",
+        "name": "MaxTac Suppression Team",
+        "qty": 1
+      },
+      {
+        "id": "CP-049",
+        "name": "Jacked-In Voodoo Boy",
+        "qty": 1
+      },
+      {
+        "id": "CP-078",
+        "name": "Modded Kusanagi",
+        "qty": 1
+      },
+      {
+        "id": "CP-097",
+        "name": "Psycho Squad",
+        "qty": 1
       }
     ]
   },
   "jackie": {
-    "id": "tower_deck_jackie",
-    "name": "Mazo de Jackie Welles (Grandes Ligas)",
-    "faction": "CORPO / MERCENARIO",
+    "id": "TOWER-JACKIE",
+    "name": "Mazo de Jackie Welles (GGY Tempo — 4º Chicago)",
+    "faction": "MERCENARIO // GGY CHICAGO",
     "legends": [
       {
-        "id": "CP-045",
-        "name": "Hanako Arasaka // Daughter of the Emperor",
+        "id": "CP-040",
+        "name": "Goro Takemura // Hands Unclean",
         "type": "LEGEND",
         "qty": 1
       },
@@ -728,41 +806,26 @@
         "qty": 1
       },
       {
-        "id": "CP-137",
-        "name": "V // Streetkid",
+        "id": "CP-082",
+        "name": "Muamar Reyes // El Capitán",
         "type": "LEGEND",
         "qty": 1
       }
     ],
     "deckList": [
       {
-        "id": "CP-123",
-        "name": "Synapse Burnout",
-        "qty": 2
-      },
-      {
-        "id": "CP-114",
-        "name": "Sandevistan",
+        "id": "CP-019",
+        "name": "Corpo Security",
         "qty": 3
       },
       {
-        "id": "CP-075",
-        "name": "Meredith Stout // Stone-Cold Corpo",
-        "qty": 2
+        "id": "CP-105",
+        "name": "Rockin' Rockerboy",
+        "qty": 1
       },
       {
-        "id": "CP-102",
-        "name": "Riot Shield",
-        "qty": 2
-      },
-      {
-        "id": "CP-019",
-        "name": "Corpo Security",
-        "qty": 2
-      },
-      {
-        "id": "CP-070",
-        "name": "MaxTac AV",
+        "id": "CP-027",
+        "name": "Dexter DeShawn // One Last Chance",
         "qty": 3
       },
       {
@@ -771,8 +834,23 @@
         "qty": 3
       },
       {
-        "id": "CP-069",
-        "name": "Mantis Blades",
+        "id": "CP-139",
+        "name": "Valentino Street Racer",
+        "qty": 3
+      },
+      {
+        "id": "CP-070",
+        "name": "MaxTac AV",
+        "qty": 3
+      },
+      {
+        "id": "CP-151",
+        "name": "Zetatech Faceplate",
+        "qty": 3
+      },
+      {
+        "id": "CP-114",
+        "name": "Sandevistan",
         "qty": 3
       },
       {
@@ -781,19 +859,19 @@
         "qty": 3
       },
       {
-        "id": "CP-095",
-        "name": "Pepe Najarro // Working Doubles",
-        "qty": 3
-      },
-      {
-        "id": "CP-146",
-        "name": "Wild in the Streets",
+        "id": "CP-020",
+        "name": "Corporate Surveillance",
         "qty": 2
       },
       {
-        "id": "CP-054",
-        "name": "Johnny Silverhand // Never Stop Fighting",
+        "id": "CP-123",
+        "name": "Synapse Burnout",
         "qty": 3
+      },
+      {
+        "id": "CP-144",
+        "name": "We Gotta Live Together",
+        "qty": 2
       },
       {
         "id": "CP-074",
@@ -801,86 +879,88 @@
         "qty": 3
       },
       {
-        "id": "CP-048",
-        "name": "Industrial Assembly",
-        "qty": 2
+        "id": "CP-146",
+        "name": "Wild in the Streets",
+        "qty": 3
       },
       {
         "id": "CP-028",
         "name": "(Don't Fear) The Reaper",
         "qty": 3
+      }
+    ],
+    "sideboard": [
+      {
+        "id": "CP-073",
+        "name": "MaxTac Suppression Team",
+        "qty": 2
       },
       {
-        "id": "CP-094",
-        "name": "Peace Offering",
+        "id": "CP-101",
+        "name": "Riding Nomad",
         "qty": 2
+      },
+      {
+        "id": "CP-125",
+        "name": "Take Control",
+        "qty": 2
+      },
+      {
+        "id": "CP-047",
+        "name": "Heywood Ripperdoc",
+        "qty": 1
       }
     ]
   },
   "goro": {
-    "id": "tower_deck_goro",
-    "name": "Mazo de Goro Takemura (Honor Arasaka)",
-    "faction": "CORPO",
+    "id": "TOWER-GORO",
+    "name": "Mazo de Goro Takemura (RRG Arasaka — EOR Chicago)",
+    "faction": "ARASAKA // RRG CHICAGO",
     "legends": [
       {
-        "id": "CP-040",
-        "name": "Goro Takemura // Hands Unclean",
+        "id": "CP-137",
+        "name": "V // Streetkid",
         "type": "LEGEND",
         "qty": 1
       },
       {
-        "id": "CP-111",
-        "name": "Saburo Arasaka // Stubborn Patriarch",
+        "id": "CP-042",
+        "name": "Goro Takemura // Vengeful Bodyguard",
         "type": "LEGEND",
         "qty": 1
       },
       {
-        "id": "CP-148",
-        "name": "Yorinobu Arasaka // Embracing Destruction",
+        "id": "CP-002",
+        "name": "Adam Smasher // Ender of Legends",
         "type": "LEGEND",
         "qty": 1
       }
     ],
     "deckList": [
       {
-        "id": "CP-028",
-        "name": "(Don't Fear) The Reaper",
-        "qty": 2
+        "id": "CP-075",
+        "name": "Meredith Stout // Stone-Cold Corpo",
+        "qty": 1
       },
       {
-        "id": "CP-001",
-        "name": "6th Street Recruits",
-        "qty": 3
+        "id": "CP-102",
+        "name": "Riot Shield",
+        "qty": 1
       },
       {
-        "id": "CP-011",
-        "name": "Arasaka Emergency Radioport",
-        "qty": 2
-      },
-      {
-        "id": "CP-019",
-        "name": "Corpo Security",
-        "qty": 2
-      },
-      {
-        "id": "CP-020",
-        "name": "Corporate Surveillance",
-        "qty": 3
+        "id": "CP-043",
+        "name": "Gunpoint Diplomacy",
+        "qty": 1
       },
       {
         "id": "CP-025",
         "name": "Detonate",
-        "qty": 2
+        "qty": 1
       },
       {
-        "id": "CP-035",
-        "name": "Field Operator",
-        "qty": 2
-      },
-      {
-        "id": "CP-041",
-        "name": "Goro Takemura // Losing His Way",
-        "qty": 2
+        "id": "CP-016",
+        "name": "Carnage at the Colosseum",
+        "qty": 3
       },
       {
         "id": "CP-069",
@@ -888,14 +968,44 @@
         "qty": 3
       },
       {
-        "id": "CP-075",
-        "name": "Meredith Stout // Stone-Cold Corpo",
+        "id": "CP-009",
+        "name": "Animals Wrecker",
+        "qty": 2
+      },
+      {
+        "id": "CP-074",
+        "name": "Memory Relapse",
         "qty": 3
       },
       {
-        "id": "CP-076",
-        "name": "Minotaur",
+        "id": "CP-013",
+        "name": "Bonnie and Clyde",
+        "qty": 3
+      },
+      {
+        "id": "CP-116",
+        "name": "Satori // Sword of Saburo",
+        "qty": 1
+      },
+      {
+        "id": "CP-048",
+        "name": "Industrial Assembly",
+        "qty": 3
+      },
+      {
+        "id": "CP-117",
+        "name": "Saul Bright // Stormrider",
+        "qty": 1
+      },
+      {
+        "id": "CP-123",
+        "name": "Synapse Burnout",
         "qty": 2
+      },
+      {
+        "id": "CP-066",
+        "name": "Maelstrom Zealots",
+        "qty": 3
       },
       {
         "id": "CP-094",
@@ -903,24 +1013,56 @@
         "qty": 3
       },
       {
-        "id": "CP-095",
-        "name": "Pepe Najarro // Working Doubles",
+        "id": "CP-019",
+        "name": "Corpo Security",
         "qty": 2
       },
       {
-        "id": "CP-114",
-        "name": "Sandevistan",
+        "id": "CP-149",
+        "name": "Yorinobu Arasaka // Steel Dragon",
         "qty": 3
       },
       {
-        "id": "CP-116",
-        "name": "Satori // Sword of Saburo",
+        "id": "CP-095",
+        "name": "Pepe Najarro // Working Doubles",
         "qty": 3
       },
       {
-        "id": "CP-123",
-        "name": "Synapse Burnout",
-        "qty": 3
+        "id": "CP-022",
+        "name": "Deadman Transmitter",
+        "qty": 1
+      }
+    ],
+    "sideboard": [
+      {
+        "id": "CP-075",
+        "name": "Meredith Stout // Stone-Cold Corpo",
+        "qty": 1
+      },
+      {
+        "id": "CP-102",
+        "name": "Riot Shield",
+        "qty": 1
+      },
+      {
+        "id": "CP-019",
+        "name": "Corpo Security",
+        "qty": 1
+      },
+      {
+        "id": "CP-117",
+        "name": "Saul Bright // Stormrider",
+        "qty": 1
+      },
+      {
+        "id": "CP-022",
+        "name": "Deadman Transmitter",
+        "qty": 1
+      },
+      {
+        "id": "CP-108",
+        "name": "Royce // Don't Call Me Simon",
+        "qty": 2
       }
     ]
   },
@@ -1022,110 +1164,19 @@
     ]
   },
   "johnny": {
-    "id": "tower_deck_johnny",
-    "name": "Mazo de Johnny Silverhand (Samurai)",
-    "faction": "MERCENARIO / CORPO",
+    "id": "TOWER-JOHNNY",
+    "name": "Mazo de Johnny Silverhand (GGR Renegade — 44º Chicago)",
+    "faction": "SAMURAI // GGR CHICAGO",
     "legends": [
       {
-        "id": "CP-082",
-        "name": "Muamar Reyes // El Capitán",
+        "id": "CP-091",
+        "name": "Padre // Man of the Cross",
         "type": "LEGEND",
         "qty": 1
       },
       {
-        "id": "CP-002",
-        "name": "Adam Smasher // Ender of Legends",
-        "type": "LEGEND",
-        "qty": 1
-      },
-      {
-        "id": "CP-104",
-        "name": "River Ward // Detective on the Hunt",
-        "type": "LEGEND",
-        "qty": 1
-      }
-    ],
-    "deckList": [
-      {
-        "id": "CP-039",
-        "name": "Gorilla Arms",
-        "qty": 3
-      },
-      {
-        "id": "CP-069",
-        "name": "Mantis Blades",
-        "qty": 3
-      },
-      {
-        "id": "CP-151",
-        "name": "Zetatech Faceplate",
-        "qty": 3
-      },
-      {
-        "id": "CP-116",
-        "name": "Satori // Sword of Saburo",
-        "qty": 3
-      },
-      {
-        "id": "CP-004",
-        "name": "Adrenaline Converter",
-        "qty": 3
-      },
-      {
-        "id": "CP-014",
-        "name": "Bootleg Black Sapphire Show",
-        "qty": 3
-      },
-      {
-        "id": "CP-025",
-        "name": "Detonate",
-        "qty": 2
-      },
-      {
-        "id": "CP-063",
-        "name": "Live With the Aftermath",
-        "qty": 3
-      },
-      {
-        "id": "CP-112",
-        "name": "Safety Override",
-        "qty": 2
-      },
-      {
-        "id": "CP-121",
-        "name": "Sketchy Ripper",
-        "qty": 3
-      },
-      {
-        "id": "CP-105",
-        "name": "Rockin' Rockerboy",
-        "qty": 3
-      },
-      {
-        "id": "CP-075",
-        "name": "Meredith Stout // Stone-Cold Corpo",
-        "qty": 3
-      },
-      {
-        "id": "CP-001",
-        "name": "6th Street Recruits",
-        "qty": 3
-      },
-      {
-        "id": "CP-054",
-        "name": "Johnny Silverhand // Never Stop Fighting",
-        "qty": 3
-      }
-    ]
-  },
-  "v": {
-    "id": "tower_deck_v",
-    "name": "Mazo de V (Leyenda de Night City)",
-    "faction": "CORPO / MERCENARIO",
-    "legends": [
-      {
-        "id": "CP-135",
-        "name": "V // Corporate Exile",
+        "id": "CP-055",
+        "name": "Johnny Silverhand // Rocking Renegade",
         "type": "LEGEND",
         "qty": 1
       },
@@ -1134,29 +1185,162 @@
         "name": "Jackie Welles // Mama's Favorite",
         "type": "LEGEND",
         "qty": 1
+      }
+    ],
+    "deckList": [
+      {
+        "id": "CP-114",
+        "name": "Sandevistan",
+        "qty": 3
       },
       {
-        "id": "CP-106",
-        "name": "Rogue Amendiares // Preem Solo",
+        "id": "CP-075",
+        "name": "Meredith Stout // Stone-Cold Corpo",
+        "qty": 2
+      },
+      {
+        "id": "CP-020",
+        "name": "Corporate Surveillance",
+        "qty": 2
+      },
+      {
+        "id": "CP-025",
+        "name": "Detonate",
+        "qty": 1
+      },
+      {
+        "id": "CP-069",
+        "name": "Mantis Blades",
+        "qty": 3
+      },
+      {
+        "id": "CP-072",
+        "name": "MaxTac Squadron",
+        "qty": 3
+      },
+      {
+        "id": "CP-074",
+        "name": "Memory Relapse",
+        "qty": 2
+      },
+      {
+        "id": "CP-048",
+        "name": "Industrial Assembly",
+        "qty": 2
+      },
+      {
+        "id": "CP-028",
+        "name": "(Don't Fear) The Reaper",
+        "qty": 3
+      },
+      {
+        "id": "CP-116",
+        "name": "Satori // Sword of Saburo",
+        "qty": 2
+      },
+      {
+        "id": "CP-123",
+        "name": "Synapse Burnout",
+        "qty": 2
+      },
+      {
+        "id": "CP-019",
+        "name": "Corpo Security",
+        "qty": 3
+      },
+      {
+        "id": "CP-125",
+        "name": "Take Control",
+        "qty": 1
+      },
+      {
+        "id": "CP-070",
+        "name": "MaxTac AV",
+        "qty": 3
+      },
+      {
+        "id": "CP-089",
+        "name": "Overwatch // Panam's Gift",
+        "qty": 2
+      },
+      {
+        "id": "CP-095",
+        "name": "Pepe Najarro // Working Doubles",
+        "qty": 2
+      },
+      {
+        "id": "CP-146",
+        "name": "Wild in the Streets",
+        "qty": 1
+      },
+      {
+        "id": "CP-054",
+        "name": "Johnny Silverhand // Never Stop Fighting",
+        "qty": 3
+      }
+    ],
+    "sideboard": [
+      {
+        "id": "CP-101",
+        "name": "Riding Nomad",
+        "qty": 3
+      },
+      {
+        "id": "CP-025",
+        "name": "Detonate",
+        "qty": 2
+      },
+      {
+        "id": "CP-123",
+        "name": "Synapse Burnout",
+        "qty": 1
+      },
+      {
+        "id": "CP-125",
+        "name": "Take Control",
+        "qty": 1
+      }
+    ]
+  },
+  "v": {
+    "id": "TOWER-V",
+    "name": "Mazo de V (GGR MaxTac Overwatch — 7º Chicago)",
+    "faction": "LEYENDA // GGR CHICAGO",
+    "legends": [
+      {
+        "id": "CP-091",
+        "name": "Padre // Man of the Cross",
+        "type": "LEGEND",
+        "qty": 1
+      },
+      {
+        "id": "CP-137",
+        "name": "V // Streetkid",
+        "type": "LEGEND",
+        "qty": 1
+      },
+      {
+        "id": "CP-050",
+        "name": "Jackie Welles // Mama's Favorite",
         "type": "LEGEND",
         "qty": 1
       }
     ],
     "deckList": [
       {
-        "id": "CP-119",
-        "name": "Secondhand Bombus",
+        "id": "CP-019",
+        "name": "Corpo Security",
         "qty": 2
       },
       {
-        "id": "CP-012",
-        "name": "Augmented Negotiators",
-        "qty": 2
+        "id": "CP-072",
+        "name": "MaxTac Squadron",
+        "qty": 3
       },
       {
-        "id": "CP-032",
-        "name": "Emergency Atlus",
-        "qty": 2
+        "id": "CP-075",
+        "name": "Meredith Stout // Stone-Cold Corpo",
+        "qty": 3
       },
       {
         "id": "CP-095",
@@ -1169,19 +1353,66 @@
         "qty": 3
       },
       {
-        "id": "CP-113",
-        "name": "Sandayu Oda // Hanako's Guardian",
+        "id": "CP-054",
+        "name": "Johnny Silverhand // Never Stop Fighting",
         "qty": 2
       },
       {
-        "id": "CP-060",
-        "name": "Kiroshi Optics",
+        "id": "CP-069",
+        "name": "Mantis Blades",
         "qty": 3
       },
       {
-        "id": "CP-030",
-        "name": "Dying Night // V's Pistol",
+        "id": "CP-116",
+        "name": "Satori // Sword of Saburo",
+        "qty": 1
+      },
+      {
+        "id": "CP-114",
+        "name": "Sandevistan",
         "qty": 3
+      },
+      {
+        "id": "CP-089",
+        "name": "Overwatch // Panam's Gift",
+        "qty": 3
+      },
+      {
+        "id": "CP-094",
+        "name": "Peace Offering",
+        "qty": 2
+      },
+      {
+        "id": "CP-123",
+        "name": "Synapse Burnout",
+        "qty": 3
+      },
+      {
+        "id": "CP-074",
+        "name": "Memory Relapse",
+        "qty": 3
+      },
+      {
+        "id": "CP-146",
+        "name": "Wild in the Streets",
+        "qty": 3
+      },
+      {
+        "id": "CP-028",
+        "name": "(Don't Fear) The Reaper",
+        "qty": 3
+      }
+    ],
+    "sideboard": [
+      {
+        "id": "CP-025",
+        "name": "Detonate",
+        "qty": 2
+      },
+      {
+        "id": "CP-101",
+        "name": "Riding Nomad",
+        "qty": 2
       },
       {
         "id": "CP-102",
@@ -1189,34 +1420,9 @@
         "qty": 2
       },
       {
-        "id": "CP-151",
-        "name": "Zetatech Faceplate",
-        "qty": 3
-      },
-      {
-        "id": "CP-084",
-        "name": "NetWatch Netdriver",
-        "qty": 3
-      },
-      {
-        "id": "CP-094",
-        "name": "Peace Offering",
-        "qty": 3
-      },
-      {
-        "id": "CP-021",
-        "name": "Cyberpsychosis",
-        "qty": 3
-      },
-      {
-        "id": "CP-085",
-        "name": "Nocturne Op55N1",
-        "qty": 3
-      },
-      {
-        "id": "CP-074",
-        "name": "Memory Relapse",
-        "qty": 3
+        "id": "CP-108",
+        "name": "Royce // Don't Call Me Simon",
+        "qty": 1
       }
     ]
   }
