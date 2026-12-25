@@ -5206,6 +5206,9 @@ export function executeStartOfTurnTriggers(state, playerKey) {
     if (pairCount > 0) {
       const totalDraw = pairCount * hanakos.length;
       const valuesText = pairValues.map((v) => `valor ${v}`).join(', ');
+      state.actionLog.unshift(
+        `🏯 [Hanako Arasaka // Inicio de Turno] ${p.name} controla ${pairCount} par(es) previo(s) al dado (${valuesText}): roba ${totalDraw} carta(s).`
+      );
       drawCards(p, totalDraw, state, 'Hanako Arasaka // Daughter of the Emperor');
       hanakos.forEach((hanako) => {
         recordLegendTriggerBanner(state, {

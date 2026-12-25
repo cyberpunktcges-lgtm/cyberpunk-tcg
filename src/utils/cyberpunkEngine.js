@@ -2615,7 +2615,12 @@ export function executeStartPhase(state, playerKey) {
   delete p.usedViktorCyberwareDiscountThisTurn;
   delete p.usedJackiePourOneOutThisTurn;
 
-  // 3. ROBO DE CARTA (DRAW 1 CARD)
+  // 3. TRIGGERS DE INICIO DE TURNO (antes de robar carta de turno y antes de tirar el dado del Fixer)
+  // Regla oficial: Ready -> Triggers de Leyendas/Unidades (ej. Hanako Arasaka, Royce) -> Draw 1 -> Roll in a Gig.
+  executeStartOfTurnTriggers(state, playerKey);
+  if (state.isGameOver) return state;
+
+  // 4. ROBO DE CARTA DE TURNO (DRAW 1 CARD)
   if (p.deck.length > 0) {
     const drawn = p.deck.shift();
     if (playerKey === 'player') {
@@ -2636,10 +2641,7 @@ export function executeStartPhase(state, playerKey) {
     return state;
   }
 
-  // Disparar habilidades de inicio de turno (Start Phase Triggers)
-  executeStartOfTurnTriggers(state, playerKey);
-
-  // 4. ROLL IN A GIG (Selección y lanzamiento de dado del Fixer)
+  // 5. ROLL IN A GIG (Selección y lanzamiento de dado del Fixer)
   // Regla oficial de OVERTIME:
   // El Overtime comienza DESPUÉS de que ambos jugadores hayan iniciado 2 turnos consecutivos
   // con su Zona del Fixer vacía (típicamente al terminar el Turno 7 de cada jugador, entrando al Turno 8 / turno 15).
