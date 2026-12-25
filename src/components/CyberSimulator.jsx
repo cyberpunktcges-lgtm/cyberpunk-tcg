@@ -1022,12 +1022,27 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     const key = `${gameState.matchId}-${gameState.turnNumber}-${gameState.activePlayer}`;
     if (prevTurnBannerKeyRef.current === key) return;
     prevTurnBannerKeyRef.current = key;
+
+    // Al salir del Mulligan en Turno 1 siendo tu turno y con el dado ya listo para elegir:
+    // abrir INMEDIATAMENTE (0 ms) el modal de selección de dado del Fixer sin banner ni retraso intermedio!
+    const isImmediatePostMulliganGigPick =
+      Number(gameState.turnNumber || 1) === 1 &&
+      gameState.activePlayer === 'player' &&
+      !gameState.pendingStartPhase &&
+      (gameState.pendingGigRoll || gameState.phase === 'START_GIG_SELECT') &&
+      (gameState.player?.fixerDice?.length || 0) > 0;
+    if (isImmediatePostMulliganGigPick) {
+      setTurnBanner(null);
+      setDelayingFixerModal(false);
+      return;
+    }
+
     setTurnBanner({
       isPlayer: gameState.activePlayer === 'player',
       turnNumber: gameState.turnNumber || 1,
       id: `${key}-${Date.now()}`
     });
-  }, [gameState?.matchId, gameState?.turnNumber, gameState?.activePlayer, gameState?.mulliganDecided, gameState?.isGameOver, showLobby]);
+  }, [gameState?.matchId, gameState?.turnNumber, gameState?.activePlayer, gameState?.mulliganDecided, gameState?.isGameOver, gameState?.pendingStartPhase, gameState?.pendingGigRoll, gameState?.phase, showLobby]);
 
   // Coreografía de cambio de turno:
   // 1) Sale la animación de turno con TODO el tablero congelado (1.8s)
@@ -2076,8 +2091,20 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     return getReactionResponderKey(stateObj.pendingReaction) === 'player';
   };
 
-  // Bloqueo estricto de acciones secundarias mientras exista una selección de objetivo / carta / modal / robo de Gigs pendiente
+  // Bloqueo estricto de acciones secundarias mientras exista una selección de objetivo / carta / modal / robo de Gigs
+  // O mientras el jugador deba completar primero el Mulligan / Fase de Inicio / lanzamiento del dado del Fixer
+  const hasBlockingStartPhase = (stateObj = gameState) => Boolean(
+    stateObj &&
+      (stateObj.mulliganDecided === false ||
+        stateObj.pendingStartPhase ||
+        stateObj.pendingGigRoll ||
+        stateObj.phase === 'START_GIG_SELECT' ||
+        turnBanner ||
+        delayingFixerModal)
+  );
+
   const hasBlockingChoicePrompt = (stateObj = gameState) => Boolean(
+    hasBlockingStartPhase(stateObj) ||
     stateObj?.pendingTargetSelection ||
     stateObj?.pendingCardChoice ||
     stateObj?.pendingModalChoice ||
@@ -2086,6 +2113,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
   );
 
   const guardBlockingPrompt = (stateObj = gameState) => {
+    if (hasBlockingStartPhase(stateObj)) {
+      notifyInvalidTarget('Debes elegir y lanzar primero tu dado del Fixer antes de realizar acciones en tu turno.');
+      return true;
+    }
     if (!hasBlockingChoicePrompt(stateObj)) return false;
     notifyInvalidTarget('Debes completar primero la elección de objetivo pendiente antes de realizar otra acción.');
     return true;
@@ -11316,7 +11347,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         </div>
       )}
 
-      {/* 2. MODAL MINIMALISTA DE SELECCIÓN DE DADO FIXER (espera a que termine TU TURNO y el enderezado) */}
+      {/* 2. MODAL MINIMALISTA DE SELECCIÓN DE DADO FIXER (inmediato tras Mulligan en Turno 1; en turnos posteriores espera al enderezado) */}
       {gameState.mulliganDecided &&
         isMyTurn &&
         !gameState.pendingStartPhase &&
@@ -11325,7 +11356,8 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         !rollingAnimation &&
         !turnBanner &&
         !delayingFixerModal &&
-        prevTurnBannerKeyRef.current === `${gameState.matchId}-${gameState.turnNumber}-${gameState.activePlayer}` && (
+        (Number(gameState.turnNumber || 1) === 1 ||
+          prevTurnBannerKeyRef.current === `${gameState.matchId}-${gameState.turnNumber}-${gameState.activePlayer}`) && (
         <div className="fixed inset-0 z-[52] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 font-mono">
           <div
             style={{ clipPath: CYBER_CLIP }}

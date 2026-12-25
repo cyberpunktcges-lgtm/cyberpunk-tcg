@@ -1182,6 +1182,17 @@ export function checkOvertimeInstantWin(state) {
  * La carta entra lista (ready) para gastar 1 €$ inmediatamente.
  */
 export function sellCardForEddies(state, playerKey, cardInstanceId) {
+  if (
+    state.mulliganDecided === false ||
+    state.pendingStartPhase ||
+    state.pendingGigRoll ||
+    state.phase === 'START_GIG_SELECT'
+  ) {
+    return {
+      success: false,
+      reason: 'Debes elegir y lanzar primero tu dado del Fixer en la Fase de Inicio antes de vender una carta.'
+    };
+  }
   const p = state[playerKey];
   if (p.hasSoldThisTurn) return { success: false, reason: 'Ya has vendido una carta este turno.' };
 
