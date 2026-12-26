@@ -1181,17 +1181,32 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     pvpRoom?.turnAuthority === pvpSeat
   );
 
-  // Persistir sesión PvP activa en sessionStorage para reconexión instantánea tras F5
-  // Limpiar automáticamente en cuanto la sala finaliza o se cierra (evita salas en espera de reconexión)
+  const clearPvpRoomUrlParam = () => {
+    try {
+      if (typeof window !== 'undefined' && window.location.search.includes('room=')) {
+        const params = new URLSearchParams(window.location.search);
+        params.delete('room');
+        const nextSearch = params.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`);
+      }
+    } catch {}
+  };
+
+  // Persistir sesión PvP SOLO mientras hay una partida activa en curso (D20 / MULLIGAN / PLAYING / SIDEBOARD)
+  // para reconexión tras F5; si estás en LOBBY o la sala acabó/cerró, limpiar para que F5 abra la pantalla principal.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const st = pvpRoom?.status;
-      const isDead = st === 'FINISHED' || st === 'CLOSED' || st === 'ABANDONED';
-      if (pvpRoomCode && pvpSeat && !isDead) {
+      const isActiveMatch =
+        st === 'D20' || st === 'MULLIGAN' || st === 'PLAYING' || st === 'SIDEBOARD';
+      if (pvpRoomCode && pvpSeat && isActiveMatch) {
         sessionStorage.setItem('cp_sim_pvp_session', JSON.stringify({ roomCode: pvpRoomCode, seat: pvpSeat }));
       } else {
         sessionStorage.removeItem('cp_sim_pvp_session');
+        if (st === 'FINISHED' || st === 'CLOSED' || st === 'ABANDONED') {
+          clearPvpRoomUrlParam();
+        }
       }
     } catch {}
   }, [pvpRoomCode, pvpSeat, pvpRoom?.status]);
@@ -1224,9 +1239,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
     return () => window.clearTimeout(timer);
   }, [isPvpMode, pvpRoom?.starterAnnouncement?.id, pvpSeat]);
 
-  // Auto-reconectar a una partida PvP activa tras F5 o detectar ?room=XXXXXX en la URL
+  // Auto-reconectar SOLO a una partida PvP activa en curso tras F5, o abrir ?room=XXXXXX si esa sala sigue viva
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    let unsubProbe = null;
     try {
       const params = new URLSearchParams(window.location.search);
       const urlRoom = normalizeRoomCode(params.get('room') || '');
@@ -1240,10 +1256,61 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         }
       }
       if (urlRoom && !pvpRoomCode) {
-        setPvpInitialUrlCode(urlRoom);
-        setShowPvpLobby(true);
+        if (!currentUser?.uid) {
+          // Sin sesión iniciada, limpiar el código viejo de la URL para que F5 muestre la pantalla principal
+          clearPvpRoomUrlParam();
+          return;
+        }
+        // Verificar primero si la sala de la URL sigue viva antes de abrir el modal del Online
+        let handled = false;
+        unsubProbe = subscribePvpRoom(
+          urlRoom,
+          (room) => {
+            if (handled) return;
+            handled = true;
+            if (unsubProbe) {
+              try { unsubProbe(); } catch {}
+              unsubProbe = null;
+            }
+            const updatedMs = Number(room?.updatedAtMs || room?.createdAtMs || 0);
+            const isFreshLobbyInvite =
+              room?.status === 'LOBBY' &&
+              room?.players?.p1?.uid !== currentUser.uid &&
+              (!updatedMs || Date.now() - updatedMs < 20 * 60 * 1000);
+            const isActiveUserMatch =
+              room &&
+              (room.status === 'D20' ||
+                room.status === 'MULLIGAN' ||
+                room.status === 'PLAYING' ||
+                room.status === 'SIDEBOARD') &&
+              (room.players?.p1?.uid === currentUser.uid || room.players?.p2?.uid === currentUser.uid);
+            if (isFreshLobbyInvite || isActiveUserMatch) {
+              setPvpInitialUrlCode(urlRoom);
+              setShowPvpLobby(true);
+            } else {
+              // Sala propia abandonada, expirada, cerrada o finalizada: limpiar ?room= y mostrar pantalla principal del simulador
+              clearPvpRoomUrlParam();
+              setPvpInitialUrlCode('');
+              setShowPvpLobby(false);
+            }
+          },
+          () => {
+            if (handled) return;
+            handled = true;
+            if (unsubProbe) {
+              try { unsubProbe(); } catch {}
+              unsubProbe = null;
+            }
+            clearPvpRoomUrlParam();
+          }
+        );
       }
     } catch {}
+    return () => {
+      if (unsubProbe) {
+        try { unsubProbe(); } catch {}
+      }
+    };
   }, [currentUser?.uid]);
 
   // Reloj 1s para temporizador de inactividad PvP (120s anti-AFK) y detección de desconexión del rival
@@ -1304,23 +1371,16 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       pvpRoomCode,
       (room) => {
         if (!room || room.status === 'CLOSED' || room.status === 'ABANDONED') {
-          const prevStatus = pvpRoomRef.current?.status;
-          const wasInActivePvpMatch = Boolean(prevStatus && prevStatus !== 'LOBBY');
-          const wasMinimized = pvpLobbyMinimizedRef.current;
           try { sessionStorage.removeItem('cp_sim_pvp_session'); } catch {}
+          clearPvpRoomUrlParam();
           setPvpRoom(null);
           pvpRoomRef.current = null;
           setPvpRoomCode(null);
           setPvpSeat(null);
+          setPvpInitialUrlCode('');
           setPvpLobbyMinimized(false);
-          if (wasInActivePvpMatch) {
-            setShowLobby(true);
-            setShowPvpLobby(true);
-          } else if (wasMinimized) {
-            setShowPvpLobby(false);
-          } else {
-            setShowPvpLobby(true);
-          }
+          setShowPvpLobby(false);
+          setShowLobby(true);
           return;
         }
         pvpRoomRef.current = room;
@@ -6748,6 +6808,10 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
         onClose={() => {
           setPvpLobbyMinimized(false);
           setShowPvpLobby(false);
+          if (!pvpRoomCode) {
+            setPvpInitialUrlCode('');
+            clearPvpRoomUrlParam();
+          }
         }}
         currentUser={currentUser}
         userProfile={userProfile}
