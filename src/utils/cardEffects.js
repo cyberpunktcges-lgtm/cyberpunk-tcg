@@ -4061,14 +4061,39 @@ function _executeUnitPlayTrigger(state, playerKey, unitInstance) {
         filterDescription: 'Gear CYBERWARE con coste ≤ 2 €$'
       };
     } else {
-      const gear = eligibleGears[0];
+      const unitAlreadyBlocker = (u) => {
+        const uid = resolveCardId(u);
+        if (uid === 'CP-138' || uid === 'CP-042') return false;
+        if (u?.isTemporaryBlockerThisTurn) return true;
+        if (Array.isArray(u?.gear) && u.gear.some((g) => ['CP-068', 'CP-102'].includes(resolveCardId(g)))) return true;
+        const kw = Array.isArray(u?.keywords) ? u.keywords.join(' ') : String(u?.keywords || '');
+        if (/\bblocker\b/i.test(kw)) return true;
+        return /(?:^|\n|\.\s+)BLOCKER\b/.test(String(u?.rulesText || u?.ability || ''));
+      };
+      const nonBlockerOthers = otherUnits.filter((u) => !unitAlreadyBlocker(u));
+      const usefulGears = eligibleGears.filter((g) => resolveCardId(g) !== 'CP-068' || nonBlockerOthers.length > 0);
+      if (usefulGears.length === 0) {
+        state.actionLog.unshift(`💉 [Viktor Vektor Rival] ¡PLAY! Decide no equipar Mandibular Upgrade sobre unidades que ya tienen Blocker.`);
+        return;
+      }
+      const getGearPow = (g) => {
+        if (typeof g?.powerBonus === 'number') return g.powerBonus;
+        if (typeof g?.parsedPower === 'number') return g.parsedPower;
+        const m = String(g?.powerVal ?? g?.power ?? '').match(/-?\d+/);
+        return m ? parseInt(m[0], 10) : 0;
+      };
+      const gear = [...usefulGears].sort((a, b) => getGearPow(b) - getGearPow(a))[0];
+      const isMandibular = resolveCardId(gear) === 'CP-068';
+      const candidateHosts = isMandibular ? nonBlockerOthers : otherUnits;
+      const targetUnit = [...candidateHosts].sort((a, b) => (b.currentPower || 0) - (a.currentPower || 0))[0];
       const gIdx = p.trash.indexOf(gear);
       if (gIdx !== -1) p.trash.splice(gIdx, 1);
-      const targetUnit = otherUnits[0];
       targetUnit.gear = targetUnit.gear || [];
       targetUnit.gear.push(gear);
-      const bonus = gear.powerBonus || gear.parsedPower || 1;
-      targetUnit.currentPower = (targetUnit.currentPower || 0) + bonus;
+      const bonus = getGearPow(gear);
+      if (bonus !== 0) {
+        targetUnit.currentPower = Math.max(0, (targetUnit.currentPower || 0) + bonus);
+      }
       state.actionLog.unshift(`💉 [Viktor Vektor Rival] ¡PLAY! Equipa gratis "${gear.name}" desde la Basura a "${targetUnit.name}".`);
     }
     return;

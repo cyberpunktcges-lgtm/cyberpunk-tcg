@@ -540,16 +540,21 @@ function chooseBestGearTarget(gear, bot, player, gameState) {
 
   if (myUnits.length > 0) {
     const dangerInfo = assessDangerAndSurvival(gameState);
+    const isPureBlockerGear = cid === 'CP-068'; // Mandibular Upgrade: +0 poder, SOLO otorga Blocker!
     let best = null;
     let bestScore = -999;
     for (const u of myUnits) {
       const uid = resolveCardId(u);
+      // JAMÁS equipar Mandibular Upgrade (CP-068) a una unidad que ya tiene Blocker (ej. Secondhand Bombus, Meredith, Mox...)
+      if (isPureBlockerGear && hasKeyword(u, 'Blocker')) {
+        continue;
+      }
       let score = (u.currentPower || 0) * 2;
       if (!u.isSpent) score += 8;
       if (canUnitAttack(u, bot, gameState)) score += 10;
       if (grantsBlocker) {
         if (hasKeyword(u, 'Blocker')) {
-          score -= 45; // NUNCA redundar Mandibular Upgrade sobre Secondhand Bombus / otro Blocker!
+          score -= 45; // Evitar redundar Riot Shield sobre un Blocker si hay alternativas
         } else {
           score += dangerInfo.isDanger ? 30 : 18;
           if (uid === 'CP-054') score += 28; // Johnny Silverhand con Mandibular bloquea, gana y SE ENDEREZA!
@@ -1242,13 +1247,17 @@ function tryActivateBotAbilities(gameState, bot, player, options = {}) {
         // POST_PLAY (tras jugar cartas y respetando reserva Quick):
         // Activar habilidades gratuitas O de pago (Alt Trash, River Ward, Overwatch, Panam, Evelyn) cuando generen VENTAJA REAL.
         if (cid === 'CP-104' && ab.id === 'CP-104-TAP') {
-          const hasCheapGear = (bot.hand || []).some(
-            (c) => getCardType(c) === 'GEAR' && getNumericCost(c) <= 2
-          );
-          const hasTarget =
-            (bot.field || []).length > 0 ||
-            (bot.legends || []).some((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
-          shouldUse = hasCheapGear && hasTarget;
+          const hasNonBlockerUnit = (bot.field || []).some((u) => !hasKeyword(u, 'Blocker'));
+          const hasAnyUnit = (bot.field || []).length > 0;
+          const hasFaceUpLegend = (bot.legends || []).some((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
+          const hasUsefulCheapGear = (bot.hand || []).some((c) => {
+            if (getCardType(c) !== 'GEAR' || getNumericCost(c) > 2) return false;
+            const gid = resolveCardId(c);
+            // Mandibular Upgrade (CP-068) solo sirve si hay una unidad SIN Blocker!
+            if (gid === 'CP-068') return hasNonBlockerUnit;
+            return hasAnyUnit || (['CP-011', 'CP-102', 'CP-151'].includes(gid) && hasFaceUpLegend);
+          });
+          shouldUse = hasUsefulCheapGear;
         } else if (cid === 'CP-008' && ab.id === 'CP-008-RECURSION') {
           // Alt Cunningham (1 €$, ↷): reciclar Programas de alto impacto desde la Basura (clave BBG / BBR Chicago!)
           const remainingAfterAlt = openCapacity - 2; // 1 por girar a Alt + 1 por coste de activación

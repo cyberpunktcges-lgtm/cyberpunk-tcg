@@ -1220,9 +1220,26 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           return { success: true, type: 'RIVER_WARD_EQUIP', eligibleGears };
         }
 
+        // Si hay un objetivo explícito en combate (passed via state._botRiverPreferredTargetId), leerlo antes de elegir Gear
+        const preferredId = state._botRiverPreferredTargetId || null;
+        delete state._botRiverPreferredTargetId;
+        const preferredHost = preferredId
+          ? (p.field || []).find((u) => u.instanceId === preferredId) || null
+          : null;
+
         // Bot AI: equipa GRATIS el mejor Gear de coste <= 2 al objetivo óptimo (unidad en combate o mejor atacante)
-        if (eligibleGears.length === 0) {
-          return { success: false, reason: 'Sin Gears de coste ≤ 2 en mano.' };
+        const hasNonBlockerUnit = (p.field || []).some((u) => !hasKeyword(u, 'Blocker'));
+        const botEligibleGears = eligibleGears.filter((g) => {
+          const gid = String(g.id || '').toUpperCase();
+          // NUNCA equipar Mandibular Upgrade (CP-068, +0 poder, solo Blocker) si no hay unidades SIN Blocker
+          // ni cuando estamos bombeando en combate a un objetivo que ya es Blocker!
+          if (gid === 'CP-068' && (!hasNonBlockerUnit || (preferredHost && hasKeyword(preferredHost, 'Blocker')))) {
+            return false;
+          }
+          return true;
+        });
+        if (botEligibleGears.length === 0) {
+          return { success: false, reason: 'Sin Gears útiles de coste ≤ 2 para los objetivos en campo.' };
         }
         const opp = state[playerKey === 'player' ? 'bot' : 'player'];
         const rivalAheadBy2Gigs = (opp?.gigs?.length || 0) >= (p.gigs?.length || 0) + 2;
@@ -1238,17 +1255,14 @@ export const ACTIVATED_ABILITIES_CONFIG = {
           if (gid === 'CP-039') sc += 20; // Gorilla Arms
           return sc;
         };
-        const chosenGear = [...eligibleGears].sort((a, b) => gearPriority(b) - gearPriority(a))[0];
+        const chosenGear = [...botEligibleGears].sort((a, b) => gearPriority(b) - gearPriority(a))[0];
         const chosenGid = String(chosenGear.id || '').toUpperCase();
         const pBonus = parseCardPower(chosenGear.powerBonus ?? chosenGear.parsedPower ?? chosenGear.powerVal ?? chosenGear.power) || 0;
 
-        // Si hay un objetivo explícito en combate (passed via state._botRiverPreferredTargetId), priorizarlo
-        const preferredId = state._botRiverPreferredTargetId || null;
-        delete state._botRiverPreferredTargetId;
-
-        let targetHost = preferredId
-          ? (p.field || []).find((u) => u.instanceId === preferredId) || null
-          : null;
+        let targetHost = preferredHost;
+        if (chosenGid === 'CP-068' && targetHost && hasKeyword(targetHost, 'Blocker')) {
+          targetHost = null;
+        }
 
         // Zetatech Faceplate (CP-151): si Adam Smasher está boca arriba en Zona de Leyendas y no hay unidad lista cruzando 10, blindarlo en Smasher!
         const faceUpLegends = (p.legends || []).filter((l) => l.isFaceUp && !l.isOnField && !l.isRemovedFromGame);
@@ -1263,7 +1277,10 @@ export const ACTIVATED_ABILITIES_CONFIG = {
         }
 
         if (!targetHost && (p.field || []).length > 0) {
-          targetHost = [...p.field].sort((a, b) => {
+          const validUnits = chosenGid === 'CP-068'
+            ? (p.field || []).filter((u) => !hasKeyword(u, 'Blocker'))
+            : p.field || [];
+          targetHost = [...validUnits].sort((a, b) => {
             const scoreU = (u) => {
               const cur = Number(u.currentPower || 0);
               const uid = String(u.id || '').toUpperCase();
@@ -1277,9 +1294,9 @@ export const ACTIVATED_ABILITIES_CONFIG = {
               return sc;
             };
             return scoreU(b) - scoreU(a);
-          })[0];
+          })[0] || null;
         }
-        if (!targetHost) {
+        if (!targetHost && chosenGid !== 'CP-068') {
           targetHost = faceUpLegends[0] || null;
         }
         if (!targetHost) {

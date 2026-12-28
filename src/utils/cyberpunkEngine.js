@@ -99,6 +99,8 @@ export function hasKeyword(card, keyword) {
     // CP-138 Valentino Guerrera y CP-042 Takemura Legend solo mencionan Blocker en su texto, NO tienen Blocker
     if (cardId === 'CP-138' || cardId === 'CP-042') return false;
     if (cardId === 'CP-068' || cardId === 'CP-102') return true;
+    const rawBlockerKw = Array.isArray(card.keywords) ? card.keywords.join(', ') : String(card.keywords || '');
+    if (/\bblocker\b/i.test(rawBlockerKw)) return true;
     if (lineRegex.test(text)) return true;
     // Reglas con BLOCKER tras otra frase (ej: CP-019 Corpo Security, CP-080 Mox Inciters)
     if (/(?:^|\n|\.\s+)BLOCKER\b/.test(text)) return true;
