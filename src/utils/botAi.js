@@ -1786,6 +1786,18 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
     }
   }
 
+  // Verificación estricta final: una unidad girada (Spent) o fuera del campo NUNCA puede bloquear
+  if (
+    chosenBlocker &&
+    (chosenBlocker.isSpent ||
+      !(bot.field || []).some((u) => u.instanceId === chosenBlocker.instanceId) ||
+      !hasKeyword(chosenBlocker, 'Blocker') ||
+      chosenBlocker.cannotBlock ||
+      chosenBlocker.cannotBlockThisTurn)
+  ) {
+    chosenBlocker = null;
+  }
+
   if (chosenBlocker) {
     const snapBeforeBlock = captureBotActionSnapshot(gameState);
     chosenBlocker.isSpent = true;
@@ -1809,6 +1821,8 @@ export function executeBotReaction(gameState, attackerUnit, targetType, targetUn
     gameState.actionLog.unshift(
       `🛡️ [FASE 2: REACCIÓN] ¡BLOCKER! El rival gira a "${chosenBlocker.name}" [Fuerza: ${chosenBlocker.currentPower}] para interceptar el ataque.`
     );
+    executeCardSpentTriggers(gameState, 'bot', chosenBlocker);
+    executeBlockerUsedTrigger(gameState, 'bot', chosenBlocker);
   } else if (attackerIsUnblockable) {
     gameState.actionLog.unshift(
       `👻 [FASE 2: REACCIÓN] "${attackerUnit.name}" NO PUEDE SER BLOQUEADA (tu Street Cred es inferior al del rival).`
@@ -2817,7 +2831,7 @@ export async function resolvePendingAttackAndContinueBot(gameState, updateCallba
     if (reaction.targetType === 'GIGS') {
       if (reaction.blockerUnitId) {
         const blocker = (player.field || []).find((u) => u.instanceId === reaction.blockerUnitId);
-        if (blocker) {
+        if (blocker && (reaction.blockerAlreadyCommitted || (!blocker.isSpent && hasKeyword(blocker, 'Blocker') && !blocker.cannotBlock && !blocker.cannotBlockThisTurn))) {
           if (!reaction.blockerAlreadyCommitted) {
             blocker.isSpent = true;
             gameState.actionLog.unshift(

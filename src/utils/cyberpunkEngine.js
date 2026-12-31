@@ -1845,7 +1845,7 @@ export function attackRivalGigs(
   // FASE 2: Intercepción por BLOCKER (si fue asignado en la Fase de Reacción):
   if (blockerUnitId && canUnitBeBlocked(unit, attackerPlayerKey, state)) {
     const blocker = defender.field.find((u) => u.instanceId === blockerUnitId);
-    if (blocker && hasKeyword(blocker, 'Blocker') && !blocker.cannotBlock && !blocker.cannotBlockThisTurn) {
+    if (blocker && !blocker.isSpent && hasKeyword(blocker, 'Blocker') && !blocker.cannotBlock && !blocker.cannotBlockThisTurn) {
       blocker.isSpent = true;
       state.actionLog.unshift(
         `🛡️ [FASE 2: REACCIÓN] ¡BLOCKER! ${defender.name} gira a "${blocker.name}" para interceptar el asalto a sus Gigs. ¡El combate se convierte en lucha contra el bloqueador y NO se roba ningún Gig!`
@@ -2432,7 +2432,7 @@ export function fightRivalUnit(
   // Intercepción por Blocker
   if (blockerUnitId && canUnitBeBlocked(attUnit, attackerPlayerKey, state)) {
     const blocker = defender.field.find((u) => u.instanceId === blockerUnitId);
-    if (blocker && (blockerAlreadyCommitted || (hasKeyword(blocker, 'Blocker') && !blocker.cannotBlock && !blocker.cannotBlockThisTurn))) {
+    if (blocker && (blockerAlreadyCommitted || (!blocker.isSpent && hasKeyword(blocker, 'Blocker') && !blocker.cannotBlock && !blocker.cannotBlockThisTurn))) {
       if (!blockerAlreadyCommitted) {
         blocker.isSpent = true;
         state.actionLog.unshift(

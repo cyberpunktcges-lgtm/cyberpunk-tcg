@@ -3204,7 +3204,7 @@ export default function CyberSimulator({ initialCards = [], initialCms = {} }) {
       hadPhase1Prompt: Boolean(attackParams.hadPhase1Prompt),
       blockerUnitId: botBlocker ? botBlocker.instanceId : null,
       blockerName: botBlocker ? botBlocker.name : null,
-      blockerAlreadyCommitted: false
+      blockerAlreadyCommitted: Boolean(botBlocker)
     });
   };
 
